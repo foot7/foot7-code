@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   Calculator,
@@ -18,6 +18,8 @@ import { ClubEditorView, type ClubEditorSection } from './ClubEditorView';
 import { ConfirmModal } from './UiHelpers';
 import type { MutateFn } from './shared';
 
+export type ClubsSubPage = 'standings' | 'editor' | 'archived';
+
 interface RecalcOptions {
   mode?: 'sort' | 'from_matches';
   qualifyCount?: number;
@@ -31,6 +33,8 @@ export interface ClubNavTarget {
 }
 
 interface ClubsTabProps {
+  subPage?: ClubsSubPage;
+  onSubPageChange?: (next: ClubsSubPage) => void;
   clubs: Club[];
   setClubs: React.Dispatch<React.SetStateAction<Club[]>>;
   players?: Player[];
@@ -53,6 +57,8 @@ type ClubViewState =
   | null;
 
 export function ClubsTab({
+  subPage = 'standings',
+  onSubPageChange,
   clubs,
   setClubs,
   players = [],
@@ -69,7 +75,7 @@ export function ClubsTab({
   onOpenMatch
 }: ClubsTabProps) {
   const [search, setSearch] = useState('');
-  const [showWithdrawn, setShowWithdrawn] = useState(false);
+  const [showWithdrawn, setShowWithdrawn] = useState(subPage === 'archived');
   const [qualifyCount, setQualifyCount] = useState(
     () => clubs.filter((c) => c.rank_zone === 'qualify').length || 1
   );
@@ -78,19 +84,33 @@ export function ClubsTab({
   );
   const [activeView, setActiveView] = useState<ClubViewState>(null);
   const [deleteTarget, setDeleteTarget] = useState<Club | null>(null);
+  const handledTargetTsRef = useRef<number>(0);
 
   useEffect(() => {
-    if (!externalClubTarget) return;
-    if (externalClubTarget.clubId === 'new') {
-      setActiveView({ mode: 'create' });
-    } else {
-      setActiveView({
-        mode: 'edit',
-        clubId: externalClubTarget.clubId,
-        section: externalClubTarget.section ?? 'info'
-      });
+    if (externalClubTarget && externalClubTarget.ts !== handledTargetTsRef.current) {
+      handledTargetTsRef.current = externalClubTarget.ts;
+      if (externalClubTarget.clubId === 'new') {
+        setActiveView({ mode: 'create' });
+      } else {
+        setActiveView({
+          mode: 'edit',
+          clubId: externalClubTarget.clubId,
+          section: externalClubTarget.section ?? 'info'
+        });
+      }
+      return;
     }
-  }, [externalClubTarget]);
+
+    if (subPage === 'editor') {
+      setActiveView((prev) => prev ?? { mode: 'create' });
+    } else if (subPage === 'archived') {
+      setActiveView(null);
+      setShowWithdrawn(true);
+    } else {
+      setActiveView(null);
+      setShowWithdrawn(false);
+    }
+  }, [subPage, externalClubTarget]);
 
   const playersCountByClub = useMemo(() => {
     const map = new Map<string, number>();
@@ -104,12 +124,15 @@ export function ClubsTab({
     const q = search.trim().toLowerCase();
     return clubs
       .filter((c) => {
-        const okActive = showWithdrawn || c.is_active !== false;
+        const okActive =
+          subPage === 'archived'
+            ? c.is_active === false
+            : showWithdrawn || c.is_active !== false;
         const okText = !q || c.name_ar.toLowerCase().includes(q) || c.city.toLowerCase().includes(q);
         return okActive && okText;
       })
       .sort((a, b) => a.rank_order - b.rank_order);
-  }, [clubs, search, showWithdrawn]);
+  }, [clubs, search, showWithdrawn, subPage]);
 
   const withdrawnCount = useMemo(
     () => clubs.filter((c) => c.is_active === false).length,
@@ -164,6 +187,11 @@ export function ClubsTab({
     }
   }
 
+  function openClubView(next: Exclude<ClubViewState, null>) {
+    setActiveView(next);
+    onSubPageChange?.('editor');
+  }
+
   function handleClubSaved(saved: Club, isEdit: boolean, stayInPlayers?: boolean) {
     if (onClubSynced) {
       onClubSynced(saved, isEdit);
@@ -175,9 +203,10 @@ export function ClubsTab({
 
     if (!isEdit) {
       if (stayInPlayers) {
-        setActiveView({ mode: 'edit', clubId: saved.id, section: 'players' });
+        openClubView({ mode: 'edit', clubId: saved.id, section: 'players' });
       } else {
         setActiveView(null);
+        onSubPageChange?.('standings');
       }
     }
   }
@@ -195,7 +224,10 @@ export function ClubsTab({
           busy={busy}
           apiMutate={apiMutate}
           notify={notify}
-          onBack={() => setActiveView(null)}
+          onBack={() => {
+            setActiveView(null);
+            onSubPageChange?.('standings');
+          }}
           onSaved={handleClubSaved}
           onToggleActive={(c) => void toggleClubActive(c)}
           onRequestDeleteClub={(c) => setDeleteTarget(c)}
@@ -269,7 +301,7 @@ export function ClubsTab({
 
           <button
             type="button"
-            onClick={() => setActiveView({ mode: 'create' })}
+            onClick={() => openClubView({ mode: 'create' })}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -336,7 +368,7 @@ export function ClubsTab({
             return (
               <div
                 key={`mob-${c.id}`}
-                onClick={() => setActiveView({ mode: 'edit', clubId: c.id, section: 'info' })}
+                onClick={() => openClubView({ mode: 'edit', clubId: c.id, section: 'info' })}
                 className={`rounded-2xl bg-[#0b0d0b] border border-white/10 hover:border-[#94CB25]/45 p-3.5 space-y-3 transition cursor-pointer ${
                   isWithdrawn ? 'opacity-60' : ''
                 }`}
@@ -402,7 +434,7 @@ export function ClubsTab({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setActiveView({ mode: 'edit', clubId: c.id, section: 'players' })}
+                      onClick={() => openClubView({ mode: 'edit', clubId: c.id, section: 'players' })}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] font-bold"
                     >
                       <Users className="w-3 h-3 text-[#94CB25]" />
@@ -419,7 +451,7 @@ export function ClubsTab({
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => setActiveView({ mode: 'edit', clubId: c.id, section: 'info' })}
+                      onClick={() => openClubView({ mode: 'edit', clubId: c.id, section: 'info' })}
                       className="p-1.5 rounded-lg bg-white/10 text-white"
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -472,7 +504,7 @@ export function ClubsTab({
                 return (
                   <tr
                     key={c.id}
-                    onClick={() => setActiveView({ mode: 'edit', clubId: c.id, section: 'info' })}
+                    onClick={() => openClubView({ mode: 'edit', clubId: c.id, section: 'info' })}
                     className={`border-t border-white/10 hover:bg-white/[0.03] transition cursor-pointer ${
                       isWithdrawn ? 'opacity-55' : ''
                     }`}
@@ -499,7 +531,7 @@ export function ClubsTab({
                     <td className="p-3" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
-                        onClick={() => setActiveView({ mode: 'edit', clubId: c.id, section: 'players' })}
+                        onClick={() => openClubView({ mode: 'edit', clubId: c.id, section: 'players' })}
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/5 hover:bg-[#94CB25]/15 hover:text-[#94CB25] border border-white/10 text-[11px] font-bold transition cursor-pointer"
                         title="عرض وإضافة لاعبي الفريق"
                       >
@@ -579,7 +611,7 @@ export function ClubsTab({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => setActiveView({ mode: 'edit', clubId: c.id, section: 'info' })}
+                        onClick={() => openClubView({ mode: 'edit', clubId: c.id, section: 'info' })}
                         className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-white/20"
                         title="فتح صفحة النادي"
                       >

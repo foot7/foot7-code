@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calculator,
@@ -23,8 +23,11 @@ import {
   type PosFilter,
   positionBadgeStyle
 } from './PlayerShared';
+import { PlayerLeadersView, PlayerTransfersView } from './PlayerTransfersView';
 import { ConfirmModal } from './UiHelpers';
 import type { MutateFn } from './shared';
+
+export type PlayersSubPage = 'list' | 'editor' | 'transfers' | 'leaders';
 
 export interface PlayerNavTarget {
   mode: 'create' | 'edit' | 'view';
@@ -35,6 +38,8 @@ export interface PlayerNavTarget {
 }
 
 interface PlayersTabProps {
+  subPage?: PlayersSubPage;
+  onSubPageChange?: (next: PlayersSubPage) => void;
   players: Player[];
   setPlayers: React.Dispatch<React.SetStateAction<Player[]>>;
   clubs: Club[];
@@ -54,6 +59,8 @@ type EditorState =
   | { open: true; player: Player | null; defaultClubId: string; returnToClubId?: string };
 
 export function PlayersTab({
+  subPage = 'list',
+  onSubPageChange,
   players,
   setPlayers,
   clubs,
@@ -75,35 +82,57 @@ export function PlayersTab({
   const [viewingPlayerId, setViewingPlayerId] = useState<string | null>(null);
   const [editorState, setEditorState] = useState<EditorState>({ open: false });
   const [deleteTarget, setDeleteTarget] = useState<Player | null>(null);
+  const handledTargetTsRef = useRef<number>(0);
 
   useEffect(() => {
-    if (!externalPlayerTarget) return;
-    if (externalPlayerTarget.mode === 'view' && externalPlayerTarget.playerId) {
-      setEditorState({ open: false });
-      setViewingPlayerId(externalPlayerTarget.playerId);
-      return;
-    }
-    if (externalPlayerTarget.mode === 'edit' && externalPlayerTarget.playerId) {
-      const target = players.find((p) => p.id === externalPlayerTarget.playerId) ?? null;
-      if (target) {
-        setViewingPlayerId(null);
-        setEditorState({
-          open: true,
-          player: target,
-          defaultClubId: target.club_id,
-          returnToClubId: externalPlayerTarget.returnToClubId
-        });
+    if (externalPlayerTarget && externalPlayerTarget.ts !== handledTargetTsRef.current) {
+      handledTargetTsRef.current = externalPlayerTarget.ts;
+      if (externalPlayerTarget.mode === 'view' && externalPlayerTarget.playerId) {
+        setEditorState({ open: false });
+        setViewingPlayerId(externalPlayerTarget.playerId);
+        return;
       }
+      if (externalPlayerTarget.mode === 'edit' && externalPlayerTarget.playerId) {
+        const target = players.find((p) => p.id === externalPlayerTarget.playerId) ?? null;
+        if (target) {
+          setViewingPlayerId(null);
+          setEditorState({
+            open: true,
+            player: target,
+            defaultClubId: target.club_id,
+            returnToClubId: externalPlayerTarget.returnToClubId
+          });
+          return;
+        }
+      }
+      setViewingPlayerId(null);
+      setEditorState({
+        open: true,
+        player: null,
+        defaultClubId: externalPlayerTarget.clubId ?? clubs[0]?.id ?? '',
+        returnToClubId: externalPlayerTarget.returnToClubId
+      });
       return;
     }
-    setViewingPlayerId(null);
-    setEditorState({
-      open: true,
-      player: null,
-      defaultClubId: externalPlayerTarget.clubId ?? clubs[0]?.id ?? '',
-      returnToClubId: externalPlayerTarget.returnToClubId
-    });
-  }, [externalPlayerTarget]);
+
+    if (subPage === 'editor') {
+      setViewingPlayerId(null);
+      setEditorState((prev) =>
+        prev.open
+          ? prev
+          : {
+              open: true,
+              player: null,
+              defaultClubId: clubFilter === 'all' ? clubs[0]?.id ?? '' : clubFilter
+            }
+      );
+    } else if (subPage === 'transfers' || subPage === 'leaders') {
+      setViewingPlayerId(null);
+      setEditorState({ open: false });
+    } else {
+      setEditorState({ open: false });
+    }
+  }, [subPage, externalPlayerTarget, clubs, clubFilter, players]);
 
   useEffect(() => {
     setVisibleLimit(24);
@@ -212,6 +241,12 @@ export function PlayersTab({
     }
   }
 
+  function openEditorFor(nextState: Extract<EditorState, { open: true }>) {
+    setViewingPlayerId(null);
+    setEditorState(nextState);
+    onSubPageChange?.('editor');
+  }
+
   function handleFormSaved(saved: Player, isEdit: boolean) {
     if (isEdit) {
       setPlayers((prev) => prev.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)));
@@ -222,6 +257,8 @@ export function PlayersTab({
     setEditorState({ open: false });
     if (returnClubId && onReturnToClub) {
       onReturnToClub(returnClubId);
+    } else {
+      onSubPageChange?.('list');
     }
   }
 
@@ -230,12 +267,41 @@ export function PlayersTab({
     setEditorState({ open: false });
     if (returnClubId && onReturnToClub) {
       onReturnToClub(returnClubId);
+    } else {
+      onSubPageChange?.('list');
     }
   }
 
   return (
     <section className="space-y-4">
-      {editorState.open ? (
+      {subPage === 'transfers' ? (
+        <PlayerTransfersView
+          players={players}
+          setPlayers={setPlayers}
+          clubs={clubs}
+          clubNameById={clubNameById}
+          busy={busy}
+          apiMutate={apiMutate}
+          notify={notify}
+          onOpenPlayer={(playerId) => {
+            onSubPageChange?.('list');
+            setViewingPlayerId(playerId);
+          }}
+          onOpenClub={onOpenClub}
+        />
+      ) : subPage === 'leaders' ? (
+        <PlayerLeadersView
+          players={players}
+          clubNameById={clubNameById}
+          busy={busy}
+          onRecalculateAll={() => void handleRecalculateAllRatings()}
+          onOpenPlayer={(playerId) => {
+            onSubPageChange?.('list');
+            setViewingPlayerId(playerId);
+          }}
+          onOpenClub={onOpenClub}
+        />
+      ) : editorState.open ? (
         <PlayerEditorView
           player={editorState.player}
           defaultClubId={editorState.defaultClubId}
@@ -257,7 +323,7 @@ export function PlayersTab({
           busy={busy}
           onBack={() => setViewingPlayerId(null)}
           onEdit={() =>
-            setEditorState({
+            openEditorFor({
               open: true,
               player: viewingPlayer,
               defaultClubId: viewingPlayer.club_id
@@ -303,7 +369,7 @@ export function PlayersTab({
                 <button
                   type="button"
                   onClick={() =>
-                    setEditorState({
+                    openEditorFor({
                       open: true,
                       player: null,
                       defaultClubId: clubFilter === 'all' ? clubs[0]?.id ?? '' : clubFilter
@@ -495,7 +561,7 @@ export function PlayersTab({
                               type="button"
                               disabled={busy}
                               onClick={() =>
-                                setEditorState({
+                                openEditorFor({
                                   open: true,
                                   player: p,
                                   defaultClubId: p.club_id
@@ -619,7 +685,7 @@ export function PlayersTab({
                           type="button"
                           disabled={busy}
                           onClick={() =>
-                            setEditorState({
+                            openEditorFor({
                               open: true,
                               player: p,
                               defaultClubId: p.club_id

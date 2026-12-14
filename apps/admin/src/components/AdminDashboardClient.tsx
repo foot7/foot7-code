@@ -1,21 +1,29 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Activity,
-  BarChart3,
+  ChevronDown,
   LayoutDashboard,
   LogOut,
   Menu,
   Newspaper,
   Radio,
   RefreshCw,
+  Settings,
   Shield,
+  UserCheck,
+  UserCog,
   Users,
   X
 } from 'lucide-react';
+import {
+  ADMIN_ROLE_META,
+  canAccessAdminSection,
+  type AdminRole,
+  type AdminSectionKey
+} from '@/lib/roles';
 import type {
   Club,
   FanProfile,
@@ -23,16 +31,31 @@ import type {
   LeagueStats,
   MatchRecord,
   NewsArticle,
-  Player
+  Player,
+  StaffMember
 } from '@/lib/types';
+import { AccountSettingsTab, type AccountSubPage } from './admin/AccountSettingsTab';
 import { AdminSkeleton } from './admin/AdminSkeleton';
 import type { ClubEditorSection } from './admin/ClubEditorView';
-import { ClubsTab, type ClubNavTarget } from './admin/ClubsTab';
-import { MatchesTab } from './admin/MatchesTab';
-import { FansTab, NewsTab, StatsTab } from './admin/NewsAndStatsTabs';
-import { type AdminTabKey, OverviewTab } from './admin/OverviewTab';
-import { PlayersTab, type PlayerNavTarget } from './admin/PlayersTab';
+import { ClubsTab, type ClubNavTarget, type ClubsSubPage } from './admin/ClubsTab';
+import { MatchesTab, type MatchesSubPage } from './admin/MatchesTab';
+import { FansTab, NewsTab } from './admin/NewsAndStatsTabs';
+import { OverviewTab, type OverviewSubPage } from './admin/OverviewTab';
+import {
+  PlayersTab,
+  type PlayerNavTarget,
+  type PlayersSubPage
+} from './admin/PlayersTab';
 import type { MutateFn } from './admin/shared';
+import { StaffManagementTab, type StaffSubPage } from './admin/StaffManagementTab';
+
+interface AdminSessionProp {
+  userId: string;
+  email: string;
+  role: AdminRole;
+  fullName: string;
+  jobTitle: string;
+}
 
 interface AdminDashboardProps {
   initialGroups: LeagueGroup[];
@@ -42,9 +65,23 @@ interface AdminDashboardProps {
   initialNews: NewsArticle[];
   initialStats: LeagueStats;
   initialFans: FanProfile[];
+  initialStaff?: StaffMember[];
   supabaseReady: boolean;
   redisReady: boolean;
-  adminEmail: string | null;
+  adminSession: AdminSessionProp | null;
+}
+
+interface NavSubItem {
+  key: string;
+  label: string;
+}
+
+interface NavSectionItem {
+  key: AdminSectionKey;
+  label: string;
+  badge?: string | number;
+  icon: React.ReactNode;
+  subPages: NavSubItem[];
 }
 
 export default function AdminDashboardClient({
@@ -55,19 +92,49 @@ export default function AdminDashboardClient({
   initialNews,
   initialStats,
   initialFans,
+  initialStaff = [],
   supabaseReady,
   redisReady,
-  adminEmail
+  adminSession
 }: AdminDashboardProps) {
   const router = useRouter();
   const [isRefreshing, startTransition] = useTransition();
-  const [tab, setTab] = useState<AdminTabKey>('overview');
+
+  const currentRole: AdminRole = adminSession?.role ?? 'super_admin';
+  const [profile, setProfile] = useState<AdminSessionProp | null>(adminSession);
+
+  const [section, setSection] = useState<AdminSectionKey>('overview');
+  const [expandedSections, setExpandedSections] = useState<Record<AdminSectionKey, boolean>>({
+    overview: true,
+    news: false,
+    players: true,
+    clubs: true,
+    matches: false,
+    fans: false,
+    account: false,
+    staff: true
+  });
+
+  // Per-section active sub-pages
+  const [overviewSub, setOverviewSub] = useState<OverviewSubPage>('pulse');
+  const [newsSub, setNewsSub] = useState<'list' | 'create'>('list');
+  const [playersSub, setPlayersSub] = useState<PlayersSubPage>('list');
+  const [clubsSub, setClubsSub] = useState<ClubsSubPage>('standings');
+  const [matchesSub, setMatchesSub] = useState<MatchesSubPage>('live_all');
+  const [fansSub, setFansSub] = useState<'accounts' | 'insights'>('accounts');
+  const [accountSub, setAccountSub] = useState<AccountSubPage>('profile');
+  const [staffSub, setStaffSub] = useState<StaffSubPage>('directory');
+
+  // Synchronized collections
   const [groups, setGroups] = useState<LeagueGroup[]>(initialGroups);
   const [clubs, setClubs] = useState<Club[]>(initialClubs);
   const [players, setPlayers] = useState<Player[]>(initialPlayers);
   const [matches, setMatches] = useState<MatchRecord[]>(initialMatches);
   const [news, setNews] = useState<NewsArticle[]>(initialNews);
   const [stats, setStats] = useState<LeagueStats>(initialStats);
+  const [fans, setFans] = useState<FanProfile[]>(initialFans);
+  const [staff, setStaff] = useState<StaffMember[]>(initialStaff);
+
   const [toast, setToast] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -76,13 +143,15 @@ export default function AdminDashboardClient({
   const [matchNavTarget, setMatchNavTarget] = useState<{ matchId: string; ts: number } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Keep client collections synchronized whenever router.refresh() returns fresh SSR props.
   useEffect(() => setGroups(initialGroups), [initialGroups]);
   useEffect(() => setClubs(initialClubs), [initialClubs]);
   useEffect(() => setPlayers(initialPlayers), [initialPlayers]);
   useEffect(() => setMatches(initialMatches), [initialMatches]);
   useEffect(() => setNews(initialNews), [initialNews]);
   useEffect(() => setStats(initialStats), [initialStats]);
+  useEffect(() => setFans(initialFans), [initialFans]);
+  useEffect(() => setStaff(initialStaff), [initialStaff]);
+  useEffect(() => setProfile(adminSession), [adminSession]);
 
   useEffect(() => {
     return () => {
@@ -102,34 +171,27 @@ export default function AdminDashboardClient({
   const apiMutate: MutateFn = async <T,>(
     url: string,
     method: 'POST' | 'PATCH' | 'DELETE',
-    payload?: unknown
+    body?: unknown
   ): Promise<T | null> => {
     setBusy(true);
     try {
       const res = await fetch(url, {
         method,
-        headers: payload ? { 'Content-Type': 'application/json' } : undefined,
-        body: payload ? JSON.stringify(payload) : undefined
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (res.status === 401) {
-          notify('انتهت جلسة المشرف — جاري تحويلك لصفحة تسجيل الدخول...');
-          setTimeout(() => {
-            window.location.href = '/login';
-          }, 800);
-          return null;
-        }
-        notify(
-          typeof json.error === 'string'
-            ? json.error
-            : 'تعذر تنفيذ العملية — تأكد من البيانات وصلاحية المشرف'
-        );
+      if (res.status === 401 && typeof window !== 'undefined') {
+        window.location.assign('/login');
         return null;
       }
-      return json as T;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify(data.error || `خطأ في التنفيذ (${res.status})`);
+        return null;
+      }
+      return data as T;
     } catch {
-      notify('خطأ في الاتصال بالخادم');
+      notify('تعذر الاتصال بالخادم');
       return null;
     } finally {
       setBusy(false);
@@ -203,19 +265,46 @@ export default function AdminDashboardClient({
     }
   }
 
-  function navigateToClub(clubId: string | 'new', section: ClubEditorSection = 'info') {
-    setClubNavTarget({ clubId, section, ts: Date.now() });
-    setTab('clubs');
+  function openSection(nextSection: AdminSectionKey, explicitSub?: string) {
+    if (!canAccessAdminSection(currentRole, nextSection)) {
+      notify('ليس لديك صلاحية الوصول لهذا القسم');
+      return;
+    }
+    setSection(nextSection);
+    setExpandedSections((prev) => ({ ...prev, [nextSection]: true }));
+
+    if (explicitSub) {
+      if (nextSection === 'overview') setOverviewSub(explicitSub as OverviewSubPage);
+      if (nextSection === 'news') setNewsSub(explicitSub as 'list' | 'create');
+      if (nextSection === 'players') setPlayersSub(explicitSub as PlayersSubPage);
+      if (nextSection === 'clubs') setClubsSub(explicitSub as ClubsSubPage);
+      if (nextSection === 'matches') setMatchesSub(explicitSub as MatchesSubPage);
+      if (nextSection === 'fans') setFansSub(explicitSub as 'accounts' | 'insights');
+      if (nextSection === 'account') setAccountSub(explicitSub as AccountSubPage);
+      if (nextSection === 'staff') setStaffSub(explicitSub as StaffSubPage);
+    }
+  }
+
+  function navigateToClub(clubId: string | 'new', clubSection: ClubEditorSection = 'info') {
+    if (!canAccessAdminSection(currentRole, 'clubs')) return;
+    setClubNavTarget({ clubId, section: clubSection, ts: Date.now() });
+    setClubsSub('editor');
+    openSection('clubs', 'editor');
   }
 
   function navigateToPlayer(opts: Omit<PlayerNavTarget, 'ts'>) {
+    if (!canAccessAdminSection(currentRole, 'players')) return;
     setPlayerNavTarget({ ...opts, ts: Date.now() });
-    setTab('players');
+    const targetSub: PlayersSubPage = opts.mode === 'view' ? 'list' : 'editor';
+    setPlayersSub(targetSub);
+    openSection('players', targetSub);
   }
 
   function navigateToMatch(matchId: string) {
+    if (!canAccessAdminSection(currentRole, 'matches')) return;
     setMatchNavTarget({ matchId, ts: Date.now() });
-    setTab('matches');
+    setMatchesSub('live_all');
+    openSection('matches', 'live_all');
   }
 
   async function handleSignOut() {
@@ -228,78 +317,240 @@ export default function AdminDashboardClient({
   }
 
   const liveCount = matches.filter((m) => m.status === 'live').length;
-  const navItems: {
-    key: AdminTabKey;
-    label: string;
-    badge?: string | number;
-    icon: React.ReactNode;
-  }[] = [
-    { key: 'overview', label: 'مركز القيادة', icon: <LayoutDashboard className="w-4 h-4" /> },
+  const withdrawnClubsCount = clubs.filter((c) => c.is_active === false).length;
+  const activeClubsCount = clubs.length - withdrawnClubsCount;
+  const transferCount = players.reduce((acc, p) => acc + (p.previous_clubs?.length ?? 0), 0);
+
+  const allNavSections: NavSectionItem[] = [
     {
-      key: 'matches',
-      label: 'المباريات المباشرة',
-      badge: liveCount > 0 ? `${liveCount} مباشر` : matches.length,
-      icon: <Radio className="w-4 h-4" />
+      key: 'overview',
+      label: 'الرئيسية والأرقام',
+      icon: <LayoutDashboard className="w-4 h-4" />,
+      subPages: [
+        { key: 'pulse', label: 'تطورات الدوري والأرقام' },
+        ...(canAccessAdminSection(currentRole, 'matches') ||
+        canAccessAdminSection(currentRole, 'fans')
+          ? [{ key: 'league_stats', label: 'إحصائيات الدوري العامة' }]
+          : [])
+      ]
     },
     {
-      key: 'clubs',
-      label: 'الأندية والترتيب',
-      badge: clubs.length,
-      icon: <Shield className="w-4 h-4" />
+      key: 'news',
+      label: 'إدارة الأخبار',
+      badge: news.length,
+      icon: <Newspaper className="w-4 h-4" />,
+      subPages: [
+        { key: 'list', label: 'الأخبار المنشورة' },
+        { key: 'create', label: 'نشر خبر جديد' }
+      ]
     },
     {
       key: 'players',
-      label: 'اللاعبون والهدافون',
+      label: 'إدارة اللاعبين',
       badge: players.length,
-      icon: <Users className="w-4 h-4" />
+      icon: <Users className="w-4 h-4" />,
+      subPages: [
+        { key: 'list', label: 'قائمة اللاعبين' },
+        { key: 'editor', label: 'إضافة / تعديل لاعب' },
+        { key: 'transfers', label: `الانتقالات (${transferCount})` },
+        { key: 'leaders', label: 'الهدافون والتقييمات' }
+      ]
     },
-    { key: 'news', label: 'الأخبار والتغطية', badge: news.length, icon: <Newspaper className="w-4 h-4" /> },
-    { key: 'stats', label: 'إعدادات الدوري والإحصائيات', icon: <BarChart3 className="w-4 h-4" /> },
-    { key: 'fans', label: 'المشجعون المسجلون', badge: initialFans.length, icon: <Activity className="w-4 h-4" /> }
+    {
+      key: 'clubs',
+      label: 'إدارة الأندية',
+      badge: activeClubsCount,
+      icon: <Shield className="w-4 h-4" />,
+      subPages: [
+        { key: 'standings', label: 'الأندية والترتيب' },
+        { key: 'editor', label: 'إضافة / تعديل نادٍ' },
+        { key: 'archived', label: `الأندية المنسحبة (${withdrawnClubsCount})` }
+      ]
+    },
+    {
+      key: 'matches',
+      label: 'إدارة المباريات',
+      badge: liveCount > 0 ? `${liveCount} مباشر` : matches.length,
+      icon: <Radio className="w-4 h-4" />,
+      subPages: [
+        { key: 'live_all', label: 'المباريات والبث المباشر' },
+        { key: 'schedule', label: 'جدولة وإنشاء المباريات' },
+        { key: 'archive', label: 'المباريات المنتهية والمؤجلة' }
+      ]
+    },
+    {
+      key: 'fans',
+      label: 'إدارة المشجعين',
+      badge: fans.length,
+      icon: <UserCheck className="w-4 h-4" />,
+      subPages: [
+        { key: 'accounts', label: 'حسابات المشجعين' },
+        { key: 'insights', label: 'إحصائيات الحسابات' }
+      ]
+    },
+    {
+      key: 'account',
+      label: 'إعدادات الحساب',
+      icon: <Settings className="w-4 h-4" />,
+      subPages: [
+        { key: 'profile', label: 'بيانات الحساب وكلمة المرور' },
+        ...(currentRole === 'super_admin' || currentRole === 'admin'
+          ? [{ key: 'system', label: 'هوية الدوري والكاش' }]
+          : [])
+      ]
+    },
+    {
+      key: 'staff',
+      label: 'إدارة الموظفين',
+      badge: staff.length,
+      icon: <UserCog className="w-4 h-4" />,
+      subPages: [
+        { key: 'directory', label: 'الحسابات الإدارية' },
+        { key: 'roles', label: 'الأدوار والصلاحيات' }
+      ]
+    }
   ];
 
-  const clubNameById = new Map(clubs.map((c) => [c.id, c.name_ar]));
+  const visibleNavSections = allNavSections.filter((s) =>
+    canAccessAdminSection(currentRole, s.key)
+  );
 
-  function renderNavList(onSelect?: () => void) {
-    return navItems.map((item) => {
-      const active = tab === item.key;
-      return (
-        <button
-          key={item.key}
-          type="button"
-          onClick={() => {
-            setTab(item.key);
-            onSelect?.();
-          }}
-          className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${
-            active
-              ? 'bg-[#94CB25] text-black'
-              : 'text-[#a1a8b0] hover:bg-white/5 hover:text-white'
-          }`}
-        >
-          <span className="flex items-center gap-2.5 min-w-0">
-            {item.icon}
-            <span className="truncate">{item.label}</span>
-          </span>
-          {item.badge !== undefined ? (
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
-                active ? 'bg-black/20 text-black' : 'bg-white/10 text-[#a1a8b0]'
-              }`}
-            >
-              {item.badge}
-            </span>
-          ) : null}
-        </button>
-      );
-    });
+  const activeSubKeyMap: Record<AdminSectionKey, string> = {
+    overview: overviewSub,
+    news: newsSub,
+    players: playersSub,
+    clubs: clubsSub,
+    matches: matchesSub,
+    fans: fansSub,
+    account: accountSub,
+    staff: staffSub
+  };
+
+  const activeSectionMeta =
+    visibleNavSections.find((s) => s.key === section) ?? visibleNavSections[0];
+  const activeSubPageKey = activeSubKeyMap[activeSectionMeta.key];
+  const roleMeta = ADMIN_ROLE_META[currentRole];
+  const clubNameById = useMemo(() => new Map(clubs.map((c) => [c.id, c.name_ar])), [clubs]);
+
+  function renderNavTree(onNavigateDone?: () => void) {
+    return (
+      <div className="space-y-1">
+        {visibleNavSections.map((item) => {
+          const isSectionActive = section === item.key;
+          const isExpanded = expandedSections[item.key] || isSectionActive;
+          const currentSub = activeSubKeyMap[item.key];
+
+          return (
+            <div key={item.key} className="space-y-0.5">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    openSection(item.key);
+                    if (item.subPages.length <= 1) onNavigateDone?.();
+                  }}
+                  className={`flex-1 flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${
+                    isSectionActive
+                      ? 'bg-[#94CB25] text-black'
+                      : 'text-[#d1d5db] hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    {item.icon}
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.badge !== undefined ? (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                        isSectionActive ? 'bg-black/20 text-black' : 'bg-white/10 text-[#a1a8b0]'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </button>
+
+                {item.subPages.length > 0 ? (
+                  <button
+                    type="button"
+                    aria-label={`فتح أو طي ${item.label}`}
+                    onClick={() =>
+                      setExpandedSections((prev) => ({ ...prev, [item.key]: !isExpanded }))
+                    }
+                    className={`w-7 h-9 rounded-lg flex items-center justify-center transition cursor-pointer ${
+                      isSectionActive
+                        ? 'text-[#94CB25] hover:bg-white/10'
+                        : 'text-[#6c737c] hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform ${
+                        isExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                ) : null}
+              </div>
+
+              {isExpanded && item.subPages.length > 0 ? (
+                <div className="mr-4 pr-3 border-r border-white/10 space-y-0.5 py-0.5">
+                  {item.subPages.map((sub) => {
+                    const isSubActive = isSectionActive && currentSub === sub.key;
+                    return (
+                      <button
+                        key={`${item.key}-${sub.key}`}
+                        type="button"
+                        onClick={() => {
+                          openSection(item.key, sub.key);
+                          onNavigateDone?.();
+                        }}
+                        className={`w-full text-right px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center justify-between ${
+                          isSubActive
+                            ? 'bg-[#94CB25]/15 text-[#94CB25] font-black'
+                            : 'text-[#a1a8b0] hover:text-white hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <span className="truncate">{sub.label}</span>
+                        {isSubActive ? (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#94CB25] shrink-0" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    );
   }
 
   function renderSystemFooter() {
     return (
-      <div className="mt-auto space-y-2.5">
-        <div className="rounded-xl bg-black border border-white/10 p-3 space-y-2 text-[11px]">
-          <div className="font-extrabold text-[#94CB25]">حالة بنية الـ 100K RPM</div>
+      <div className="mt-auto space-y-2.5 pt-3 border-t border-white/10">
+        {profile ? (
+          <button
+            type="button"
+            onClick={() => {
+              openSection('account', 'profile');
+              setMobileMenuOpen(false);
+            }}
+            className="w-full text-right rounded-xl bg-black border border-white/10 hover:border-[#94CB25]/40 p-3 space-y-1.5 transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-white truncate">{profile.fullName}</span>
+              <span className={`px-2 py-0.5 rounded-full border text-[9.5px] font-black ${roleMeta.badgeCls}`}>
+                {roleMeta.shortLabel}
+              </span>
+            </div>
+            <div className="text-[10px] text-[#6c737c] truncate" dir="ltr">
+              {profile.email}
+            </div>
+          </button>
+        ) : null}
+
+        <div className="rounded-xl bg-black border border-white/10 p-3 space-y-1.5 text-[11px]">
           <div className="flex justify-between text-[#a1a8b0]">
             <span>Supabase DB</span>
             <span className={supabaseReady ? 'text-[#22c55e] font-bold' : 'text-amber-400 font-bold'}>
@@ -312,11 +563,6 @@ export default function AdminDashboardClient({
               {redisReady ? 'مفعّل' : 'ذاكرة محلية'}
             </span>
           </div>
-          {adminEmail ? (
-            <div className="pt-1 border-t border-white/10 text-[10px] text-[#6c737c] truncate" dir="ltr">
-              {adminEmail}
-            </div>
-          ) : null}
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -343,7 +589,7 @@ export default function AdminDashboardClient({
 
   return (
     <div className="min-h-screen bg-black text-white flex flex-col lg:flex-row overflow-x-clip">
-      {/* Mobile & Tablet Sticky Topbar + Scrollable Tabs */}
+      {/* Mobile & Tablet Sticky Topbar */}
       <header className="lg:hidden sticky top-0 z-30 bg-[#0b0d0b]/95 backdrop-blur-md border-b border-white/10 px-3.5 py-2.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -363,7 +609,7 @@ export default function AdminDashboardClient({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {!adminEmail ? (
+            {!profile ? (
               <Link
                 href="/login"
                 className="text-[11px] font-extrabold bg-[#94CB25] text-black px-2.5 py-1.5 rounded-lg"
@@ -371,8 +617,8 @@ export default function AdminDashboardClient({
                 دخول
               </Link>
             ) : (
-              <span className="text-[10px] font-bold text-[#94CB25] bg-[#94CB25]/15 px-2.5 py-1 rounded-full">
-                مشرف متصل
+              <span className={`text-[10px] font-black border px-2.5 py-1 rounded-full ${roleMeta.badgeCls}`}>
+                {roleMeta.shortLabel}
               </span>
             )}
             <button
@@ -394,45 +640,37 @@ export default function AdminDashboardClient({
           </div>
         </div>
 
-        <nav className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {navItems.map((item) => {
-            const active = tab === item.key;
+        {/* Mobile Quick Main Sections Strip */}
+        <nav className="flex items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="أقسام لوحة التحكم">
+          {visibleNavSections.map((item) => {
+            const active = section === item.key;
             return (
               <button
-                key={item.key}
+                key={`mob-tab-${item.key}`}
                 type="button"
-                onClick={() => setTab(item.key)}
+                onClick={() => openSection(item.key)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer ${
                   active
                     ? 'bg-[#94CB25] text-black'
-                    : 'bg-white/[0.04] text-[#a1a8b0] border border-white/[0.06] hover:text-white'
+                    : 'bg-white/[0.04] text-[#a1a8b0] hover:bg-white/10 hover:text-white'
                 }`}
               >
                 {item.icon}
                 <span>{item.label}</span>
-                {item.badge !== undefined ? (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                      active ? 'bg-black/20 text-black' : 'bg-white/10 text-[#a1a8b0]'
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                ) : null}
               </button>
             );
           })}
         </nav>
       </header>
 
-      {/* Mobile Slide-Over Drawer */}
+      {/* Mobile Slide-Over Hierarchical Drawer */}
       {mobileMenuOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
             className="absolute inset-0 bg-black/75 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-[#0b0d0b] border-l border-white/15 p-4 flex flex-col gap-4 overflow-y-auto shadow-2xl">
+          <aside className="relative z-10 w-76 max-w-[85vw] h-full bg-[#0b0d0b] border-l border-white/15 p-4 flex flex-col gap-4 overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
               <div className="space-y-0.5">
                 <img
@@ -440,7 +678,7 @@ export default function AdminDashboardClient({
                   alt="FOOT7 Control"
                   className="h-5 w-auto object-contain"
                 />
-                <p className="text-[10px] text-[#6c737c]">لوحة إدارة الدوري والبث المباشر</p>
+                <p className="text-[10px] text-[#6c737c]">هيكلة الإدارة والصلاحيات</p>
               </div>
               <button
                 type="button"
@@ -452,27 +690,25 @@ export default function AdminDashboardClient({
               </button>
             </div>
 
-            <nav className="flex flex-col gap-1">
-              {renderNavList(() => setMobileMenuOpen(false))}
-            </nav>
+            <nav className="flex-1 overflow-y-auto">{renderNavTree(() => setMobileMenuOpen(false))}</nav>
 
             {renderSystemFooter()}
           </aside>
         </div>
       ) : null}
 
-      {/* Desktop Sticky Sidebar */}
-      <aside className="hidden lg:flex lg:w-68 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-[#0b0d0b] border-l border-white/10 p-4 flex-col gap-5 shrink-0">
-        <div className="flex items-center justify-between gap-2">
+      {/* Desktop Sticky Hierarchical Sidebar */}
+      <aside className="hidden lg:flex lg:w-72 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-[#0b0d0b] border-l border-white/10 p-4 flex-col gap-4 shrink-0">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
           <div className="space-y-1">
             <img
               src="/logo-dark-mark.png"
               alt="FOOT7 Control"
               className="h-6 w-auto object-contain"
             />
-            <p className="text-[11px] text-[#6c737c]">لوحة إدارة الدوري والبث المباشر</p>
+            <p className="text-[11px] text-[#6c737c]">لوحة القيادة وإدارة المنصة</p>
           </div>
-          {!adminEmail ? (
+          {!profile ? (
             <Link
               href="/login"
               className="text-xs font-extrabold bg-[#94CB25] text-black px-3 py-1.5 rounded-lg"
@@ -480,29 +716,27 @@ export default function AdminDashboardClient({
               دخول
             </Link>
           ) : (
-            <span className="text-[10px] font-bold text-[#94CB25] bg-[#94CB25]/15 px-2.5 py-1 rounded-full">
-              مشرف متصل
+            <span className={`text-[10px] font-black border px-2.5 py-1 rounded-full ${roleMeta.badgeCls}`}>
+              {roleMeta.shortLabel}
             </span>
           )}
         </div>
 
-        <nav className="flex flex-col gap-1.5">{renderNavList()}</nav>
+        <nav className="flex-1 overflow-y-auto">{renderNavTree()}</nav>
 
         {renderSystemFooter()}
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-7 max-w-6xl w-full mx-auto space-y-4 sm:space-y-5">
-        {/* Top Metrics */}
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-7 max-w-6xl w-full mx-auto space-y-4">
+        {/* Top Metrics Strip */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
           <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3 sm:p-4 min-w-0">
             <div className="text-[11px] text-[#a1a8b0] font-bold truncate">الفرق في الدوري</div>
             <div className="text-xl sm:text-2xl font-black mt-1">
-              {clubs.filter((c) => c.is_active !== false).length}{' '}
+              {activeClubsCount}{' '}
               <span className="text-xs text-[#94CB25]">
-                {clubs.some((c) => c.is_active === false)
-                  ? `(+${clubs.filter((c) => c.is_active === false).length} منسحب)`
-                  : 'فريق نشط'}
+                {withdrawnClubsCount > 0 ? `(+${withdrawnClubsCount} منسحب)` : 'فريق نشط'}
               </span>
             </div>
           </div>
@@ -519,7 +753,35 @@ export default function AdminDashboardClient({
           </div>
           <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3 sm:p-4 min-w-0">
             <div className="text-[11px] text-[#a1a8b0] font-bold truncate">المشجعون المسجلون</div>
-            <div className="text-xl sm:text-2xl font-black mt-1">{initialFans.length}</div>
+            <div className="text-xl sm:text-2xl font-black mt-1">{fans.length}</div>
+          </div>
+        </div>
+
+        {/* Active Section Breadcrumb & Horizontal Sub-Pages Navigation */}
+        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-2.5 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 text-xs font-black text-white">
+            <span className="text-[#94CB25]">{activeSectionMeta.icon}</span>
+            <span>{activeSectionMeta.label}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {activeSectionMeta.subPages.map((sub) => {
+              const active = activeSubPageKey === sub.key;
+              return (
+                <button
+                  key={`top-sub-${activeSectionMeta.key}-${sub.key}`}
+                  type="button"
+                  onClick={() => openSection(activeSectionMeta.key, sub.key)}
+                  className={`px-3 h-8 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                    active
+                      ? 'bg-[#94CB25] text-black'
+                      : 'bg-black border border-white/10 text-[#a1a8b0] hover:text-white'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -529,17 +791,24 @@ export default function AdminDashboardClient({
           </div>
         ) : null}
 
-        {tab === 'overview' ? (
+        {section === 'overview' ? (
           <OverviewTab
+            subPage={overviewSub}
+            userRole={currentRole}
             clubs={clubs}
             players={players}
             matches={matches}
             news={news}
-            fans={initialFans}
+            fans={fans}
             stats={stats}
+            setStats={setStats}
+            groups={groups}
+            setGroups={setGroups}
             clubNameById={clubNameById}
             busy={busy}
-            onSwitchTab={setTab}
+            apiMutate={apiMutate}
+            notify={notify}
+            onSwitchTab={(target) => openSection(target)}
             onRecalculateRanks={handleRecalculateRanks}
             onPurgeCache={handlePurgeCache}
             onCreateClub={() => navigateToClub('new')}
@@ -549,26 +818,41 @@ export default function AdminDashboardClient({
           />
         ) : null}
 
-        {tab === 'matches' ? (
-          <MatchesTab
-            matches={matches}
-            setMatches={setMatches}
+        {section === 'news' ? (
+          <NewsTab
+            subPage={newsSub}
+            onSubPageChange={setNewsSub}
+            news={news}
+            setNews={setNews}
             clubs={clubs}
-            setClubs={setClubs}
+            busy={busy}
+            apiMutate={apiMutate}
+            notify={notify}
+          />
+        ) : null}
+
+        {section === 'players' ? (
+          <PlayersTab
+            subPage={playersSub}
+            onSubPageChange={setPlayersSub}
             players={players}
             setPlayers={setPlayers}
-            stats={stats}
-            setStats={setStats}
+            clubs={clubs}
             clubNameById={clubNameById}
             busy={busy}
             apiMutate={apiMutate}
             notify={notify}
-            externalMatchTarget={matchNavTarget}
+            externalPlayerTarget={playerNavTarget}
+            onClubCreated={(club) => handleClubSynced(club, false)}
+            onOpenClub={(clubId) => navigateToClub(clubId, 'info')}
+            onReturnToClub={(clubId) => navigateToClub(clubId, 'players')}
           />
         ) : null}
 
-        {tab === 'clubs' ? (
+        {section === 'clubs' ? (
           <ClubsTab
+            subPage={clubsSub}
+            onSubPageChange={setClubsSub}
             clubs={clubs}
             setClubs={setClubs}
             players={players}
@@ -593,49 +877,67 @@ export default function AdminDashboardClient({
           />
         ) : null}
 
-        {tab === 'players' ? (
-          <PlayersTab
+        {section === 'matches' ? (
+          <MatchesTab
+            subPage={matchesSub}
+            matches={matches}
+            setMatches={setMatches}
+            clubs={clubs}
+            setClubs={setClubs}
             players={players}
             setPlayers={setPlayers}
-            clubs={clubs}
+            stats={stats}
+            setStats={setStats}
             clubNameById={clubNameById}
             busy={busy}
             apiMutate={apiMutate}
             notify={notify}
-            externalPlayerTarget={playerNavTarget}
-            onClubCreated={(club) => handleClubSynced(club, false)}
-            onOpenClub={(clubId) => navigateToClub(clubId, 'info')}
-            onReturnToClub={(clubId) => navigateToClub(clubId, 'players')}
+            externalMatchTarget={matchNavTarget}
           />
         ) : null}
 
-        {tab === 'news' ? (
-          <NewsTab
-            news={news}
-            setNews={setNews}
-            clubs={clubs}
+        {section === 'fans' ? (
+          <FansTab
+            subPage={fansSub}
+            fans={fans}
+            setFans={setFans}
+            clubNameById={clubNameById}
             busy={busy}
             apiMutate={apiMutate}
             notify={notify}
           />
         ) : null}
 
-        {tab === 'stats' ? (
-          <StatsTab
-            stats={stats}
-            setStats={setStats}
+        {section === 'account' ? (
+          <AccountSettingsTab
+            subPage={accountSub}
+            adminProfile={profile}
+            onProfileUpdated={({ fullName, jobTitle }) =>
+              setProfile((prev) => (prev ? { ...prev, fullName, jobTitle } : prev))
+            }
             groups={groups}
             setGroups={setGroups}
-            clubs={clubs}
-            matches={matches}
+            supabaseReady={supabaseReady}
+            redisReady={redisReady}
             busy={busy}
             apiMutate={apiMutate}
             notify={notify}
             onPurgeCache={handlePurgeCache}
+            onSignOut={handleSignOut}
           />
         ) : null}
 
-        {tab === 'fans' ? <FansTab fans={initialFans} clubNameById={clubNameById} /> : null}
+        {section === 'staff' && currentRole === 'super_admin' ? (
+          <StaffManagementTab
+            subPage={staffSub}
+            staff={staff}
+            setStaff={setStaff}
+            currentUserId={profile?.userId ?? ''}
+            busy={busy}
+            apiMutate={apiMutate}
+            notify={notify}
+          />
+        ) : null}
       </main>
     </div>
   );

@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Download, Pencil, Plus, RefreshCw, Search, Shield, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Download, Pencil, Plus, RefreshCw, Search, Shield, Trash2, Users, X } from 'lucide-react';
 import type {
   Club,
   FanProfile,
@@ -14,6 +14,8 @@ import { ConfirmModal, MediaUploadBox } from './UiHelpers';
 import type { MutateFn } from './shared';
 
 export function NewsTab({
+  subPage = 'list',
+  onSubPageChange,
   news,
   setNews,
   clubs,
@@ -21,6 +23,8 @@ export function NewsTab({
   apiMutate,
   notify
 }: {
+  subPage?: 'list' | 'create';
+  onSubPageChange?: (next: 'list' | 'create') => void;
   news: NewsArticle[];
   setNews: React.Dispatch<React.SetStateAction<NewsArticle[]>>;
   clubs: Club[];
@@ -29,7 +33,7 @@ export function NewsTab({
   notify: (msg: string) => void;
 }) {
   const [search, setSearch] = useState('');
-  const [showCreate, setShowCreate] = useState(false);
+  const [showCreate, setShowCreate] = useState(subPage === 'create');
   const [newsTitle, setNewsTitle] = useState('');
   const [newsExcerpt, setNewsExcerpt] = useState('');
   const [newsClubId, setNewsClubId] = useState('');
@@ -38,6 +42,10 @@ export function NewsTab({
   const [newsImageUrl, setNewsImageUrl] = useState<string | null>(null);
   const [editing, setEditing] = useState<NewsArticle | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<NewsArticle | null>(null);
+
+  useEffect(() => {
+    setShowCreate(subPage === 'create');
+  }, [subPage]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -68,6 +76,7 @@ export function NewsTab({
       setNewsExcerpt('');
       setNewsImageUrl(null);
       setShowCreate(false);
+      onSubPageChange?.('list');
       notify('تم نشر الخبر وتفريغ كاش الرئيسية');
     }
   }
@@ -119,8 +128,12 @@ export function NewsTab({
 
           <button
             type="button"
-            onClick={() => setShowCreate((v) => !v)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#94CB25] text-black text-xs font-black"
+            onClick={() => {
+              const next = !showCreate;
+              setShowCreate(next);
+              onSubPageChange?.(next ? 'create' : 'list');
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#94CB25] text-black text-xs font-black cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>{showCreate ? 'إغلاق' : 'خبر جديد'}</span>
@@ -503,13 +516,24 @@ export function StatsTab({
 }
 
 export function FansTab({
+  subPage = 'accounts',
   fans,
-  clubNameById
+  setFans,
+  clubNameById,
+  busy = false,
+  apiMutate,
+  notify
 }: {
+  subPage?: 'accounts' | 'insights';
   fans: FanProfile[];
+  setFans?: React.Dispatch<React.SetStateAction<FanProfile[]>>;
   clubNameById: Map<string, string>;
+  busy?: boolean;
+  apiMutate?: MutateFn;
+  notify?: (msg: string) => void;
 }) {
   const [search, setSearch] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<FanProfile | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -518,6 +542,25 @@ export function FansTab({
       return !q || f.full_name.toLowerCase().includes(q) || idStr.includes(q);
     });
   }, [fans, search]);
+
+  const fanStats = useMemo(() => {
+    const now = Date.now();
+    const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+    const recentWeek = fans.filter((f) => Date.parse(f.created_at) >= weekAgo).length;
+    const withEmail = fans.filter((f) => Boolean(f.email)).length;
+    return { total: fans.length, recentWeek, withEmail };
+  }, [fans]);
+
+  async function confirmDeleteFan() {
+    if (!deleteTarget || !apiMutate) return;
+    const target = deleteTarget;
+    const out = await apiMutate<{ deleted: boolean }>(`/api/admin/fans?id=${target.id}`, 'DELETE');
+    if (out?.deleted) {
+      setFans?.((prev) => prev.filter((f) => f.id !== target.id));
+      setDeleteTarget(null);
+      notify?.(`تم حذف حساب المشجع ${target.full_name}`);
+    }
+  }
 
   function handleExportCsv() {
     const rows = [
@@ -536,11 +579,58 @@ export function FansTab({
     URL.revokeObjectURL(url);
   }
 
+  if (subPage === 'insights') {
+    return (
+      <section className="space-y-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4">
+            <div className="text-[#a1a8b0] font-bold">إجمالي المشجعين المسجلين</div>
+            <div className="text-2xl font-black text-[#94CB25] mt-1 tabular-nums">{fanStats.total}</div>
+          </div>
+          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4">
+            <div className="text-[#a1a8b0] font-bold">حسابات بالبريد الإلكتروني</div>
+            <div className="text-2xl font-black text-white mt-1 tabular-nums">{fanStats.withEmail}</div>
+          </div>
+          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4">
+            <div className="text-[#a1a8b0] font-bold">مسجلون خلال آخر 7 أيام</div>
+            <div className="text-2xl font-black text-white mt-1 tabular-nums">{fanStats.recentWeek}</div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-2.5">
+          <div className="font-black text-sm text-white flex items-center gap-2">
+            <Users className="w-4 h-4 text-[#94CB25]" />
+            <span>أحدث المشجعين المنضمين للتطبيق</span>
+          </div>
+          {fans.slice(0, 8).length === 0 ? (
+            <p className="text-[#a1a8b0]">لا توجد حسابات مشجعين مسجلة بعد.</p>
+          ) : (
+            <div className="divide-y divide-white/10">
+              {fans.slice(0, 8).map((f) => (
+                <div key={f.id} className="py-2 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-white">{f.full_name}</div>
+                    <div className="text-[11px] text-[#a1a8b0]" dir="ltr">
+                      {f.email || f.phone || '—'}
+                    </div>
+                  </div>
+                  <span className="text-[11px] text-[#94CB25] font-bold">
+                    {new Date(f.created_at).toLocaleDateString('ar-EG')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-black">
-          سجل المشجعين المسجلين بالإيميل ({filtered.length})
+          سجل المشجعين وحسابات التطبيق ({filtered.length})
         </h2>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -558,7 +648,7 @@ export function FansTab({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="flex items-center gap-1.5 px-3.5 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black"
+              className="flex items-center gap-1.5 px-3.5 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>تصدير CSV</span>
@@ -579,18 +669,40 @@ export function FansTab({
                 <div className="font-bold truncate">{f.full_name}</div>
                 <div className="text-[#a1a8b0] truncate" dir="ltr">{f.email || f.phone || '—'}</div>
               </div>
-              <div className="text-left shrink-0">
-                <span className="text-[#94CB25] font-bold">
-                  {f.fav_club_id ? clubNameById.get(f.fav_club_id) ?? '—' : 'عضو مسجل'}
-                </span>
-                <div className="text-[10px] text-[#6c737c]">
-                  {new Date(f.created_at).toLocaleDateString('ar-EG')}
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="text-left">
+                  <span className="text-[#94CB25] font-bold">
+                    {f.fav_club_id ? clubNameById.get(f.fav_club_id) ?? '—' : 'عضو مسجل'}
+                  </span>
+                  <div className="text-[10px] text-[#6c737c]">
+                    {new Date(f.created_at).toLocaleDateString('ar-EG')}
+                  </div>
                 </div>
+                {apiMutate ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setDeleteTarget(f)}
+                    className="p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-pointer"
+                    title="حذف حساب المشجع"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                ) : null}
               </div>
             </div>
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="حذف حساب المشجع"
+        message={`هل أنت متأكد من حذف حساب المشجع "${deleteTarget?.full_name ?? ''}"؟`}
+        busy={busy}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteFan}
+      />
     </section>
   );
 }

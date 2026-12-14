@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody } from '@/lib/admin-guard';
-import { getAdminSession } from '@/lib/auth';
+import { fetchAdminRecordByUserId, getAdminSession } from '@/lib/auth';
 import { checkWriteRateLimit } from '@/lib/ratelimit';
+import { normalizeAdminRole } from '@/lib/roles';
 import {
   createAdminSsrClient,
   createServiceSupabaseClient,
@@ -24,23 +25,35 @@ function getClientIp(request: Request): string {
   );
 }
 
-/** Verifies whether the current Supabase browser cookie belongs to a registered Admin. */
+/** Verifies whether the current Supabase browser cookie belongs to an active Admin. */
 export async function GET() {
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
-    return NextResponse.json({ ok: true, mode: 'demo' });
+    return NextResponse.json({
+      ok: true,
+      mode: 'demo',
+      role: 'super_admin',
+      fullName: 'وضع العرض',
+      jobTitle: 'مدير عام'
+    });
   }
   const admin = await getAdminSession();
   if (!admin) {
     return NextResponse.json(
-      { ok: false, error: 'هذا الحساب غير مسجل ضمن المشرفين (admin_users)' },
+      { ok: false, error: 'هذا الحساب غير مسجل أو تم تعطيله من الإدارة' },
       { status: 403 }
     );
   }
-  return NextResponse.json({ ok: true, email: admin.email });
+  return NextResponse.json({
+    ok: true,
+    email: admin.email,
+    role: admin.role,
+    fullName: admin.fullName,
+    jobTitle: admin.jobTitle
+  });
 }
 
 /**
- * Server-side Admin Sign-In: authenticates with Supabase Auth, verifies `admin_users`,
+ * Server-side Admin Sign-In: authenticates with Supabase Auth, verifies active status in `admin_users`,
  * and sets SSR session cookies on the same origin without relying on browser-to-Supabase calls.
  */
 export async function POST(request: Request) {
@@ -56,7 +69,7 @@ export async function POST(request: Request) {
   if (parsed.errorResponse) return parsed.errorResponse;
 
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
-    return NextResponse.json({ ok: true, mode: 'demo' });
+    return NextResponse.json({ ok: true, mode: 'demo', role: 'super_admin' });
   }
 
   const ssr = await createAdminSsrClient();
@@ -73,11 +86,8 @@ export async function POST(request: Request) {
   }
 
   const service = createServiceSupabaseClient();
-  const { data: adminRow } = await service
-    .from('admin_users')
-    .select('user_id, email')
-    .eq('user_id', data.user.id)
-    .maybeSingle();
+  const adminRow = await fetchAdminRecordByUserId(service, data.user.id);
+  const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
 
   if (!adminRow) {
     await ssr.auth.signOut().catch(() => {});
@@ -87,7 +97,27 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, email: adminRow.email });
+  if (adminRow.is_active === false || meta.staff_active === false) {
+    await ssr.auth.signOut().catch(() => {});
+    return NextResponse.json(
+      { ok: false, error: 'تم إيقاف هذا الحساب الإداري — راجع المدير العام' },
+      { status: 403 }
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    email: adminRow.email,
+    role: normalizeAdminRole(adminRow.role),
+    fullName:
+      (adminRow.full_name && adminRow.full_name.trim()) ||
+      (typeof meta.full_name === 'string' ? meta.full_name.trim() : '') ||
+      adminRow.email.split('@')[0],
+    jobTitle:
+      (adminRow.job_title && adminRow.job_title.trim()) ||
+      (typeof meta.job_title === 'string' ? meta.job_title.trim() : '') ||
+      ''
+  });
 }
 
 /** Signs the current Admin out cleanly by clearing SSR auth cookies. */

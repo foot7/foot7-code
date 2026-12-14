@@ -15,7 +15,7 @@ const LeagueIdentityPatchSchema = LeagueIdentitySchema.partial().extend({
 
 /** Single-league title/identity creation or update (obsolete multi-group DELETE removed). */
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin'] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, LeagueIdentitySchema);
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin'] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, LeagueIdentityPatchSchema);

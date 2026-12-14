@@ -30,7 +30,10 @@ import type { Club, LeagueStats, MatchRecord, Player } from '@/lib/types';
 import { ConfirmModal } from './UiHelpers';
 import type { MutateFn } from './shared';
 
+export type MatchesSubPage = 'live_all' | 'schedule' | 'archive';
+
 interface MatchesTabProps {
+  subPage?: MatchesSubPage;
   matches: MatchRecord[];
   setMatches: React.Dispatch<React.SetStateAction<MatchRecord[]>>;
   clubs: Club[];
@@ -307,6 +310,7 @@ function ClubAvatar({
 }
 
 export function MatchesTab({
+  subPage = 'live_all',
   matches,
   setMatches,
   clubs,
@@ -340,6 +344,27 @@ export function MatchesTab({
     if (!externalMatchTarget) return;
     setActiveMatchId(externalMatchTarget.matchId);
   }, [externalMatchTarget]);
+
+  useEffect(() => {
+    if (subPage === 'schedule') {
+      setActiveMatchId(null);
+      setShowCreate(true);
+      setShowGenerator(true);
+      setShowBulkRound(false);
+      setStatusFilter('all');
+    } else if (subPage === 'archive') {
+      setActiveMatchId(null);
+      setShowCreate(false);
+      setShowGenerator(false);
+      setShowBulkRound(false);
+      setStatusFilter('all');
+    } else {
+      setShowCreate(false);
+      setShowGenerator(false);
+      setShowBulkRound(false);
+      setStatusFilter('all');
+    }
+  }, [subPage]);
 
   // Easy Live Stopwatch & Quick Action State
   const [clocks, setClocks] = useState<Record<string, MatchClockState>>({});
@@ -795,6 +820,9 @@ export function MatchesTab({
   const filteredMatches = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = matches.filter((m) => {
+      if (subPage === 'archive' && m.status !== 'finished' && m.status !== 'postponed') {
+        return false;
+      }
       const okDay = dayFilter === 'الكل' || m.match_day === dayFilter;
       const okStatus = statusFilter === 'all' || m.status === statusFilter;
       const okClub =
@@ -819,7 +847,7 @@ export function MatchesTab({
       if (wDiff !== 0) return wDiff;
       return (a.round_number ?? 1) - (b.round_number ?? 1);
     });
-  }, [matches, dayFilter, statusFilter, clubFilter, search, clubNameById]);
+  }, [subPage, matches, dayFilter, statusFilter, clubFilter, search, clubNameById]);
 
   const displayedMatches = filteredMatches.slice(0, visibleLimit);
 

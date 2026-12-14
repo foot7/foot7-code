@@ -13,7 +13,9 @@ const StatsPatchSchema = z.object({
 });
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin', 'match_operator']
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, StatsPatchSchema);

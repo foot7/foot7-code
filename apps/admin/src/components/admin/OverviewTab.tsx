@@ -1,37 +1,52 @@
 'use client';
 
 import {
+  Activity,
+  BarChart3,
   Flame,
   Plus,
   Radio,
   RefreshCw,
   Shield,
   Sparkles,
+  TrendingUp,
   Trophy,
   UserPlus,
   Users,
   Zap
 } from 'lucide-react';
-import type { Club, FanProfile, LeagueStats, MatchRecord, NewsArticle, Player } from '@/lib/types';
+import { canAccessAdminSection, type AdminRole, type AdminSectionKey } from '@/lib/roles';
+import type {
+  Club,
+  FanProfile,
+  LeagueGroup,
+  LeagueStats,
+  MatchRecord,
+  NewsArticle,
+  Player
+} from '@/lib/types';
+import { StatsTab } from './NewsAndStatsTabs';
+import type { MutateFn } from './shared';
 
-export type AdminTabKey =
-  | 'overview'
-  | 'matches'
-  | 'clubs'
-  | 'players'
-  | 'news'
-  | 'stats'
-  | 'fans';
+export type AdminTabKey = AdminSectionKey;
+export type OverviewSubPage = 'pulse' | 'league_stats';
 
 export function OverviewTab({
+  subPage = 'pulse',
+  userRole = 'super_admin',
   clubs,
   players,
   matches,
   news,
   fans,
   stats,
+  setStats,
+  groups,
+  setGroups,
   clubNameById,
   busy,
+  apiMutate,
+  notify,
   onSwitchTab,
   onRecalculateRanks,
   onPurgeCache,
@@ -40,15 +55,22 @@ export function OverviewTab({
   onOpenClub,
   onOpenPlayer
 }: {
+  subPage?: OverviewSubPage;
+  userRole?: AdminRole;
   clubs: Club[];
   players: Player[];
   matches: MatchRecord[];
   news: NewsArticle[];
   fans: FanProfile[];
   stats: LeagueStats;
+  setStats?: React.Dispatch<React.SetStateAction<LeagueStats>>;
+  groups?: LeagueGroup[];
+  setGroups?: React.Dispatch<React.SetStateAction<LeagueGroup[]>>;
   clubNameById: Map<string, string>;
   busy: boolean;
-  onSwitchTab: (tab: AdminTabKey) => void;
+  apiMutate?: MutateFn;
+  notify?: (msg: string) => void;
+  onSwitchTab: (tab: AdminSectionKey) => void;
   onRecalculateRanks: () => void;
   onPurgeCache: () => void;
   onCreateClub?: () => void;
@@ -56,39 +78,137 @@ export function OverviewTab({
   onOpenClub?: (clubId: string) => void;
   onOpenPlayer?: (playerId: string) => void;
 }) {
+  if (subPage === 'league_stats' && setStats && groups && setGroups && apiMutate && notify) {
+    return (
+      <StatsTab
+        stats={stats}
+        setStats={setStats}
+        groups={groups}
+        setGroups={setGroups}
+        clubs={clubs}
+        matches={matches}
+        busy={busy}
+        apiMutate={apiMutate}
+        notify={notify}
+        onPurgeCache={onPurgeCache}
+      />
+    );
+  }
+
   const liveMatches = matches.filter((m) => m.status === 'live');
-  const topClubs = clubs
-    .filter((c) => c.is_active !== false)
+  const finishedMatches = matches.filter((m) => m.status === 'finished');
+  const upcomingMatches = matches.filter((m) => m.status === 'upcoming');
+  const activeClubs = clubs.filter((c) => c.is_active !== false);
+  const topClubs = [...activeClubs]
     .sort((a, b) => a.rank_order - b.rank_order)
     .slice(0, 5);
   const topScorers = [...players].sort((a, b) => b.goals - a.goals).slice(0, 5);
 
+  const matchProgressPct =
+    matches.length > 0 ? Math.round((finishedMatches.length / matches.length) * 100) : 0;
+  const avgPlayersPerClub =
+    activeClubs.length > 0 ? (players.length / activeClubs.length).toFixed(1) : '0';
+  const transfersRecorded = players.reduce(
+    (sum, p) => sum + (p.previous_clubs?.length ?? 0),
+    0
+  );
+
+  const canManageMatches = canAccessAdminSection(userRole, 'matches');
+  const canManageClubs = canAccessAdminSection(userRole, 'clubs');
+  const canManagePlayers = canAccessAdminSection(userRole, 'players');
+
   return (
     <section className="space-y-5">
+      {/* KPI Development Metrics Band */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-2">
+          <div className="flex items-center justify-between text-xs text-[#a1a8b0] font-bold">
+            <span>نسبة حسم الدوري</span>
+            <TrendingUp className="w-4 h-4 text-[#94CB25]" />
+          </div>
+          <div className="text-2xl font-black text-white tabular-nums">
+            {matchProgressPct}%
+            <span className="text-[11px] font-bold text-[#94CB25] mr-1.5">
+              ({finishedMatches.length}/{matches.length})
+            </span>
+          </div>
+          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#94CB25]"
+              style={{ width: `${matchProgressPct}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs text-[#a1a8b0] font-bold">
+            <span>قوام الفرق والانتقالات</span>
+            <Users className="w-4 h-4 text-[#94CB25]" />
+          </div>
+          <div className="text-2xl font-black text-white tabular-nums">
+            {avgPlayersPerClub}
+            <span className="text-[11px] text-[#a1a8b0] font-bold mr-1">لاعب/فريق</span>
+          </div>
+          <div className="text-[11px] text-[#94CB25] font-bold">
+            {transfersRecorded} انتقال موثّق • {players.length} لاعب
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs text-[#a1a8b0] font-bold">
+            <span>الإنتاج الهجومي</span>
+            <BarChart3 className="w-4 h-4 text-[#94CB25]" />
+          </div>
+          <div className="text-2xl font-black text-[#94CB25] tabular-nums">
+            {stats.total_goals}
+            <span className="text-[11px] text-[#a1a8b0] font-bold mr-1">هدف</span>
+          </div>
+          <div className="text-[11px] text-[#a1a8b0] font-bold">
+            معدل {stats.avg_goals} هدف/مباراة • {upcomingMatches.length} قادمة
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-1">
+          <div className="flex items-center justify-between text-xs text-[#a1a8b0] font-bold">
+            <span>التفاعل والتغطية</span>
+            <Activity className="w-4 h-4 text-[#94CB25]" />
+          </div>
+          <div className="text-2xl font-black text-white tabular-nums">
+            {news.length}
+            <span className="text-[11px] text-[#a1a8b0] font-bold mr-1">خبر منشور</span>
+          </div>
+          <div className="text-[11px] text-[#a1a8b0] font-bold">
+            {fans.length} حساب مشجع • {activeClubs.length} نادٍ نشط
+          </div>
+        </div>
+      </div>
+
       {/* Quick Command Actions */}
       <div className="rounded-2xl bg-gradient-to-l from-[#94CB25]/12 via-[#0b0d0b] to-[#0b0d0b] border border-[#94CB25]/30 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="text-sm font-black flex items-center gap-2 text-white">
             <Zap className="w-4 h-4 text-[#94CB25]" />
-            <span>مركز العمليات السريعة — FOOT7 Control</span>
+            <span>مركز المتابعة والإجراءات السريعة — FOOT7 Control</span>
           </div>
           <p className="text-xs text-[#a1a8b0]">
-            تنفيذ الإجراءات الفورية على قاعدة البيانات وتفريغ الكاش للموبايل لحظياً
+            تحديث الأرقام الفورية وتفريغ الكاش ومزامنة التطبيق في الزمن الحقيقي
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onSwitchTab('matches')}
-            className="px-3.5 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black flex items-center gap-1.5 cursor-pointer"
-          >
-            <Radio className="w-3.5 h-3.5" />
-            <span>إدارة المباشر ({liveMatches.length})</span>
-          </button>
+          {canManageMatches ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onSwitchTab('matches')}
+              className="px-3.5 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black flex items-center gap-1.5 cursor-pointer"
+            >
+              <Radio className="w-3.5 h-3.5" />
+              <span>إدارة المباشر ({liveMatches.length})</span>
+            </button>
+          ) : null}
 
-          {onCreateClub ? (
+          {canManageClubs && onCreateClub ? (
             <button
               type="button"
               disabled={busy}
@@ -100,7 +220,7 @@ export function OverviewTab({
             </button>
           ) : null}
 
-          {onCreatePlayer ? (
+          {canManagePlayers && onCreatePlayer ? (
             <button
               type="button"
               disabled={busy}
@@ -112,25 +232,29 @@ export function OverviewTab({
             </button>
           ) : null}
 
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onRecalculateRanks}
-            className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#94CB25]" />
-            <span>ترتيب الجدول تلقائياً</span>
-          </button>
+          {canManageMatches || canManageClubs ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onRecalculateRanks}
+              className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#94CB25]" />
+              <span>ترتيب الجدول</span>
+            </button>
+          ) : null}
 
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onPurgeCache}
-            className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-[#94CB25]" />
-            <span>تفريغ كل الكاش</span>
-          </button>
+          {canAccessAdminSection(userRole, 'fans') ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onPurgeCache}
+              className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-[#94CB25]" />
+              <span>تفريغ الكاش</span>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -143,21 +267,25 @@ export function OverviewTab({
               <Trophy className="w-4 h-4 text-[#94CB25]" />
               <span>صدارة الترتيب</span>
             </h3>
-            <button
-              type="button"
-              onClick={() => onSwitchTab('clubs')}
-              className="text-[11px] font-bold text-[#94CB25]"
-            >
-              إدارة الكل
-            </button>
+            {canManageClubs ? (
+              <button
+                type="button"
+                onClick={() => onSwitchTab('clubs')}
+                className="text-[11px] font-bold text-[#94CB25] cursor-pointer"
+              >
+                إدارة الأندية
+              </button>
+            ) : null}
           </div>
           <div className="space-y-2">
             {topClubs.map((c, idx) => (
               <div
                 key={c.id}
-                onClick={() => onOpenClub?.(c.id)}
+                onClick={() => canManageClubs && onOpenClub?.(c.id)}
                 className={`flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0 ${
-                  onOpenClub ? 'hover:bg-white/[0.04] px-1.5 -mx-1.5 rounded-lg cursor-pointer transition' : ''
+                  canManageClubs && onOpenClub
+                    ? 'hover:bg-white/[0.04] px-1.5 -mx-1.5 rounded-lg cursor-pointer transition'
+                    : ''
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
@@ -183,21 +311,25 @@ export function OverviewTab({
               <Flame className="w-4 h-4 text-[#94CB25]" />
               <span>أبرز الهدافين</span>
             </h3>
-            <button
-              type="button"
-              onClick={() => onSwitchTab('players')}
-              className="text-[11px] font-bold text-[#94CB25]"
-            >
-              إدارة اللاعبين
-            </button>
+            {canManagePlayers ? (
+              <button
+                type="button"
+                onClick={() => onSwitchTab('players')}
+                className="text-[11px] font-bold text-[#94CB25] cursor-pointer"
+              >
+                إدارة اللاعبين
+              </button>
+            ) : null}
           </div>
           <div className="space-y-2">
             {topScorers.map((p, idx) => (
               <div
                 key={p.id}
-                onClick={() => onOpenPlayer?.(p.id)}
+                onClick={() => canManagePlayers && onOpenPlayer?.(p.id)}
                 className={`flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0 ${
-                  onOpenPlayer ? 'hover:bg-white/[0.04] px-1.5 -mx-1.5 rounded-lg cursor-pointer transition' : ''
+                  canManagePlayers && onOpenPlayer
+                    ? 'hover:bg-white/[0.04] px-1.5 -mx-1.5 rounded-lg cursor-pointer transition'
+                    : ''
                 }`}
               >
                 <div className="min-w-0">
@@ -221,13 +353,7 @@ export function OverviewTab({
               <Shield className="w-4 h-4 text-[#94CB25]" />
               <span>ملخص المنصة</span>
             </h3>
-            <button
-              type="button"
-              onClick={() => onSwitchTab('stats')}
-              className="text-[11px] font-bold text-[#94CB25]"
-            >
-              إعدادات الدوري
-            </button>
+            <span className="text-[11px] font-bold text-[#a1a8b0]">محدّث لحظياً</span>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-xl bg-black border border-white/10 p-3">

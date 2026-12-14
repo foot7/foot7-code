@@ -177,3 +177,14 @@ export interface ClubMediaItem {
   title: string | null;
   sort_order: number;
 }
+
+export interface StaffMember {
+  user_id: string;
+  email: string;
+  role: 'super_admin' | 'admin' | 'editor' | 'match_operator';
+  full_name: string;
+  job_title: string;
+  is_active: boolean;
+  created_at: string;
+  last_sign_in_at: string | null;
+}

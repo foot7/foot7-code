@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { z, type ZodError, type ZodTypeAny } from 'zod';
 import { getAdminSession, type AdminSession } from './auth';
+import type { AdminRole } from './roles';
 import { hasServiceSupabaseEnv, hasSupabaseEnv } from './supabase';
 
 const UuidSchema = z.string().uuid();
 
-export async function requireAdminOrResponse(): Promise<
+export async function requireAdminOrResponse(options?: {
+  allowedRoles?: readonly AdminRole[];
+}): Promise<
   { admin: AdminSession; errorResponse?: never } | { admin?: never; errorResponse: NextResponse }
 > {
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
@@ -22,7 +25,19 @@ export async function requireAdminOrResponse(): Promise<
       errorResponse: NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     };
   }
+  if (options?.allowedRoles && !options.allowedRoles.includes(admin.role)) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: 'ليس لديك صلاحية تنفيذ هذا الإجراء' },
+        { status: 403 }
+      )
+    };
+  }
   return { admin };
+}
+
+export function requireSuperAdminOrResponse() {
+  return requireAdminOrResponse({ allowedRoles: ['super_admin'] });
 }
 
 export function zodErrorResponse(
