@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createBrowserClient } from '@supabase/ssr';
 import {
   Activity,
   BarChart3,
@@ -171,12 +170,7 @@ export default function AdminDashboardClient({
   }
 
   async function handleSignOut() {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (url && anon) {
-      const supabase = createBrowserClient(url, anon);
-      await supabase.auth.signOut();
-    }
+    await fetch('/api/admin/session', { method: 'DELETE' }).catch(() => {});
     window.location.href = '/login';
   }
 
