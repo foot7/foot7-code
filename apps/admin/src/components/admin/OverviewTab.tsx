@@ -1,6 +1,17 @@
 'use client';
 
-import { Flame, Radio, RefreshCw, Shield, Sparkles, Trophy, Users, Zap } from 'lucide-react';
+import {
+  Flame,
+  Plus,
+  Radio,
+  RefreshCw,
+  Shield,
+  Sparkles,
+  Trophy,
+  UserPlus,
+  Users,
+  Zap
+} from 'lucide-react';
 import type { Club, FanProfile, LeagueStats, MatchRecord, NewsArticle, Player } from '@/lib/types';
 
 export type AdminTabKey =
@@ -23,7 +34,11 @@ export function OverviewTab({
   busy,
   onSwitchTab,
   onRecalculateRanks,
-  onPurgeCache
+  onPurgeCache,
+  onCreateClub,
+  onCreatePlayer,
+  onOpenClub,
+  onOpenPlayer
 }: {
   clubs: Club[];
   players: Player[];
@@ -36,6 +51,10 @@ export function OverviewTab({
   onSwitchTab: (tab: AdminTabKey) => void;
   onRecalculateRanks: () => void;
   onPurgeCache: () => void;
+  onCreateClub?: () => void;
+  onCreatePlayer?: () => void;
+  onOpenClub?: (clubId: string) => void;
+  onOpenPlayer?: (playerId: string) => void;
 }) {
   const liveMatches = matches.filter((m) => m.status === 'live');
   const topClubs = clubs
@@ -63,17 +82,41 @@ export function OverviewTab({
             type="button"
             disabled={busy}
             onClick={() => onSwitchTab('matches')}
-            className="px-3.5 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black flex items-center gap-1.5"
+            className="px-3.5 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black flex items-center gap-1.5 cursor-pointer"
           >
             <Radio className="w-3.5 h-3.5" />
             <span>إدارة المباشر ({liveMatches.length})</span>
           </button>
 
+          {onCreateClub ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onCreateClub}
+              className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-[#94CB25]/20 hover:text-[#94CB25] text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#94CB25]" />
+              <span>إضافة نادٍ</span>
+            </button>
+          ) : null}
+
+          {onCreatePlayer ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onCreatePlayer}
+              className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-[#94CB25]/20 hover:text-[#94CB25] text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-[#94CB25]" />
+              <span>إضافة لاعب</span>
+            </button>
+          ) : null}
+
           <button
             type="button"
             disabled={busy}
             onClick={onRecalculateRanks}
-            className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-extrabold flex items-center gap-1.5"
+            className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#94CB25]" />
             <span>ترتيب الجدول تلقائياً</span>
@@ -83,7 +126,7 @@ export function OverviewTab({
             type="button"
             disabled={busy}
             onClick={onPurgeCache}
-            className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-extrabold flex items-center gap-1.5"
+            className="px-3.5 h-9 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[#94CB25]" />
             <span>تفريغ كل الكاش</span>
@@ -112,7 +155,10 @@ export function OverviewTab({
             {topClubs.map((c, idx) => (
               <div
                 key={c.id}
-                className="flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0"
+                onClick={() => onOpenClub?.(c.id)}
+                className={`flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0 ${
+                  onOpenClub ? 'hover:bg-white/[0.04] px-1.5 -mx-1.5 rounded-lg cursor-pointer transition' : ''
+                }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -149,7 +195,10 @@ export function OverviewTab({
             {topScorers.map((p, idx) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0"
+                onClick={() => onOpenPlayer?.(p.id)}
+                className={`flex items-center justify-between text-xs py-1.5 border-b border-white/5 last:border-0 ${
+                  onOpenPlayer ? 'hover:bg-white/[0.04] px-1.5 -mx-1.5 rounded-lg cursor-pointer transition' : ''
+                }`}
               >
                 <div className="min-w-0">
                   <div className="font-bold truncate">

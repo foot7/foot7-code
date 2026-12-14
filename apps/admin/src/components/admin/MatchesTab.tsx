@@ -43,6 +43,7 @@ interface MatchesTabProps {
   busy: boolean;
   apiMutate: MutateFn;
   notify: (msg: string) => void;
+  externalMatchTarget?: { matchId: string; ts: number } | null;
 }
 
 type MatchEventType = 'goal' | 'yellow' | 'red' | 'sub' | 'note';
@@ -317,7 +318,8 @@ export function MatchesTab({
   clubNameById,
   busy,
   apiMutate,
-  notify
+  notify,
+  externalMatchTarget
 }: MatchesTabProps) {
   const [dayFilter, setDayFilter] = useState<string>('الكل');
   const [statusFilter, setStatusFilter] = useState<'all' | MatchRecord['status']>('all');
@@ -333,6 +335,11 @@ export function MatchesTab({
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
   const [editing, setEditing] = useState<MatchRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MatchRecord | null>(null);
+
+  useEffect(() => {
+    if (!externalMatchTarget) return;
+    setActiveMatchId(externalMatchTarget.matchId);
+  }, [externalMatchTarget]);
 
   // Easy Live Stopwatch & Quick Action State
   const [clocks, setClocks] = useState<Record<string, MatchClockState>>({});

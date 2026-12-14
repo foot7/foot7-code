@@ -1,11 +1,13 @@
 'use client';
 
 import {
+  ArrowLeft,
   ArrowRight,
   Flame,
   Minus,
   Pencil,
   Plus,
+  Shield,
   Star,
   Trash2,
   UserCheck
@@ -23,6 +25,7 @@ interface PlayerProfileViewProps {
   onDelete: () => void;
   onToggleFeatured: () => void;
   onAdjustStat: (field: 'goals' | 'assists' | 'matches_played', delta: number) => void;
+  onOpenClub?: () => void;
 }
 
 export function PlayerProfileView({
@@ -33,7 +36,8 @@ export function PlayerProfileView({
   onEdit,
   onDelete,
   onToggleFeatured,
-  onAdjustStat
+  onAdjustStat,
+  onOpenClub
 }: PlayerProfileViewProps) {
   const rating = Math.min(10, Math.max(1, Number(player.match_rating ?? 6.0)));
   const ratingMeta = getRatingBadgeMeta(rating);
@@ -126,7 +130,19 @@ export function PlayerProfileView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-bold text-[#d1d5db]">{clubTitle}</span>
+              {onOpenClub ? (
+                <button
+                  type="button"
+                  onClick={onOpenClub}
+                  className="inline-flex items-center gap-1 font-bold text-[#d1d5db] hover:text-[#94CB25] transition cursor-pointer"
+                >
+                  <Shield className="w-3.5 h-3.5 text-[#94CB25]" />
+                  <span>{clubTitle}</span>
+                  <ArrowLeft className="w-3 h-3" />
+                </button>
+              ) : (
+                <span className="font-bold text-[#d1d5db]">{clubTitle}</span>
+              )}
               <span className="text-white/25">•</span>
               <span
                 className={`px-2 py-0.5 rounded-md border text-[11px] font-black ${positionBadgeStyle(

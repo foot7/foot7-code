@@ -26,11 +26,12 @@ import type {
   Player
 } from '@/lib/types';
 import { AdminSkeleton } from './admin/AdminSkeleton';
-import { ClubsTab } from './admin/ClubsTab';
+import type { ClubEditorSection } from './admin/ClubEditorView';
+import { ClubsTab, type ClubNavTarget } from './admin/ClubsTab';
 import { MatchesTab } from './admin/MatchesTab';
 import { FansTab, NewsTab, StatsTab } from './admin/NewsAndStatsTabs';
 import { type AdminTabKey, OverviewTab } from './admin/OverviewTab';
-import { PlayersTab } from './admin/PlayersTab';
+import { PlayersTab, type PlayerNavTarget } from './admin/PlayersTab';
 import type { MutateFn } from './admin/shared';
 
 interface AdminDashboardProps {
@@ -70,6 +71,9 @@ export default function AdminDashboardClient({
   const [toast, setToast] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [clubNavTarget, setClubNavTarget] = useState<ClubNavTarget | null>(null);
+  const [playerNavTarget, setPlayerNavTarget] = useState<PlayerNavTarget | null>(null);
+  const [matchNavTarget, setMatchNavTarget] = useState<{ matchId: string; ts: number } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Keep client collections synchronized whenever router.refresh() returns fresh SSR props.
@@ -170,6 +174,48 @@ export default function AdminDashboardClient({
     setMatches((prev) =>
       prev.filter((m) => m.home_club_id !== clubId && m.away_club_id !== clubId)
     );
+  }
+
+  function handleClubSynced(savedClub: Club, isEdit: boolean) {
+    if (isEdit) {
+      setClubs((prev) => prev.map((c) => (c.id === savedClub.id ? savedClub : c)));
+      setPlayers((prev) =>
+        prev.map((p) =>
+          p.club_id === savedClub.id ? { ...p, club_name: savedClub.name_ar } : p
+        )
+      );
+      const clubSummary = {
+        id: savedClub.id,
+        slug: savedClub.slug,
+        name_ar: savedClub.name_ar,
+        crest_key: savedClub.crest_key,
+        crest_url: savedClub.crest_url
+      };
+      setMatches((prev) =>
+        prev.map((m) => ({
+          ...m,
+          home_club: m.home_club_id === savedClub.id ? clubSummary : m.home_club,
+          away_club: m.away_club_id === savedClub.id ? clubSummary : m.away_club
+        }))
+      );
+    } else {
+      setClubs((prev) => (prev.some((c) => c.id === savedClub.id) ? prev : [...prev, savedClub]));
+    }
+  }
+
+  function navigateToClub(clubId: string | 'new', section: ClubEditorSection = 'info') {
+    setClubNavTarget({ clubId, section, ts: Date.now() });
+    setTab('clubs');
+  }
+
+  function navigateToPlayer(opts: Omit<PlayerNavTarget, 'ts'>) {
+    setPlayerNavTarget({ ...opts, ts: Date.now() });
+    setTab('players');
+  }
+
+  function navigateToMatch(matchId: string) {
+    setMatchNavTarget({ matchId, ts: Date.now() });
+    setTab('matches');
   }
 
   async function handleSignOut() {
@@ -496,6 +542,10 @@ export default function AdminDashboardClient({
             onSwitchTab={setTab}
             onRecalculateRanks={handleRecalculateRanks}
             onPurgeCache={handlePurgeCache}
+            onCreateClub={() => navigateToClub('new')}
+            onCreatePlayer={() => navigateToPlayer({ mode: 'create' })}
+            onOpenClub={(clubId) => navigateToClub(clubId, 'info')}
+            onOpenPlayer={(playerId) => navigateToPlayer({ mode: 'view', playerId })}
           />
         ) : null}
 
@@ -513,6 +563,7 @@ export default function AdminDashboardClient({
             busy={busy}
             apiMutate={apiMutate}
             notify={notify}
+            externalMatchTarget={matchNavTarget}
           />
         ) : null}
 
@@ -522,11 +573,23 @@ export default function AdminDashboardClient({
             setClubs={setClubs}
             players={players}
             setPlayers={setPlayers}
+            matches={matches}
             busy={busy}
             apiMutate={apiMutate}
             notify={notify}
             onRecalculateRanks={handleRecalculateRanks}
+            onClubSynced={handleClubSynced}
             onClubDeleted={handleClubDeleted}
+            externalClubTarget={clubNavTarget}
+            onOpenPlayerEditor={({ mode, player, clubId }) =>
+              navigateToPlayer({
+                mode,
+                playerId: player?.id,
+                clubId,
+                returnToClubId: clubId
+              })
+            }
+            onOpenMatch={(matchId) => navigateToMatch(matchId)}
           />
         ) : null}
 
@@ -539,6 +602,10 @@ export default function AdminDashboardClient({
             busy={busy}
             apiMutate={apiMutate}
             notify={notify}
+            externalPlayerTarget={playerNavTarget}
+            onClubCreated={(club) => handleClubSynced(club, false)}
+            onOpenClub={(clubId) => navigateToClub(clubId, 'info')}
+            onReturnToClub={(clubId) => navigateToClub(clubId, 'players')}
           />
         ) : null}
 

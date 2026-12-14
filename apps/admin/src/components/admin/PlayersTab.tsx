@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { computePlayerRating10, getRatingBadgeMeta } from '@/lib/player-rating';
 import type { Club, Player } from '@/lib/types';
-import { PlayerFormModal } from './PlayerFormModal';
+import { PlayerEditorView } from './PlayerEditorView';
 import { PlayerProfileView } from './PlayerProfileView';
 import {
   PlayerAvatar,
@@ -26,6 +26,14 @@ import {
 import { ConfirmModal } from './UiHelpers';
 import type { MutateFn } from './shared';
 
+export interface PlayerNavTarget {
+  mode: 'create' | 'edit' | 'view';
+  playerId?: string;
+  clubId?: string;
+  returnToClubId?: string;
+  ts: number;
+}
+
 interface PlayersTabProps {
   players: Player[];
   setPlayers: React.Dispatch<React.SetStateAction<Player[]>>;
@@ -34,9 +42,16 @@ interface PlayersTabProps {
   busy: boolean;
   apiMutate: MutateFn;
   notify: (msg: string) => void;
+  externalPlayerTarget?: PlayerNavTarget | null;
+  onClubCreated?: (club: Club) => void;
+  onOpenClub?: (clubId: string) => void;
+  onReturnToClub?: (clubId: string) => void;
 }
 
 type ViewMode = 'grid' | 'table';
+type EditorState =
+  | { open: false }
+  | { open: true; player: Player | null; defaultClubId: string; returnToClubId?: string };
 
 export function PlayersTab({
   players,
@@ -45,7 +60,11 @@ export function PlayersTab({
   clubNameById,
   busy,
   apiMutate,
-  notify
+  notify,
+  externalPlayerTarget,
+  onClubCreated,
+  onOpenClub,
+  onReturnToClub
 }: PlayersTabProps) {
   const [search, setSearch] = useState('');
   const [clubFilter, setClubFilter] = useState('all');
@@ -54,11 +73,37 @@ export function PlayersTab({
   const [visibleLimit, setVisibleLimit] = useState(24);
 
   const [viewingPlayerId, setViewingPlayerId] = useState<string | null>(null);
-  const [formModalState, setFormModalState] = useState<{ open: boolean; player: Player | null }>({
-    open: false,
-    player: null
-  });
+  const [editorState, setEditorState] = useState<EditorState>({ open: false });
   const [deleteTarget, setDeleteTarget] = useState<Player | null>(null);
+
+  useEffect(() => {
+    if (!externalPlayerTarget) return;
+    if (externalPlayerTarget.mode === 'view' && externalPlayerTarget.playerId) {
+      setEditorState({ open: false });
+      setViewingPlayerId(externalPlayerTarget.playerId);
+      return;
+    }
+    if (externalPlayerTarget.mode === 'edit' && externalPlayerTarget.playerId) {
+      const target = players.find((p) => p.id === externalPlayerTarget.playerId) ?? null;
+      if (target) {
+        setViewingPlayerId(null);
+        setEditorState({
+          open: true,
+          player: target,
+          defaultClubId: target.club_id,
+          returnToClubId: externalPlayerTarget.returnToClubId
+        });
+      }
+      return;
+    }
+    setViewingPlayerId(null);
+    setEditorState({
+      open: true,
+      player: null,
+      defaultClubId: externalPlayerTarget.clubId ?? clubs[0]?.id ?? '',
+      returnToClubId: externalPlayerTarget.returnToClubId
+    });
+  }, [externalPlayerTarget]);
 
   useEffect(() => {
     setVisibleLimit(24);
@@ -173,18 +218,51 @@ export function PlayersTab({
     } else {
       setPlayers((prev) => [saved, ...prev]);
     }
-    setFormModalState({ open: false, player: null });
+    const returnClubId = editorState.open ? editorState.returnToClubId : undefined;
+    setEditorState({ open: false });
+    if (returnClubId && onReturnToClub) {
+      onReturnToClub(returnClubId);
+    }
+  }
+
+  function handleEditorBack() {
+    const returnClubId = editorState.open ? editorState.returnToClubId : undefined;
+    setEditorState({ open: false });
+    if (returnClubId && onReturnToClub) {
+      onReturnToClub(returnClubId);
+    }
   }
 
   return (
     <section className="space-y-4">
-      {viewingPlayer ? (
+      {editorState.open ? (
+        <PlayerEditorView
+          player={editorState.player}
+          defaultClubId={editorState.defaultClubId}
+          players={players}
+          clubs={clubs}
+          busy={busy}
+          apiMutate={apiMutate}
+          notify={notify}
+          backLabel={editorState.returnToClubId ? 'العودة لصفحة النادي' : 'العودة لقائمة اللاعبين'}
+          onBack={handleEditorBack}
+          onSaved={handleFormSaved}
+          onClubCreated={onClubCreated}
+          onOpenClub={onOpenClub}
+        />
+      ) : viewingPlayer ? (
         <PlayerProfileView
           player={viewingPlayer}
           clubTitle={resolveClubTitle(viewingPlayer)}
           busy={busy}
           onBack={() => setViewingPlayerId(null)}
-          onEdit={() => setFormModalState({ open: true, player: viewingPlayer })}
+          onEdit={() =>
+            setEditorState({
+              open: true,
+              player: viewingPlayer,
+              defaultClubId: viewingPlayer.club_id
+            })
+          }
           onDelete={() => setDeleteTarget(viewingPlayer)}
           onToggleFeatured={() =>
             void patchPlayerQuick(
@@ -196,6 +274,7 @@ export function PlayersTab({
             )
           }
           onAdjustStat={(field, delta) => void adjustPlayerStat(viewingPlayer, field, delta)}
+          onOpenClub={onOpenClub ? () => onOpenClub(viewingPlayer.club_id) : undefined}
         />
       ) : (
         <>
@@ -223,7 +302,13 @@ export function PlayersTab({
 
                 <button
                   type="button"
-                  onClick={() => setFormModalState({ open: true, player: null })}
+                  onClick={() =>
+                    setEditorState({
+                      open: true,
+                      player: null,
+                      defaultClubId: clubFilter === 'all' ? clubs[0]?.id ?? '' : clubFilter
+                    })
+                  }
                   className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 transition cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
@@ -359,7 +444,19 @@ export function PlayersTab({
                             </div>
                           </div>
                         </td>
-                        <td className="p-3 font-bold text-[#d1d5db]">{resolveClubTitle(p)}</td>
+                        <td
+                          className="p-3 font-bold text-[#d1d5db]"
+                          onClick={(e) => {
+                            if (onOpenClub) {
+                              e.stopPropagation();
+                              onOpenClub(p.club_id);
+                            }
+                          }}
+                        >
+                          <span className={onOpenClub ? 'hover:text-[#94CB25] underline-offset-4 hover:underline cursor-pointer' : ''}>
+                            {resolveClubTitle(p)}
+                          </span>
+                        </td>
                         <td className="p-3 text-center">
                           <span
                             className={`px-2 py-0.5 rounded-md border text-[10px] font-black ${positionBadgeStyle(
@@ -397,7 +494,13 @@ export function PlayersTab({
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => setFormModalState({ open: true, player: p })}
+                              onClick={() =>
+                                setEditorState({
+                                  open: true,
+                                  player: p,
+                                  defaultClubId: p.club_id
+                                })
+                              }
                               title="تعديل"
                               className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition"
                             >
@@ -447,7 +550,21 @@ export function PlayersTab({
                             {p.name_ar}
                           </h4>
                           <div className="text-[11px] font-bold text-[#a1a8b0] truncate">
-                            {resolveClubTitle(p)} • #{p.shirt_number}
+                            {onOpenClub ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenClub(p.club_id);
+                                }}
+                                className="hover:text-[#94CB25] transition cursor-pointer"
+                              >
+                                {resolveClubTitle(p)}
+                              </button>
+                            ) : (
+                              resolveClubTitle(p)
+                            )}{' '}
+                            • #{p.shirt_number}
                           </div>
                           <span
                             className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-black ${positionBadgeStyle(
@@ -501,7 +618,13 @@ export function PlayersTab({
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => setFormModalState({ open: true, player: p })}
+                          onClick={() =>
+                            setEditorState({
+                              open: true,
+                              player: p,
+                              defaultClubId: p.club_id
+                            })
+                          }
                           title="تعديل"
                           className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-[#a1a8b0] hover:text-white transition cursor-pointer"
                         >
@@ -537,20 +660,6 @@ export function PlayersTab({
           ) : null}
         </>
       )}
-
-      {formModalState.open ? (
-        <PlayerFormModal
-          player={formModalState.player}
-          defaultClubId={clubFilter === 'all' ? clubs[0]?.id ?? '' : clubFilter}
-          players={players}
-          clubs={clubs}
-          busy={busy}
-          apiMutate={apiMutate}
-          notify={notify}
-          onClose={() => setFormModalState({ open: false, player: null })}
-          onSaved={handleFormSaved}
-        />
-      ) : null}
 
       <ConfirmModal
         open={Boolean(deleteTarget)}
