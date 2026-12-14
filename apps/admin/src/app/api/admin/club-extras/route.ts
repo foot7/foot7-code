@@ -1,0 +1,121 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import {
+  dbErrorResponse,
+  parseJsonBody,
+  requireAdminOrResponse,
+  validateUuidParam
+} from '@/lib/admin-guard';
+import { invalidateAllLeagueCaches } from '@/lib/cache';
+import { createServiceSupabaseClient } from '@/lib/supabase';
+
+const ExtraCreateSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('staff'),
+    club_id: z.string().uuid(),
+    name: z.string().trim().min(2, 'اسم العضو مطلوب'),
+    role: z.string().trim().min(2, 'المنصب مطلوب')
+  }),
+  z.object({
+    kind: z.literal('achievement'),
+    club_id: z.string().uuid(),
+    title: z.string().trim().min(2, 'عنوان البطولة مطلوب'),
+    season_year: z.string().trim().min(2, 'السنة مطلوبة')
+  }),
+  z.object({
+    kind: z.literal('media'),
+    club_id: z.string().uuid(),
+    media_type: z.enum(['photo', 'video']).default('photo'),
+    media_url: z.string().url('رابط الصورة غير صالح'),
+    title: z.string().optional().nullable()
+  })
+]);
+
+const TABLE_BY_KIND = {
+  staff: 'club_staff',
+  achievement: 'club_achievements',
+  media: 'club_media'
+} as const;
+
+export async function GET(request: Request) {
+  const auth = await requireAdminOrResponse();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const valid = validateUuidParam(
+    new URL(request.url).searchParams.get('clubId'),
+    'clubId مطلوب'
+  );
+  if (valid.errorResponse) return valid.errorResponse;
+
+  const db = createServiceSupabaseClient();
+  const [staffRes, achRes, mediaRes] = await Promise.all([
+    db.from('club_staff').select('*').eq('club_id', valid.id).order('sort_order', { ascending: true }),
+    db.from('club_achievements').select('*').eq('club_id', valid.id).order('sort_order', { ascending: true }),
+    db.from('club_media').select('*').eq('club_id', valid.id).order('sort_order', { ascending: true })
+  ]);
+
+  if (staffRes.error) return dbErrorResponse(staffRes.error);
+  if (achRes.error) return dbErrorResponse(achRes.error);
+  if (mediaRes.error) return dbErrorResponse(mediaRes.error);
+
+  return NextResponse.json({
+    staff: staffRes.data ?? [],
+    achievements: achRes.data ?? [],
+    media: mediaRes.data ?? []
+  });
+}
+
+export async function POST(request: Request) {
+  const auth = await requireAdminOrResponse();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const parsed = await parseJsonBody(request, ExtraCreateSchema);
+  if (parsed.errorResponse) return parsed.errorResponse;
+
+  const db = createServiceSupabaseClient();
+  const { kind, ...payload } = parsed.data;
+  const { data, error } = await db
+    .from(TABLE_BY_KIND[kind])
+    .insert(payload as Record<string, unknown>)
+    .select('*')
+    .single();
+  if (error || !data) return dbErrorResponse(error);
+
+  const clubRow = await db.from('clubs').select('slug').eq('id', payload.club_id).maybeSingle();
+  const keys = [`snap:club:${payload.club_id}`];
+  if (clubRow.data?.slug) keys.push(`snap:club:${clubRow.data.slug}`);
+  await invalidateAllLeagueCaches(keys, ['clubs']);
+  return NextResponse.json({ item: data }, { status: 201 });
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireAdminOrResponse();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const params = new URL(request.url).searchParams;
+  const kind = params.get('kind') as keyof typeof TABLE_BY_KIND | null;
+  const validId = validateUuidParam(params.get('id'), 'معرف العنصر مطلوب');
+
+  if (!kind || !(kind in TABLE_BY_KIND) || validId.errorResponse) {
+    return validId.errorResponse ?? NextResponse.json({ error: 'بيانات الحذف غير مكتملة' }, { status: 400 });
+  }
+
+  const db = createServiceSupabaseClient();
+  const { data, error } = await db
+    .from(TABLE_BY_KIND[kind])
+    .delete()
+    .eq('id', validId.id)
+    .select('id, club_id')
+    .single();
+  if (error) return dbErrorResponse(error);
+
+  const resolvedClubId = (data?.club_id as string | undefined) ?? params.get('clubId');
+  const keys: string[] = [];
+  if (resolvedClubId) {
+    keys.push(`snap:club:${resolvedClubId}`);
+    const clubRow = await db.from('clubs').select('slug').eq('id', resolvedClubId).maybeSingle();
+    if (clubRow.data?.slug) keys.push(`snap:club:${clubRow.data.slug}`);
+  }
+  await invalidateAllLeagueCaches(keys, ['clubs']);
+  return NextResponse.json({ deleted: true, id: validId.id });
+}

@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+:root {
+  --bg-app: #000000;
+  --bg-surface: #0b0d0b;
+  --bg-surface-2: #121512;
+  --lime-neon: #94CB25;
+  --emerald: #22c55e;
+  --text-main: #ffffff;
+  --text-secondary: #a1a8b0;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+}
+
+html,
+body {
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}

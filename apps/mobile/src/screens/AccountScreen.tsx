@@ -1,0 +1,142 @@
+import React from 'react';
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
+} from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
+import { foot7Api } from '../lib/api';
+import { BUNDLED_ASSETS } from '../lib/media';
+import { COLORS } from '../theme/colors';
+import { useResponsive } from '../theme/responsive';
+import type { FanUser } from '../types';
+
+export function AccountScreen({
+  fan,
+  onOpenClub,
+  onLogout
+}: {
+  fan: FanUser;
+  onOpenClub: (id: string) => void;
+  onLogout: () => void;
+}) {
+  const { gutter, contentWidth, isTablet } = useResponsive();
+
+  const { data: clubsData } = useQuery({
+    queryKey: ['clubs', 'all'],
+    queryFn: ({ signal }) => foot7Api.getClubs('all', signal),
+    enabled: Boolean(fan.fav_club_id),
+    staleTime: 60_000
+  });
+
+  const clubs = clubsData?.clubs ?? [];
+  const favClub = fan.fav_club_id ? clubs.find((c) => c.id === fan.fav_club_id) : undefined;
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.wrap,
+        { paddingHorizontal: gutter },
+        isTablet && { width: contentWidth, alignSelf: 'center' }
+      ]}
+    >
+      <View style={styles.cardCenter}>
+        <Image source={BUNDLED_ASSETS.userAvatar} style={styles.avatar} />
+        <View style={styles.inlineRow}>
+          <Text style={styles.title}>{fan.full_name}</Text>
+          <VerifiedCheckSvg size={15} />
+        </View>
+        <Text style={styles.rolePill}>مشجع • Fan</Text>
+        <Text style={styles.sub}>{fan.email}</Text>
+      </View>
+
+      {favClub ? (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={styles.favClubCard}
+          onPress={() => onOpenClub(favClub.id)}
+        >
+          <View style={[styles.inlineRow, { flex: 1 }]}>
+            {favClub.crest_url ? (
+              <Image
+                source={{ uri: favClub.crest_url }}
+                style={{ width: 38, height: 38, borderRadius: 10 }}
+                resizeMode="cover"
+              />
+            ) : (
+              <CrestEmblemSvg size={38} />
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title} numberOfLines={1}>{favClub.name_ar}</Text>
+              <Text style={styles.sub} numberOfLines={1}>{favClub.city}</Text>
+            </View>
+          </View>
+          <Text style={styles.rolePill}>{favClub.points} ن</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      <TouchableOpacity activeOpacity={0.8} style={styles.logoutBtn} onPress={onLogout}>
+        <Text style={styles.logoutText}>تسجيل الخروج</Text>
+      </TouchableOpacity>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLORS.bgApp },
+  wrap: { paddingVertical: 16, gap: 12 },
+  cardCenter: {
+    backgroundColor: COLORS.bgSurface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 18,
+    padding: 20,
+    alignItems: 'center',
+    gap: 7
+  },
+  avatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 2,
+    borderColor: COLORS.lime
+  },
+  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { fontSize: 16, fontWeight: '900', color: COLORS.textMain },
+  sub: { fontSize: 12.5, color: COLORS.textSecondary, fontWeight: '600' },
+  rolePill: {
+    backgroundColor: COLORS.limeSoft,
+    color: COLORS.lime,
+    fontSize: 11,
+    fontWeight: '800',
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+    borderRadius: 99,
+    overflow: 'hidden'
+  },
+  favClubCard: {
+    backgroundColor: COLORS.bgSurface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 16,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  logoutBtn: {
+    height: 46,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  logoutText: { fontSize: 13.5, fontWeight: '800', color: '#f87171' }
+});

@@ -1,0 +1,90 @@
+import { NextResponse } from 'next/server';
+import { z, type ZodError, type ZodTypeAny } from 'zod';
+import { getAdminSession, type AdminSession } from './auth';
+import { hasServiceSupabaseEnv, hasSupabaseEnv } from './supabase';
+
+const UuidSchema = z.string().uuid();
+
+export async function requireAdminOrResponse(): Promise<
+  { admin: AdminSession; errorResponse?: never } | { admin?: never; errorResponse: NextResponse }
+> {
+  if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: 'يرجى ضبط متغيرات Supabase ومفتاح SERVICE_ROLE في .env.local أولاً' },
+        { status: 503 }
+      )
+    };
+  }
+  const admin = await getAdminSession();
+  if (!admin) {
+    return {
+      errorResponse: NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    };
+  }
+  return { admin };
+}
+
+export function zodErrorResponse(
+  err: ZodError,
+  fallback = 'البيانات المدخلة غير مكتملة أو غير صالحة'
+) {
+  const flat = err.flatten();
+  const firstMsg = Object.values(flat.fieldErrors).flat()[0] || flat.formErrors[0] || fallback;
+  return NextResponse.json({ error: firstMsg, details: flat }, { status: 400 });
+}
+
+export async function parseJsonBody<T extends ZodTypeAny>(
+  request: Request,
+  schema: T
+): Promise<
+  { data: z.infer<T>; errorResponse?: never } | { data?: never; errorResponse: NextResponse }
+> {
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    return {
+      errorResponse: NextResponse.json({ error: 'صيغة JSON المرسلة غير صالحة' }, { status: 400 })
+    };
+  }
+
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    return { errorResponse: zodErrorResponse(parsed.error) };
+  }
+  return { data: parsed.data };
+}
+
+export function validateUuidParam(
+  value: string | null,
+  missingMessage: string
+): { id: string; errorResponse?: never } | { id?: never; errorResponse: NextResponse } {
+  if (!value) {
+    return { errorResponse: NextResponse.json({ error: missingMessage }, { status: 400 }) };
+  }
+  const parsed = UuidSchema.safeParse(value);
+  if (!parsed.success) {
+    return {
+      errorResponse: NextResponse.json({ error: 'صيغة المعرف (UUID) غير صالحة' }, { status: 400 })
+    };
+  }
+  return { id: parsed.data };
+}
+
+export function dbErrorResponse(
+  err: { code?: string; message?: string } | null,
+  fallback = 'حدث خطأ في قاعدة البيانات',
+  notFoundMessage = 'العنصر غير موجود'
+) {
+  if (err?.code === 'PGRST116') {
+    return NextResponse.json({ error: notFoundMessage }, { status: 404 });
+  }
+  if (err?.code === '23503') {
+    return NextResponse.json(
+      { error: 'لا يمكن إتمام العملية لوجود ارتباطات نشطة في قاعدة البيانات' },
+      { status: 409 }
+    );
+  }
+  return NextResponse.json({ error: err?.message ?? fallback }, { status: 500 });
+}

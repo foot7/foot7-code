@@ -1,0 +1,160 @@
+import type {
+  Club,
+  FanUser,
+  LeagueStats,
+  MatchRecord,
+  NewsArticle,
+  Player
+} from '../types';
+
+const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://127.0.0.1:3001';
+const REQUEST_TIMEOUT_MS = 12_000;
+
+export class ApiRequestError extends Error {
+  readonly status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function fetchEdgeJson<T>(path: string, externalSignal?: AbortSignal): Promise<T> {
+  if (externalSignal?.aborted) {
+    throw new ApiRequestError('تم إلغاء الطلب');
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal
+    });
+
+    if (!res.ok) {
+      throw new ApiRequestError(`تعذر تحميل البيانات (${res.status})`, res.status);
+    }
+
+    return (await res.json()) as T;
+  } catch (err) {
+    if (err instanceof ApiRequestError) throw err;
+    if ((err as { name?: string })?.name === 'AbortError') {
+      throw new ApiRequestError('انتهت مهلة الاتصال بالخادم، اسحب للتحديث');
+    }
+    throw new ApiRequestError('تعذر الاتصال بالسيرفر، تأكد من تشغيل الشبكة');
+  } finally {
+    clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
+export const foot7Api = {
+  getHome: (signal?: AbortSignal) =>
+    fetchEdgeJson<{ matches: MatchRecord[]; news: NewsArticle[] }>('/api/v1/home', signal),
+
+  getLeagueOverview: (group = 'group1', signal?: AbortSignal) =>
+    fetchEdgeJson<{
+      activeGroupSlug: string;
+      standings: Club[];
+      recentMatches: MatchRecord[];
+      stats: LeagueStats;
+      topScorers: Player[];
+      topAssists: Player[];
+    }>(`/api/v1/league/overview?group=${encodeURIComponent(group)}`, signal),
+
+  getMatchesByDay: (day = 'الكل', signal?: AbortSignal) =>
+    fetchEdgeJson<{ day: string; availableDays?: string[]; matches: MatchRecord[] }>(
+      `/api/v1/matches?day=${encodeURIComponent(day)}`,
+      signal
+    ),
+
+  getClubs: (group = 'all', signal?: AbortSignal) =>
+    fetchEdgeJson<{ clubs: Club[] }>(
+      `/api/v1/clubs?group=${encodeURIComponent(group)}`,
+      signal
+    ),
+
+  getClubDetail: (idOrSlug: string, signal?: AbortSignal) =>
+    fetchEdgeJson<{
+      club: Club;
+      players: Player[];
+      staff: { id: string; name: string; role: string }[];
+      achievements: { id: string; title: string; season_year: string }[];
+      media: { id: string; media_type: 'photo' | 'video'; media_url: string; title?: string }[];
+    }>(`/api/v1/clubs/${encodeURIComponent(idOrSlug)}`, signal),
+
+  getPlayers: (signal?: AbortSignal) =>
+    fetchEdgeJson<{ players: Player[] }>('/api/v1/players', signal),
+
+  getPlayerDetail: (idOrSlug: string, signal?: AbortSignal) =>
+    fetchEdgeJson<{ player: Player }>(`/api/v1/players/${encodeURIComponent(idOrSlug)}`, signal),
+
+  authenticateFan: async (payload: {
+    mode: 'signin' | 'signup';
+    email: string;
+    password: string;
+    fullName?: string;
+    favClubId?: string | null;
+  }): Promise<{ fan: FanUser; accessToken: string; refreshToken?: string }> =>
+    postFanAuth(payload, 'تعذر تسجيل الدخول'),
+
+  refreshFanSession: async (
+    refreshToken: string
+  ): Promise<{ fan: FanUser; accessToken: string; refreshToken?: string }> =>
+    postFanAuth({ mode: 'refresh', refreshToken }, 'انتهت جلسة المشجع'),
+
+  verifyFanSession: async (accessToken: string): Promise<{ fan: FanUser }> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/fan/me`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${accessToken}`
+        },
+        signal: controller.signal
+      });
+      if (!res.ok) {
+        throw new ApiRequestError('انتهت جلسة المشجع', res.status);
+      }
+      return (await res.json()) as { fan: FanUser };
+    } catch (err) {
+      if (err instanceof ApiRequestError) throw err;
+      throw new ApiRequestError('تعذر التحقق من الجلسة حالياً');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+};
+
+async function postFanAuth(
+  body: Record<string, unknown>,
+  fallbackError: string
+): Promise<{ fan: FanUser; accessToken: string; refreshToken?: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/fan/auth`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new ApiRequestError(json.error || fallbackError, res.status);
+    }
+    return json as { fan: FanUser; accessToken: string; refreshToken?: string };
+  } catch (err) {
+    if (err instanceof ApiRequestError) throw err;
+    throw new ApiRequestError('تعذر الاتصال بالسيرفر لتسجيل الدخول');
+  } finally {
+    clearTimeout(timer);
+  }
+}

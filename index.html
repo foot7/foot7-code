@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FOOT7 League</title>
+  <link rel="icon" type="image/jpeg" href="assets/logo-original.jpg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Desktop Prototype Controls Bar (auto-hidden on mobile) -->
+    <header class="studio-toolbar">
+      <div class="studio-brand">
+        <img src="assets/logo-dark-mark.png" alt="FOOT7" class="studio-brand-logo" />
+        <span>League</span>
+      </div>
+      <div class="studio-actions">
+        <select id="screen-jumper" class="studio-select" aria-label="الانتقال السريع للشاشة">
+          <option value="splash">شاشة البداية</option>
+          <option value="onb1">التعريف 1 — متابعة الدوري</option>
+          <option value="onb2">التعريف 2 — الأندية والتشكيلات</option>
+          <option value="onb3">التعريف 3 — الإحصائيات والنتائج</option>
+          <option value="home">01. الرئيسية</option>
+          <option value="league">02. الدوري والترتيب</option>
+          <option value="matches">03. المباريات (من الهيدر)</option>
+          <option value="clubs">04. الأندية</option>
+          <option value="club-about">05. ملف النادي</option>
+          <option value="club-players">06. قائمة الفريق</option>
+          <option value="club-mgmt">07. الإدارة والإنجازات</option>
+          <option value="players">08. اللاعبون</option>
+          <option value="player-detail">09. ملف اللاعب</option>
+          <option value="account">10. حساب المشجع</option>
+        </select>
+        <button id="btn-restart" class="studio-btn" type="button">إعادة تشغيل ↺</button>
+      </div>
+    </header>
+
+    <!-- iPhone Device Frame -->
+    <div class="device-stage">
+      <div class="iphone-frame">
+        <div class="iphone-screen">
+          <div class="ios-notch" aria-hidden="true">
+            <span class="ios-notch-speaker"></span>
+            <span class="ios-notch-cam"></span>
+          </div>
+
+          <div id="ios-statusbar" class="ios-statusbar">
+            <span>9:41</span>
+            <div class="status-icons">
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor" aria-hidden="true">
+                <rect x="0" y="7" width="2.5" height="4" rx="0.8"/>
+                <rect x="4" y="5" width="2.5" height="6" rx="0.8"/>
+                <rect x="8" y="2.5" width="2.5" height="8.5" rx="0.8"/>
+                <rect x="12" y="0" width="2.5" height="11" rx="0.8"/>
+              </svg>
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <path d="M1.2 3.6C4.8 0.5 10.2 0.5 13.8 3.6"/>
+                <path d="M3.6 6.2C5.8 4.2 9.2 4.2 11.4 6.2"/>
+                <circle cx="7.5" cy="9.2" r="1.2" fill="currentColor" stroke="none"/>
+              </svg>
+              <svg width="24" height="11.5" viewBox="0 0 24 11.5" fill="none" aria-hidden="true">
+                <rect x="0.75" y="0.75" width="20" height="10" rx="2.6" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+                <rect x="2.2" y="2.2" width="17" height="7" rx="1.4" fill="currentColor"/>
+                <path d="M22 4V7.5C22.8 7.2 23.2 6.5 23.2 5.75C23.2 5 22.8 4.3 22 4Z" fill="currentColor" fill-opacity="0.5"/>
+              </svg>
+            </div>
+          </div>
+
+          <main id="app" class="app-viewport"></main>
+          <div id="modal-root"></div>
+          <div id="home-indicator" class="home-indicator" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

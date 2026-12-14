@@ -1,0 +1,307 @@
+import React from 'react';
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View
+} from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { PlayerDetailSkeleton } from '../components/SkeletonLoaders';
+import { VerifiedCheckSvg } from '../components/SvgIcons';
+import { buildRefreshControl, ErrorRetryState } from '../components/UiPrimitives';
+import { foot7Api } from '../lib/api';
+import { resolvePlayerPortrait } from '../lib/media';
+import { COLORS } from '../theme/colors';
+import { useResponsive } from '../theme/responsive';
+
+function getTierText(rating: number): string {
+  if (rating >= 8.5) return 'أداء استثنائي';
+  if (rating >= 7.5) return 'ممتاز';
+  if (rating >= 6.5) return 'جيد جداً';
+  return 'تقييم أساسي';
+}
+
+export function PlayerDetailScreen({ playerId }: { playerId: string }) {
+  const { gutter, scale, contentWidth, isTablet } = useResponsive();
+
+  const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
+    queryKey: ['player', playerId],
+    queryFn: ({ signal }) => foot7Api.getPlayerDetail(playerId, signal),
+    staleTime: 60_000
+  });
+
+  if (isLoading && !data) {
+    return <PlayerDetailSkeleton />;
+  }
+
+  if (!data?.player) {
+    return (
+      <ErrorRetryState
+        message={isError && error instanceof Error ? error.message : 'تعذر العثور على اللاعب'}
+        onRetry={() => refetch()}
+      />
+    );
+  }
+
+  const p = data.player;
+  const ringSize = scale(116);
+  const avatarSize = ringSize - 8;
+  const rating10 = Math.min(10, Math.max(1, Number(p.match_rating ?? 6.0)));
+  const totalContrib = p.goals + p.assists;
+  const contribPerMatch =
+    p.matches_played > 0 ? (totalContrib / p.matches_played).toFixed(2) : totalContrib.toFixed(1);
+  const goalsPerMatch =
+    p.matches_played > 0 ? (p.goals / p.matches_played).toFixed(2) : p.goals.toFixed(1);
+  const assistsPerMatch =
+    p.matches_played > 0 ? (p.assists / p.matches_played).toFixed(2) : p.assists.toFixed(1);
+
+  const metaItems = [
+    { label: 'العمر', value: p.age },
+    { label: 'الطول', value: p.height },
+    { label: 'البلد', value: p.country },
+    { label: 'المحافظة', value: p.city },
+    { label: 'المركز', value: p.pos_title },
+    { label: 'القدم', value: p.preferred_foot }
+  ];
+
+  const performanceBars = [
+    {
+      label: 'الأهداف',
+      value: `${p.goals} (معدل ${goalsPerMatch}/مباراة)`,
+      pct: Math.min(100, Math.round(Number(goalsPerMatch) * 55))
+    },
+    {
+      label: 'الأسيست',
+      value: `${p.assists} (معدل ${assistsPerMatch}/مباراة)`,
+      pct: Math.min(100, Math.round(Number(assistsPerMatch) * 65))
+    },
+    {
+      label: 'المساهمات',
+      value: `${totalContrib} مساهمة (${contribPerMatch}/مباراة)`,
+      pct: Math.min(100, Math.round(Number(contribPerMatch) * 45))
+    },
+    {
+      label: 'المشاركة',
+      value: `${p.matches_played} مباراة ملعوبة`,
+      pct: Math.min(100, p.matches_played * 10)
+    }
+  ];
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.scrollContent,
+        isTablet && { width: contentWidth, alignSelf: 'center' }
+      ]}
+      refreshControl={buildRefreshControl(isRefetching, refetch)}
+    >
+      <View style={[styles.playerHero, { padding: gutter }]}>
+        <View
+          style={[
+            styles.avatarRing,
+            { width: ringSize, height: ringSize, borderRadius: ringSize / 2 }
+          ]}
+        >
+          <Image
+            source={resolvePlayerPortrait(p.portrait_key, p.portrait_url)}
+            style={{ width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 }}
+            resizeMode="cover"
+            fadeDuration={120}
+          />
+        </View>
+
+        <View style={{ flex: 1 }}>
+          <View style={styles.inlineRow}>
+            <Text style={styles.h1} numberOfLines={1}>{p.name_ar}</Text>
+            <VerifiedCheckSvg size={15} />
+          </View>
+          <Text style={styles.limeSmall} numberOfLines={1}>
+            {p.pos_title} | {p.club_name}
+          </Text>
+          <View style={styles.badgesRow}>
+            <View style={styles.goldBadge}>
+              <Text style={styles.goldVal}>{p.market_value}</Text>
+              <Text style={styles.goldLabel}>القيمة السوقية</Text>
+            </View>
+            <View style={styles.ratingHeroPill}>
+              <Text style={styles.ratingHeroVal}>{rating10.toFixed(1)}</Text>
+              <Text style={styles.ratingHeroSub}>من 10</Text>
+            </View>
+          </View>
+          <Text style={styles.mutedSmall}>قميص #{p.shirt_number} • {getTierText(rating10)}</Text>
+        </View>
+      </View>
+
+      <View style={[styles.listPad, { paddingHorizontal: gutter }]}>
+        <View style={styles.infoGrid}>
+          {metaItems.map((m) => (
+            <View key={m.label} style={styles.infoCell}>
+              <Text style={styles.mutedTiny}>{m.label}</Text>
+              <Text style={styles.boldWhite}>{m.value}</Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.statsBar4}>
+          <View style={styles.statCol}>
+            <Text style={styles.mutedTiny}>المباريات</Text>
+            <Text style={styles.statBig}>{p.matches_played}</Text>
+          </View>
+          <View style={styles.statCol}>
+            <Text style={styles.mutedTiny}>الأهداف</Text>
+            <Text style={[styles.statBig, { color: COLORS.lime }]}>{p.goals}</Text>
+          </View>
+          <View style={styles.statCol}>
+            <Text style={styles.mutedTiny}>الأسيست</Text>
+            <Text style={styles.statBig}>{p.assists}</Text>
+          </View>
+          <View style={styles.statCol}>
+            <Text style={styles.mutedTiny}>التقييم / 10</Text>
+            <Text style={[styles.statBig, { color: COLORS.lime }]}>{rating10.toFixed(1)}</Text>
+          </View>
+        </View>
+
+        <Text style={styles.sectionHeader}>تقييم الأداء والفاعلية (من 10)</Text>
+        <View style={styles.boxCard}>
+          <View style={styles.ratingHeaderRow}>
+            <View>
+              <Text style={styles.ratingBig}>
+                {rating10.toFixed(1)} <Text style={styles.mutedSmall}>/ 10</Text>
+              </Text>
+              <Text style={styles.mutedTiny}>
+                محسوب من الأهداف ({p.goals}) والأسيست ({p.assists}) والمباريات ({p.matches_played})
+              </Text>
+            </View>
+            <Text style={styles.tierPill}>{getTierText(rating10)}</Text>
+          </View>
+
+          <View style={styles.mainTrack}>
+            <View style={[styles.mainTrackFill, { width: `${rating10 * 10}%` }]} />
+          </View>
+
+          {performanceBars.map((bar) => (
+            <View key={bar.label} style={styles.metricRow}>
+              <View style={styles.metricLabelRow}>
+                <Text style={styles.metricLabel}>{bar.label}</Text>
+                <Text style={styles.metricValText}>{bar.value}</Text>
+              </View>
+              <View style={styles.metricTrack}>
+                <View style={[styles.metricFill, { width: `${bar.pct}%` }]} />
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLORS.bgApp },
+  scrollContent: { paddingBottom: 28 },
+  playerHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: COLORS.bgSurface,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle
+  },
+  avatarRing: {
+    borderWidth: 3,
+    borderColor: COLORS.lime,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  h1: { fontSize: 18, fontWeight: '900', color: COLORS.textMain, flexShrink: 1 },
+  boldWhite: { fontSize: 13.5, fontWeight: '900', color: COLORS.textMain },
+  mutedSmall: { fontSize: 11, fontWeight: '700', color: COLORS.textSecondary },
+  mutedTiny: { fontSize: 9.5, fontWeight: '700', color: COLORS.textMuted },
+  limeSmall: { fontSize: 11.5, fontWeight: '800', color: COLORS.lime },
+  badgesRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 7, marginBottom: 4 },
+  goldBadge: {
+    paddingVertical: 7,
+    paddingHorizontal: 13,
+    borderRadius: 10,
+    backgroundColor: COLORS.goldTop
+  },
+  goldVal: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
+  goldLabel: { fontSize: 9.5, fontWeight: '700', color: 'rgba(255,255,255,0.88)' },
+  ratingHeroPill: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: COLORS.limeSoft,
+    borderWidth: 1,
+    borderColor: COLORS.limeBorder,
+    alignItems: 'center'
+  },
+  ratingHeroVal: { fontSize: 16, fontWeight: '900', color: COLORS.lime },
+  ratingHeroSub: { fontSize: 9.5, fontWeight: '800', color: COLORS.textMain },
+  listPad: { gap: 10, marginTop: 12 },
+  infoGrid: {
+    backgroundColor: COLORS.bgSurface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 16,
+    padding: 13,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 12
+  },
+  infoCell: { width: '50%' },
+  statsBar4: {
+    backgroundColor: COLORS.bgSurface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 16,
+    paddingVertical: 12,
+    flexDirection: 'row'
+  },
+  statCol: { flex: 1, alignItems: 'center', gap: 3 },
+  statBig: { fontSize: 17, fontWeight: '900', color: COLORS.textMain },
+  sectionHeader: { fontSize: 14, fontWeight: '900', color: COLORS.textMain, marginTop: 4 },
+  boxCard: {
+    backgroundColor: COLORS.bgSurface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 16,
+    padding: 14,
+    gap: 10
+  },
+  ratingHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  ratingBig: { fontSize: 22, fontWeight: '900', color: COLORS.lime },
+  tierPill: {
+    backgroundColor: COLORS.limeSoft,
+    borderWidth: 1,
+    borderColor: COLORS.limeBorder,
+    color: COLORS.lime,
+    fontSize: 10.5,
+    fontWeight: '900',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 99,
+    overflow: 'hidden'
+  },
+  mainTrack: {
+    height: 8,
+    borderRadius: 5,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    overflow: 'hidden'
+  },
+  mainTrackFill: { height: '100%', backgroundColor: COLORS.lime, borderRadius: 5 },
+  metricRow: { gap: 4 },
+  metricLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  metricLabel: { fontSize: 11.5, fontWeight: '800', color: COLORS.textMain },
+  metricValText: { fontSize: 10.5, fontWeight: '700', color: COLORS.textSecondary },
+  metricTrack: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    overflow: 'hidden'
+  },
+  metricFill: { height: '100%', backgroundColor: COLORS.lime, borderRadius: 3 }
+});

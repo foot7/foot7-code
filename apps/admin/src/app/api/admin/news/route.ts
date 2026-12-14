@@ -1,0 +1,81 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import {
+  dbErrorResponse,
+  parseJsonBody,
+  requireAdminOrResponse,
+  validateUuidParam
+} from '@/lib/admin-guard';
+import { invalidateFoot7Cache } from '@/lib/cache';
+import { createServiceSupabaseClient } from '@/lib/supabase';
+
+const NewsCreateSchema = z.object({
+  slug: z.string().trim().min(2),
+  club_id: z.string().uuid().nullable().optional(),
+  badge: z.string().trim().min(1).default('مميز').catch('مميز'),
+  category: z.string().default('أخبار الدوري'),
+  title: z.string().trim().min(2, 'عنوان الخبر مطلوب (حرفين على الأقل)'),
+  excerpt: z.string().trim().min(2, 'نص الخبر مطلوب (حرفين على الأقل)'),
+  full_body: z.string().trim().min(2),
+  tag: z.string().default('#FOOT7_League'),
+  image_key: z.string().default('newsPitch'),
+  image_url: z.string().url().nullable().optional()
+});
+
+const NewsPatchSchema = NewsCreateSchema.partial().extend({
+  id: z.string().uuid()
+});
+
+export async function POST(request: Request) {
+  const auth = await requireAdminOrResponse();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const parsed = await parseJsonBody(request, NewsCreateSchema);
+  if (parsed.errorResponse) return parsed.errorResponse;
+
+  const db = createServiceSupabaseClient();
+  const { data, error } = await db.from('news').insert(parsed.data).select('*').single();
+  if (error || !data) return dbErrorResponse(error);
+
+  await invalidateFoot7Cache(['snap:home']);
+  return NextResponse.json({ article: data }, { status: 201 });
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireAdminOrResponse();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const parsed = await parseJsonBody(request, NewsPatchSchema);
+  if (parsed.errorResponse) return parsed.errorResponse;
+
+  const { id, ...fields } = parsed.data;
+  const db = createServiceSupabaseClient();
+  const { data, error } = await db
+    .from('news')
+    .update(fields)
+    .eq('id', id)
+    .select('*')
+    .single();
+  if (error || !data) return dbErrorResponse(error, 'تعذر تعديل الخبر', 'الخبر غير موجود');
+
+  await invalidateFoot7Cache(['snap:home']);
+  return NextResponse.json({ article: data });
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireAdminOrResponse();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const valid = validateUuidParam(
+    new URL(request.url).searchParams.get('id'),
+    'معرف الخبر مطلوب'
+  );
+  if (valid.errorResponse) return valid.errorResponse;
+
+  const db = createServiceSupabaseClient();
+  const { error } = await db.from('news').delete().eq('id', valid.id).select('id').single();
+  if (error) return dbErrorResponse(error, 'تعذر حذف الخبر', 'الخبر غير موجود');
+
+  await invalidateFoot7Cache(['snap:home']);
+  return NextResponse.json({ deleted: true, id: valid.id });
+}
