@@ -32,10 +32,11 @@ import { OnboardingScreen, SplashScreen } from './src/screens/IntroScreens';
 import { LeagueScreen } from './src/screens/LeagueScreen';
 import { MatchDetailScreen } from './src/screens/MatchDetailScreen';
 import { MatchesScreen } from './src/screens/MatchesScreen';
+import { NewsDetailScreen } from './src/screens/NewsDetailScreen';
 import { PlayerDetailScreen } from './src/screens/PlayerDetailScreen';
 import { PlayersScreen } from './src/screens/PlayersScreen';
 import { COLORS } from './src/theme/colors';
-import type { FanSession, MatchRecord } from './src/types';
+import type { FanSession, MatchRecord, NewsArticle } from './src/types';
 
 I18nManager.allowRTL(true);
 if (!I18nManager.isRTL) {
@@ -60,6 +61,7 @@ type Route =
   | { name: 'tab'; tab: MainTabKey }
   | { name: 'matches' }
   | { name: 'match'; match: MatchRecord }
+  | { name: 'news'; article: NewsArticle }
   | { name: 'club'; clubId: string }
   | { name: 'player'; playerId: string };
 
@@ -130,6 +132,9 @@ export default function App() {
           return prev;
         }
         if (route.name === 'match' && top.name === 'match' && top.match.id === route.match.id) {
+          return prev;
+        }
+        if (route.name === 'news' && top.name === 'news' && top.article.id === route.article.id) {
           return prev;
         }
       }
@@ -478,6 +483,7 @@ export default function App() {
                       onOpenMatches={() => pushRoute({ name: 'matches' })}
                       onOpenLeague={() => switchTab('league')}
                       onOpenMatch={(match) => pushRoute({ name: 'match', match })}
+                      onOpenNews={(article) => pushRoute({ name: 'news', article })}
                     />
                   </AnimatedTabPane>
                 ) : null}
@@ -529,6 +535,15 @@ export default function App() {
                 {current.name === 'match' ? (
                   <View style={styles.tabPane}>
                     <MatchDetailScreen initialMatch={current.match} />
+                  </View>
+                ) : null}
+
+                {current.name === 'news' ? (
+                  <View style={styles.tabPane}>
+                    <NewsDetailScreen
+                      initialArticle={current.article}
+                      onOpenNews={(article) => pushRoute({ name: 'news', article })}
+                    />
                   </View>
                 ) : null}
 

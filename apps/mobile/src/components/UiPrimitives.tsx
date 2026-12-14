@@ -1,9 +1,7 @@
 import React from 'react';
 import {
   Image,
-  Modal,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -276,35 +274,6 @@ export function buildRefreshControl(refreshing: boolean, onRefresh: () => unknow
   );
 }
 
-export function BottomModalSheet({
-  visible,
-  title,
-  onClose,
-  children
-}: {
-  visible: boolean;
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableOpacity activeOpacity={1} style={styles.modalBackdrop} onPress={onClose}>
-        <View style={styles.sheet} onStartShouldSetResponder={() => true}>
-          <View style={styles.sheetHandle} />
-          <Text style={styles.sheetTitle}>{title}</Text>
-          <ScrollView style={styles.sheetBodyScroll} showsVerticalScrollIndicator={false}>
-            {children}
-          </ScrollView>
-          <TouchableOpacity activeOpacity={0.85} style={styles.sheetClose} onPress={onClose}>
-            <Text style={styles.sheetCloseText}>إغلاق</Text>
-          </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
-    </Modal>
-  );
-}
-
 const styles = StyleSheet.create({
   sectionHead: {
     flexDirection: 'row',
@@ -497,40 +466,5 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     overflow: 'hidden'
   },
-  mutedSmall: { fontSize: 10.5, fontWeight: '700', color: COLORS.textSecondary },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.78)',
-    justifyContent: 'flex-end'
-  },
-  sheet: {
-    maxHeight: '82%',
-    backgroundColor: '#0d100d',
-    borderTopWidth: 1,
-    borderTopColor: COLORS.limeBorder,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    paddingBottom: 28,
-    gap: 12
-  },
-  sheetBodyScroll: { flexGrow: 0 },
-  sheetHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignSelf: 'center',
-    marginBottom: 4
-  },
-  sheetTitle: { fontSize: 16, fontWeight: '900', color: COLORS.textMain },
-  sheetClose: {
-    marginTop: 4,
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  sheetCloseText: { fontSize: 13.5, fontWeight: '800', color: COLORS.textMain }
+  mutedSmall: { fontSize: 10.5, fontWeight: '700', color: COLORS.textSecondary }
 });

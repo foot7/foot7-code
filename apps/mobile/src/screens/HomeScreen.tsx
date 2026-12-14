@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
   FlatList,
   Image,
@@ -12,7 +12,6 @@ import { useQuery } from '@tanstack/react-query';
 import { HomeSkeleton } from '../components/SkeletonLoaders';
 import { CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
 import {
-  BottomModalSheet,
   buildRefreshControl,
   EmptyState,
   ErrorRetryState,
@@ -81,14 +80,15 @@ const NewsSeparator = () => <View style={{ height: 10 }} />;
 export function HomeScreen({
   onOpenMatches,
   onOpenLeague,
-  onOpenMatch
+  onOpenMatch,
+  onOpenNews
 }: {
   onOpenMatches: () => void;
   onOpenLeague: () => void;
   onOpenMatch?: (match: MatchRecord) => void;
+  onOpenNews?: (article: NewsArticle) => void;
 }) {
   const { gutter, scale, contentWidth, isTablet, isCompact } = useResponsive();
-  const [selectedNews, setSelectedNews] = useState<NewsArticle | null>(null);
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['home'],
@@ -100,7 +100,12 @@ export function HomeScreen({
     staleTime: 20_000
   });
 
-  const handleOpenNews = useCallback((item: NewsArticle) => setSelectedNews(item), []);
+  const handleOpenNews = useCallback(
+    (item: NewsArticle) => {
+      if (onOpenNews) onOpenNews(item);
+    },
+    [onOpenNews]
+  );
   const handleOpenMatch = useCallback(
     (item: MatchRecord) => {
       if (onOpenMatch) onOpenMatch(item);
@@ -191,14 +196,6 @@ export function HomeScreen({
         refreshControl={buildRefreshControl(isRefetching, refetch)}
         renderItem={renderNewsItem}
       />
-
-      <BottomModalSheet
-        visible={Boolean(selectedNews)}
-        title={selectedNews?.title ?? ''}
-        onClose={() => setSelectedNews(null)}
-      >
-        <Text style={styles.sheetBody}>{selectedNews?.full_body}</Text>
-      </BottomModalSheet>
     </View>
   );
 }
@@ -243,6 +240,5 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.borderSubtle
   },
   mutedSmall: { fontSize: 10.5, fontWeight: '700', color: COLORS.textSecondary },
-  limeSmall: { fontSize: 10.5, fontWeight: '800', color: COLORS.lime },
-  sheetBody: { fontSize: 13, lineHeight: 21, color: COLORS.textSecondary }
+  limeSmall: { fontSize: 10.5, fontWeight: '800', color: COLORS.lime }
 });
