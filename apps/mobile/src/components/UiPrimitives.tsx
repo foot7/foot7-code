@@ -106,6 +106,43 @@ export const SearchBox = React.memo(function SearchBox({
   );
 });
 
+function ClubBadgeCol({
+  name,
+  crestUrl,
+  boxSize,
+  crestSize,
+  fontSize
+}: {
+  name?: string;
+  crestUrl?: string | null;
+  boxSize: number;
+  crestSize: number;
+  fontSize: number;
+}) {
+  return (
+    <View style={styles.teamCol}>
+      <View
+        style={[
+          styles.crestBox,
+          { width: boxSize, height: boxSize, borderRadius: Math.round(boxSize * 0.3) }
+        ]}
+      >
+        {crestUrl ? (
+          <Image
+            source={{ uri: crestUrl }}
+            style={{ width: crestSize, height: crestSize, borderRadius: Math.round(crestSize * 0.26) }}
+          />
+        ) : (
+          <CrestEmblemSvg size={crestSize} />
+        )}
+      </View>
+      <Text style={[styles.teamName, { fontSize }]} numberOfLines={2}>
+        {name ?? 'النادي'}
+      </Text>
+    </View>
+  );
+}
+
 export const MatchSummaryCard = React.memo(function MatchSummaryCard({
   match,
   width,
@@ -116,14 +153,19 @@ export const MatchSummaryCard = React.memo(function MatchSummaryCard({
   onPress?: () => void;
 }) {
   const { scale, fontScale } = useResponsive();
+  const isCompact = Boolean(width);
   const isLive = match.status === 'live';
   const isFinished = match.status === 'finished';
   const isPostponed = match.status === 'postponed';
-  const crestSz = scale(width ? 28 : 34);
+  const isUpcoming = match.status === 'upcoming';
+  const boxSize = scale(isCompact ? 42 : 50);
+  const crestSz = scale(isCompact ? 32 : 38);
+  const teamFontSize = fontScale(isCompact ? 11.5 : 12.5);
+  const scoreFontSize = fontScale(isCompact ? 19 : 22);
 
   return (
     <TouchableOpacity
-      activeOpacity={0.85}
+      activeOpacity={0.86}
       disabled={!onPress}
       onPress={onPress}
       style={[
@@ -133,9 +175,9 @@ export const MatchSummaryCard = React.memo(function MatchSummaryCard({
       ]}
     >
       <View style={styles.matchTopRow}>
-        <Text style={styles.mutedSmall} numberOfLines={1}>
+        <Text style={[styles.mutedSmall, { flex: 1 }]} numberOfLines={1}>
           {match.match_day}
-          {match.match_date ? ` • ${match.match_date}` : ''} • {match.stadium_name}
+          {match.match_date ? ` • ${match.match_date}` : ''}
         </Text>
         {isLive ? (
           <View style={styles.livePillWrap}>
@@ -152,73 +194,70 @@ export const MatchSummaryCard = React.memo(function MatchSummaryCard({
       </View>
 
       <View style={styles.matchScoreRow}>
-        <View style={styles.teamCol}>
-          {match.home_club?.crest_url ? (
-            <Image
-              source={{ uri: match.home_club.crest_url }}
-              style={{ width: crestSz, height: crestSz, borderRadius: crestSz / 3 }}
-            />
-          ) : (
-            <CrestEmblemSvg size={crestSz} />
-          )}
-          <Text style={[styles.teamName, { fontSize: fontScale(11) }]} numberOfLines={1}>
-            {match.home_club?.name_ar ?? 'النادي'}
-          </Text>
-        </View>
+        <ClubBadgeCol
+          name={match.home_club?.name_ar}
+          crestUrl={match.home_club?.crest_url}
+          boxSize={boxSize}
+          crestSize={crestSz}
+          fontSize={teamFontSize}
+        />
 
-        <View style={[styles.scoreBox, isLive && styles.scoreBoxLive]}>
-          {match.status === 'upcoming' ? (
-            <Text style={[styles.scoreBig, { fontSize: fontScale(17) }]}>
-              {match.kickoff_time}
-            </Text>
+        <View
+          style={[
+            styles.scoreBox,
+            isCompact && styles.scoreBoxCompact,
+            isLive && styles.scoreBoxLive,
+            isFinished && styles.scoreBoxFinished
+          ]}
+        >
+          {isUpcoming ? (
+            <>
+              <Text style={[styles.kickoffText, { fontSize: fontScale(isCompact ? 15.5 : 17.5) }]}>
+                {match.kickoff_time}
+              </Text>
+              <Text style={styles.centerSubLabel}>التوقيت</Text>
+            </>
           ) : isPostponed ? (
-            <Text style={[styles.scoreBig, { fontSize: fontScale(12), color: '#FBBF24' }]}>
-              مؤجلة
-            </Text>
+            <>
+              <Text style={[styles.scoreBig, { fontSize: fontScale(12.5), color: '#FBBF24' }]}>
+                مؤجلة
+              </Text>
+              {match.kickoff_time ? (
+                <Text style={styles.centerSubLabel}>{match.kickoff_time}</Text>
+              ) : null}
+            </>
           ) : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <Text style={[styles.scoreBig, { fontSize: fontScale(17) }]}>{match.home_score}</Text>
-              <Text style={[styles.scoreBig, { fontSize: fontScale(17), color: COLORS.lime }]}>:</Text>
-              <Text style={[styles.scoreBig, { fontSize: fontScale(17) }]}>{match.away_score}</Text>
+            <View style={styles.scorePair}>
+              <Text style={[styles.scoreBig, { fontSize: scoreFontSize }]}>{match.home_score}</Text>
+              <Text style={[styles.scoreColon, { fontSize: scoreFontSize - 2 }]}>:</Text>
+              <Text style={[styles.scoreBig, { fontSize: scoreFontSize }]}>{match.away_score}</Text>
             </View>
           )}
           {isLive && match.current_minute ? (
-            <Text style={styles.liveMinuteTag}>{match.current_minute}</Text>
+            <View style={styles.liveMinutePill}>
+              <Text style={styles.liveMinuteTag}>{match.current_minute}</Text>
+            </View>
           ) : null}
         </View>
 
-        <View style={styles.teamCol}>
-          {match.away_club?.crest_url ? (
-            <Image
-              source={{ uri: match.away_club.crest_url }}
-              style={{ width: crestSz, height: crestSz, borderRadius: crestSz / 3 }}
-            />
-          ) : (
-            <CrestEmblemSvg size={crestSz} />
-          )}
-          <Text style={[styles.teamName, { fontSize: fontScale(11) }]} numberOfLines={1}>
-            {match.away_club?.name_ar ?? 'النادي'}
-          </Text>
-        </View>
+        <ClubBadgeCol
+          name={match.away_club?.name_ar}
+          crestUrl={match.away_club?.crest_url}
+          boxSize={boxSize}
+          crestSize={crestSz}
+          fontSize={teamFontSize}
+        />
       </View>
 
-      {!width && (match.scorers ?? []).length > 0 ? (
-        <Text style={styles.scorersPreview} numberOfLines={1}>
-          {(match.scorers ?? [])
-            .map((item) => {
-              const trimmed = item.trim();
-              const hasLeadingMark =
-                /^[\u2600-\u27BF\u{1F300}-\u{1FAFF}]/u.test(trimmed) ||
-                /^(هدف|بطاقة|إنذار|طرد|تبديل|ملاحظة)/.test(trimmed);
-              return hasLeadingMark ? trimmed : `⚽ ${trimmed}`;
-            })
-            .join(' • ')}
-        </Text>
-      ) : null}
-
       <View style={styles.matchFoot}>
-        <Text style={styles.limeSmall}>{match.current_minute ?? match.kickoff_time}</Text>
-        <Text style={styles.mutedSmall}>{!width && onPress ? 'أحداث المباراة ←' : match.stadium_name}</Text>
+        <Text style={[styles.mutedSmall, { flex: 1 }]} numberOfLines={1}>
+          {match.stadium_name}
+        </Text>
+        {onPress ? (
+          <Text style={styles.matchActionHint}>{isCompact ? 'التفاصيل' : 'عرض المباراة'}</Text>
+        ) : !isUpcoming && match.kickoff_time ? (
+          <Text style={styles.mutedSmall}>{match.kickoff_time}</Text>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -332,44 +371,91 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    borderRadius: 16,
-    padding: 12
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 13
   },
   matchCardFluid: { width: '100%' },
-  liveBorder: { borderColor: 'rgba(239, 68, 68, 0.5)', backgroundColor: '#0e090a' },
-  matchTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 6 },
-  matchScoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  teamCol: { flex: 1, alignItems: 'center', gap: 5 },
-  teamName: { fontWeight: '800', color: COLORS.textMain, textAlign: 'center' },
-  scoreBox: {
-    minWidth: 74,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-    backgroundColor: '#050705',
+  liveBorder: { borderColor: 'rgba(239, 68, 68, 0.48)', backgroundColor: '#10090a' },
+  matchTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+    gap: 8
+  },
+  matchScoreRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  teamCol: { flex: 1, alignItems: 'center', gap: 7 },
+  crestBox: {
+    backgroundColor: COLORS.bgSurface2,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  scoreBoxLive: { borderColor: 'rgba(239, 68, 68, 0.45)' },
-  scoreBig: { fontWeight: '900', color: COLORS.textMain, textAlign: 'center' },
-  liveMinuteTag: { fontSize: 9.5, fontWeight: '900', color: '#f87171', marginTop: 1 },
-  scorersPreview: {
-    marginTop: 8,
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
-    textAlign: 'center'
+  teamName: {
+    fontWeight: '800',
+    color: COLORS.textMain,
+    textAlign: 'center',
+    lineHeight: 16
   },
+  scoreBox: {
+    minWidth: 92,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 14,
+    backgroundColor: '#050705',
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3
+  },
+  scoreBoxCompact: { minWidth: 76, paddingHorizontal: 10, paddingVertical: 8 },
+  scoreBoxLive: {
+    borderColor: 'rgba(239, 68, 68, 0.45)',
+    backgroundColor: 'rgba(239, 68, 68, 0.08)'
+  },
+  scoreBoxFinished: { borderColor: 'rgba(148, 203, 37, 0.26)' },
+  scorePair: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  scoreBig: {
+    fontWeight: '900',
+    color: COLORS.textMain,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums']
+  },
+  scoreColon: { fontWeight: '900', color: COLORS.lime },
+  kickoffText: {
+    fontWeight: '900',
+    color: COLORS.textMain,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums']
+  },
+  centerSubLabel: { fontSize: 9.5, fontWeight: '700', color: COLORS.textSecondary },
+  liveMinutePill: {
+    marginTop: 2,
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
+    borderRadius: 99,
+    backgroundColor: 'rgba(239, 68, 68, 0.2)'
+  },
+  liveMinuteTag: { fontSize: 9.5, fontWeight: '900', color: '#f87171' },
   matchFoot: {
-    marginTop: 9,
-    paddingTop: 7,
+    marginTop: 12,
+    paddingTop: 9,
     borderTopWidth: 1,
-    borderTopColor: COLORS.borderSubtle,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
     flexDirection: 'row',
-    justifyContent: 'space-between'
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
   },
+  matchActionHint: { fontSize: 10.5, fontWeight: '800', color: COLORS.lime },
   livePillWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -412,7 +498,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden'
   },
   mutedSmall: { fontSize: 10.5, fontWeight: '700', color: COLORS.textSecondary },
-  limeSmall: { fontSize: 10.5, fontWeight: '800', color: COLORS.lime },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.78)',

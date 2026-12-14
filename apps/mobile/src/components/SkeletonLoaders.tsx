@@ -91,7 +91,10 @@ export function HomeSkeleton() {
               <SkelBox opacity={opacity} width={44} height={20} />
               <SkelBox opacity={opacity} width={36} height={36} radius={18} />
             </View>
-            <SkelBox opacity={opacity} width="100%" height={10} />
+            <View style={styles.between}>
+              <SkelBox opacity={opacity} width={78} height={10} />
+              <SkelBox opacity={opacity} width={44} height={12} radius={99} />
+            </View>
           </View>
         ))}
       </View>
@@ -251,11 +254,14 @@ export function MatchesSkeleton() {
             <SkelBox opacity={opacity} width={44} height={16} radius={99} />
           </View>
           <View style={styles.between}>
-            <SkelBox opacity={opacity} width={38} height={38} radius={19} />
-            <SkelBox opacity={opacity} width={52} height={22} />
-            <SkelBox opacity={opacity} width={38} height={38} radius={19} />
+            <SkelBox opacity={opacity} width={44} height={44} radius={13} />
+            <SkelBox opacity={opacity} width={84} height={36} radius={12} />
+            <SkelBox opacity={opacity} width={44} height={44} radius={13} />
           </View>
-          <SkelBox opacity={opacity} width="100%" height={11} />
+          <View style={styles.between}>
+            <SkelBox opacity={opacity} width={96} height={11} />
+            <SkelBox opacity={opacity} width={54} height={12} radius={99} />
+          </View>
         </View>
       ))}
     </View>
