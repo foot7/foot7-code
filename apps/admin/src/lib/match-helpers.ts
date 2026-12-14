@@ -46,7 +46,11 @@ export function stripLegacyMatchFields<T extends Record<string, unknown>>(payloa
   return clean;
 }
 
-export async function purgeMatchCaches(extraDays: string[] = [], includeClubs = false) {
+export async function purgeMatchCaches(
+  extraDays: string[] = [],
+  includeClubs = false,
+  options?: { broadcast?: boolean }
+) {
   const keys = Array.from(
     new Set([
       'snap:matches:الكل',
@@ -59,7 +63,7 @@ export async function purgeMatchCaches(extraDays: string[] = [], includeClubs = 
     ])
   );
   const tags = includeClubs ? ['matches', 'home', 'league', 'clubs'] : ['matches', 'home', 'league'];
-  await invalidateAllLeagueCaches(keys, tags);
+  await invalidateAllLeagueCaches(keys, tags, options);
 }
 
 /** Adds minutes to an HH:MM string safely (wraps at 24h) for staggered 7v7 match kickoffs. */

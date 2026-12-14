@@ -1,22 +1,23 @@
 import { NextResponse } from 'next/server';
-import { cachedSnapshot, edgeJsonResponse } from '@/lib/cache';
+import { cachedSnapshot, edgeJsonResponse, extractSyncVersion } from '@/lib/cache';
 import { fetchClubsDirectory } from '@/lib/queries';
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const groupFilter = (searchParams.get('group') || 'all').trim().slice(0, 64) || 'all';
+    const syncV = extractSyncVersion(request);
 
     const { data, cacheHit } = await cachedSnapshot({
-      key: `snap:clubs:${groupFilter}`,
-      ttlSeconds: 60,
+      key: `snap:clubs:${groupFilter}${syncV}`,
+      ttlSeconds: 10,
       fetcher: () => fetchClubsDirectory(groupFilter)
     });
 
     return edgeJsonResponse(data, {
       request,
-      sMaxAge: 60,
-      swr: 300,
+      sMaxAge: 10,
+      swr: 30,
       cacheHit,
       dataSource: data.source
     });

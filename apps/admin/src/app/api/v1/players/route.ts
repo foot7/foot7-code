@@ -1,19 +1,20 @@
 import { NextResponse } from 'next/server';
-import { cachedSnapshot, edgeJsonResponse } from '@/lib/cache';
+import { cachedSnapshot, edgeJsonResponse, extractSyncVersion } from '@/lib/cache';
 import { fetchPlayersDirectory } from '@/lib/queries';
 
 export async function GET(request: Request) {
   try {
+    const syncV = extractSyncVersion(request);
     const { data, cacheHit } = await cachedSnapshot({
-      key: 'snap:players:all',
-      ttlSeconds: 60,
+      key: `snap:players:all${syncV}`,
+      ttlSeconds: 10,
       fetcher: fetchPlayersDirectory
     });
 
     return edgeJsonResponse(data, {
       request,
-      sMaxAge: 60,
-      swr: 300,
+      sMaxAge: 10,
+      swr: 30,
       cacheHit,
       dataSource: data.source
     });

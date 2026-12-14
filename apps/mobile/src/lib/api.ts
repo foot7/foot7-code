@@ -12,6 +12,23 @@ const API_BASE = (process.env.EXPO_PUBLIC_API_BASE_URL || 'https://admin-eta-plu
   .replace(/\/+$/, '');
 const REQUEST_TIMEOUT_MS = 12_000;
 
+let realtimeSyncVersion = '';
+
+export function setRealtimeSyncVersion(version: string | number) {
+  const sanitized = String(version ?? '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 24);
+  if (sanitized) {
+    realtimeSyncVersion = sanitized;
+  }
+}
+
+function appendSyncVersion(path: string): string {
+  if (!realtimeSyncVersion) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}v=${encodeURIComponent(realtimeSyncVersion)}`;
+}
+
 export class ApiRequestError extends Error {
   readonly status?: number;
   constructor(message: string, status?: number) {
@@ -34,7 +51,7 @@ async function fetchEdgeJson<T>(path: string, externalSignal?: AbortSignal): Pro
   }
 
   try {
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await fetch(`${API_BASE}${appendSyncVersion(path)}`, {
       headers: { Accept: 'application/json' },
       signal: controller.signal
     });

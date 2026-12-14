@@ -1,11 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, I18nManager, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  AppState,
+  BackHandler,
+  Easing,
+  I18nManager,
+  StyleSheet,
+  View
+} from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { BottomTabs, type MainTabKey } from './src/components/BottomTabs';
 import { TopHeader } from './src/components/TopHeader';
-import { ApiRequestError, foot7Api } from './src/lib/api';
+import { ApiRequestError, foot7Api, setRealtimeSyncVersion } from './src/lib/api';
 import { clearAllCachedQueries, readCachedQuery, writeCachedQuery } from './src/lib/cacheSnapshot';
 import {
   clearFanSession,
@@ -276,25 +284,109 @@ export default function App() {
     };
   }, [sessionUserId]);
 
-  // Global realtime live match sync across Home, League, Matches, and Detail screens
+  // Global realtime sync across Home, League, Matches, Clubs, Players, and Detail screens
   const isAuthed = Boolean(sessionUserId);
+
+  const invalidateAllLeagueData = useCallback(() => {
+    void Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['home'] }),
+      queryClient.invalidateQueries({ queryKey: ['matches'] }),
+      queryClient.invalidateQueries({ queryKey: ['league'] }),
+      queryClient.invalidateQueries({ queryKey: ['clubs'] }),
+      queryClient.invalidateQueries({ queryKey: ['club'] }),
+      queryClient.invalidateQueries({ queryKey: ['players'] }),
+      queryClient.invalidateQueries({ queryKey: ['player'] })
+    ]);
+  }, []);
+
   useEffect(() => {
     const client = mobileRealtimeClient;
     if (!isAuthed || !client) return;
+
+    const patchLiveMatchPayload = (payload: Record<string, unknown> | undefined) => {
+      if (!payload || typeof payload.matchId !== 'string') return;
+      const patchMatch = (m: MatchRecord): MatchRecord =>
+        m.id === payload.matchId
+          ? {
+              ...m,
+              status:
+                payload.status === 'live' ||
+                payload.status === 'upcoming' ||
+                payload.status === 'finished' ||
+                payload.status === 'postponed'
+                  ? payload.status
+                  : m.status,
+              home_score:
+                typeof payload.homeScore === 'number' ? payload.homeScore : m.home_score,
+              away_score:
+                typeof payload.awayScore === 'number' ? payload.awayScore : m.away_score,
+              current_minute:
+                typeof payload.currentMinute === 'string' || payload.currentMinute === null
+                  ? payload.currentMinute
+                  : m.current_minute,
+              scorers: Array.isArray(payload.scorers)
+                ? (payload.scorers as string[])
+                : m.scorers
+            }
+          : m;
+
+      queryClient.setQueriesData<{ matches?: MatchRecord[] }>(
+        { queryKey: ['matches'] },
+        (old) =>
+          old && Array.isArray(old.matches)
+            ? { ...old, matches: old.matches.map(patchMatch) }
+            : old
+      );
+      queryClient.setQueryData<{ matches?: MatchRecord[] } & Record<string, unknown>>(
+        ['home'],
+        (old) =>
+          old && Array.isArray(old.matches)
+            ? { ...old, matches: old.matches.map(patchMatch) }
+            : old
+      );
+    };
+
+    const handleBroadcastSync = (
+      eventName: 'match_update' | 'league_sync',
+      msg: Record<string, unknown>
+    ) => {
+      const payload =
+        msg?.payload && typeof msg.payload === 'object'
+          ? (msg.payload as Record<string, unknown>)
+          : undefined;
+      if (payload && (typeof payload.syncVersion === 'string' || typeof payload.syncVersion === 'number')) {
+        setRealtimeSyncVersion(payload.syncVersion);
+      } else {
+        setRealtimeSyncVersion(Date.now());
+      }
+      if (eventName === 'match_update') {
+        patchLiveMatchPayload(payload);
+      }
+      invalidateAllLeagueData();
+    };
+
     const channel = client
       .channel('foot7:live-matches')
-      .on('broadcast', { event: 'match_update' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['matches'] });
-        void queryClient.invalidateQueries({ queryKey: ['home'] });
-        void queryClient.invalidateQueries({ queryKey: ['league'] });
-        void queryClient.invalidateQueries({ queryKey: ['clubs'] });
-      })
+      .on('broadcast', { event: 'match_update' }, (msg) =>
+        handleBroadcastSync('match_update', msg)
+      )
+      .on('broadcast', { event: 'league_sync' }, (msg) =>
+        handleBroadcastSync('league_sync', msg)
+      )
       .subscribe();
 
+    const appSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        setRealtimeSyncVersion(String(Math.floor(Date.now() / 5000)));
+        invalidateAllLeagueData();
+      }
+    });
+
     return () => {
+      appSub.remove();
       void client.removeChannel(channel);
     };
-  }, [isAuthed]);
+  }, [isAuthed, invalidateAllLeagueData]);
 
   const handleAuthenticated = useCallback((nextSession: FanSession) => {
     bootEpochRef.current += 1;

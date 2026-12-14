@@ -1,22 +1,23 @@
 import { NextResponse } from 'next/server';
-import { cachedSnapshot, edgeJsonResponse } from '@/lib/cache';
+import { cachedSnapshot, edgeJsonResponse, extractSyncVersion } from '@/lib/cache';
 import { fetchLeagueOverview } from '@/lib/queries';
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const groupSlug = (searchParams.get('group') || 'group1').trim().slice(0, 64) || 'group1';
+    const syncV = extractSyncVersion(request);
 
     const { data, cacheHit } = await cachedSnapshot({
-      key: `snap:league:${groupSlug}`,
-      ttlSeconds: 30,
+      key: `snap:league:${groupSlug}${syncV}`,
+      ttlSeconds: 10,
       fetcher: () => fetchLeagueOverview(groupSlug)
     });
 
     return edgeJsonResponse(data, {
       request,
-      sMaxAge: 30,
-      swr: 120,
+      sMaxAge: 10,
+      swr: 30,
       cacheHit,
       dataSource: data.source
     });

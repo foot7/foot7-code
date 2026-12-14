@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Award,
   CalendarClock,
   CalendarCog,
@@ -329,7 +330,7 @@ export function MatchesTab({
   const [showBulkRound, setShowBulkRound] = useState(false);
   const [showClearUpcomingConfirm, setShowClearUpcomingConfirm] = useState(false);
 
-  const [expandedDeckIds, setExpandedDeckIds] = useState<Record<string, boolean>>({});
+  const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
   const [editing, setEditing] = useState<MatchRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MatchRecord | null>(null);
 
@@ -506,7 +507,8 @@ export function MatchesTab({
       lastSyncedMinute: "1'"
     };
     updateClock(m.id, nextClock);
-    setExpandedDeckIds((prev) => ({ ...prev, [m.id]: true }));
+    setActiveMatchId(m.id);
+    setQuickAction(null);
     await patchMatch(m, { status: 'live', current_minute: "1'" }, 'انطلقت المباراة — العداد يعمل الآن');
   }
 
@@ -771,6 +773,16 @@ export function MatchesTab({
     return { live, upcoming, postponed, finished };
   }, [matches]);
 
+  const activeMatch = useMemo(
+    () => (activeMatchId ? matches.find((m) => m.id === activeMatchId) ?? null : null),
+    [matches, activeMatchId]
+  );
+
+  function openMatchRoom(matchId: string) {
+    setActiveMatchId(matchId);
+    setQuickAction(null);
+  }
+
   const liveMatches = useMemo(() => matches.filter((m) => m.status === 'live'), [matches]);
 
   const filteredMatches = useMemo(() => {
@@ -889,6 +901,7 @@ export function MatchesTab({
     }>(`/api/admin/matches?id=${id}`, 'DELETE');
     if (out?.deleted) {
       setMatches((prev) => prev.filter((m) => m.id !== id));
+      if (activeMatchId === id) setActiveMatchId(null);
       if (out.clubs && setClubs) setClubs(out.clubs);
       setDeleteTarget(null);
       notify(
@@ -1109,19 +1122,17 @@ export function MatchesTab({
               <Pencil className="w-3 h-3" />
               <span>التفاصيل / MVP</span>
             </button>
-            {!isLive ? (
-              <button
-                type="button"
-                onClick={() => {
-                  if (quickAction?.matchId === m.id) setQuickAction(null);
-                  setExpandedDeckIds((prev) => ({ ...prev, [m.id]: false }));
-                }}
-                title="طي غرفة التحكم"
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#a1a8b0]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setQuickAction(null);
+                setActiveMatchId(null);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-black cursor-pointer transition"
+            >
+              <ArrowRight className="w-3.5 h-3.5 text-[#94CB25]" />
+              <span>العودة للمباريات</span>
+            </button>
           </div>
         </div>
 
@@ -1561,7 +1572,11 @@ export function MatchesTab({
 
   return (
     <section className="space-y-4">
-      {/* Top Broadcast & League Command Header */}
+      {activeMatch ? (
+        renderMatchLiveRoom(activeMatch)
+      ) : (
+        <>
+          {/* Top Broadcast & League Command Header */}
       <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/30 text-red-400 flex items-center justify-center shrink-0">
@@ -1978,17 +1993,43 @@ export function MatchesTab({
         </form>
       ) : null}
 
-      {/* LIVE COMMAND DECK (All Live Matches Active Now) */}
+      {/* LIVE COMMAND DECK (All Live Matches Active Now — Tap to Open Match Room) */}
       {liveMatches.length > 0 ? (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between px-1">
             <h3 className="text-xs font-black text-red-400 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-              <span>غرفة التحكم المباشر الآن ({liveMatches.length})</span>
+              <span>مباريات مباشرة الآن ({liveMatches.length}) — اضغط لفتح إدارة المباراة</span>
             </h3>
           </div>
-          <div className="grid gap-3">
-            {liveMatches.map((m) => renderMatchLiveRoom(m))}
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            {liveMatches.map((m) => {
+              const homeName = m.home_club?.name_ar ?? clubNameById.get(m.home_club_id) ?? 'المستضيف';
+              const awayName = m.away_club?.name_ar ?? clubNameById.get(m.away_club_id) ?? 'الضيف';
+              return (
+                <button
+                  key={`live-card-${m.id}`}
+                  type="button"
+                  onClick={() => openMatchRoom(m.id)}
+                  className="text-right rounded-2xl bg-gradient-to-l from-red-950/35 via-[#0b0d0b] to-[#0b0d0b] border border-red-500/45 hover:border-[#94CB25] p-3.5 space-y-2 transition cursor-pointer"
+                >
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-500 text-white font-black">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                      <span>مباشر • {m.current_minute || "1'"}</span>
+                    </span>
+                    <span className="font-extrabold text-[#94CB25]">إدارة المباراة ←</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 font-black text-sm text-white">
+                    <span className="truncate flex-1">{homeName}</span>
+                    <span className="px-2.5 py-0.5 rounded-lg bg-black border border-white/15 tabular-nums shrink-0">
+                      {m.home_score} : {m.away_score}
+                    </span>
+                    <span className="truncate flex-1 text-left">{awayName}</span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : null}
@@ -2072,10 +2113,7 @@ export function MatchesTab({
       ) : (
         <div className="space-y-2.5">
           {displayedMatches.map((m) => {
-            if (expandedDeckIds[m.id] && m.status !== 'live') {
-              return renderMatchLiveRoom(m);
-            }
-            if (m.status === 'live') return null; // Already pinned in Live Command Deck above
+            if (m.status === 'live') return null; // Shown in live strip above
 
             const homeName = m.home_club?.name_ar ?? clubNameById.get(m.home_club_id) ?? 'المستضيف';
             const awayName = m.away_club?.name_ar ?? clubNameById.get(m.away_club_id) ?? 'الضيف';
@@ -2084,7 +2122,16 @@ export function MatchesTab({
             return (
               <div
                 key={m.id}
-                className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3.5 hover:border-white/20 transition space-y-2.5"
+                role="button"
+                tabIndex={0}
+                onClick={() => openMatchRoom(m.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openMatchRoom(m.id);
+                  }
+                }}
+                className="rounded-2xl bg-[#0b0d0b] border border-white/10 hover:border-[#94CB25]/55 p-3.5 transition space-y-2.5 cursor-pointer"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <div className="flex flex-wrap items-center gap-2">
@@ -2106,13 +2153,16 @@ export function MatchesTab({
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div
+                    className="flex flex-wrap items-center gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {m.status === 'upcoming' || m.status === 'postponed' ? (
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void startFirstHalf(m)}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#94CB25] hover:brightness-110 text-black font-black transition"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#94CB25] hover:brightness-110 text-black font-black transition cursor-pointer"
                       >
                         <Play className="w-3 h-3 fill-current" />
                         <span>ابدأ المباراة</span>
@@ -2121,11 +2171,11 @@ export function MatchesTab({
 
                     <button
                       type="button"
-                      onClick={() => setExpandedDeckIds((prev) => ({ ...prev, [m.id]: true }))}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#94CB25]/20 hover:text-[#94CB25] font-bold transition"
+                      onClick={() => openMatchRoom(m.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#94CB25]/20 hover:text-[#94CB25] font-bold transition cursor-pointer"
                     >
                       <SlidersHorizontal className="w-3 h-3" />
-                      <span>إدارة وأحداث</span>
+                      <span>إدارة المباراة</span>
                     </button>
 
                     {m.status === 'upcoming' ? (
@@ -2229,6 +2279,8 @@ export function MatchesTab({
           </button>
         </div>
       ) : null}
+        </>
+      )}
 
       {/* Full Match Editor & Forfeit/MVP Modal */}
       {editing ? (

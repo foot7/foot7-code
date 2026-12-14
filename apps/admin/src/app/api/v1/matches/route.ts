@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server';
-import { cachedSnapshot, edgeJsonResponse } from '@/lib/cache';
+import { cachedSnapshot, edgeJsonResponse, extractSyncVersion } from '@/lib/cache';
 import { fetchMatchesByDay } from '@/lib/queries';
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const dayParam = ((searchParams.get('day') || 'الكل').trim() || 'الكل').slice(0, 64);
+    const syncV = extractSyncVersion(request);
 
     const { data, cacheHit } = await cachedSnapshot({
-      key: `snap:matches:${dayParam}`,
+      key: `snap:matches:${dayParam}${syncV}`,
       ttlSeconds: 5,
       fetcher: () => fetchMatchesByDay(dayParam)
     });

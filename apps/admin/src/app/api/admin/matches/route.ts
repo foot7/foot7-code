@@ -101,7 +101,7 @@ export async function POST(request: Request) {
   }
 
   await Promise.all([
-    purgeMatchCaches([data.match_day], shouldRecalc),
+    purgeMatchCaches([data.match_day], shouldRecalc, { broadcast: false }),
     broadcastLiveMatch({
       matchId: data.id,
       slug: data.slug,
@@ -185,7 +185,7 @@ export async function PATCH(request: Request) {
   }
 
   await Promise.all([
-    purgeMatchCaches([existingMatch?.match_day ?? '', data.match_day], touchedStandings),
+    purgeMatchCaches([existingMatch?.match_day ?? '', data.match_day], touchedStandings, { broadcast: false }),
     broadcastLiveMatch({
       matchId: data.id,
       slug: data.slug,
@@ -244,7 +244,7 @@ export async function DELETE(request: Request) {
   }
 
   await Promise.all([
-    purgeMatchCaches([data?.match_day ?? ''], wasFinished),
+    purgeMatchCaches([data?.match_day ?? ''], wasFinished, { broadcast: false }),
     broadcastLiveMatch({
       matchId: valid.id,
       slug: data?.slug ?? '',

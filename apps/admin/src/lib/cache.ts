@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { Redis } from '@upstash/redis';
+import { broadcastLeagueSync } from './realtime';
 import { createServiceSupabaseClient, hasServiceSupabaseEnv } from './supabase';
 
 // Process-local singleflight & bounded warm memory fallback when Upstash env vars are absent
@@ -126,6 +127,11 @@ interface EdgeResponseOptions {
   dataSource: 'supabase' | 'demo-fallback';
 }
 
+export function extractSyncVersion(request: Request): string {
+  const v = new URL(request.url).searchParams.get('v')?.trim() ?? '';
+  return /^[a-zA-Z0-9_-]{1,24}$/.test(v) ? `:v=${v}` : '';
+}
+
 /** Emits CDN-ready Cache-Control + ETag/304 JSON responses for React Native & Edge PoPs. */
 export function edgeJsonResponse(
   payload: unknown,
@@ -133,13 +139,14 @@ export function edgeJsonResponse(
 ) {
   const body = JSON.stringify(payload);
   const etag = `"${crypto.createHash('sha1').update(body).digest('base64url')}"`;
+  const cacheControl = `public, max-age=0, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`;
 
   if (request.headers.get('if-none-match') === etag) {
     return new NextResponse(null, {
       status: 304,
       headers: {
         ETag: etag,
-        'Cache-Control': `public, max-age=5, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`
+        'Cache-Control': cacheControl
       }
     });
   }
@@ -148,7 +155,7 @@ export function edgeJsonResponse(
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': `public, max-age=5, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`,
+      'Cache-Control': cacheControl,
       ETag: etag,
       'X-Foot7-Cache': cacheHit ? 'HIT' : 'MISS',
       'X-Foot7-Source': dataSource
@@ -171,7 +178,8 @@ export async function invalidateFoot7Cache(keys: string[], _tags: string[] = [])
  */
 export async function invalidateAllLeagueCaches(
   extraKeys: string[] = [],
-  extraTags: string[] = []
+  extraTags: string[] = [],
+  options?: { broadcast?: boolean }
 ) {
   const keySet = new Set<string>([
     'snap:home',
@@ -246,5 +254,10 @@ export async function invalidateAllLeagueCaches(
     }
   }
 
-  await invalidateFoot7Cache(Array.from(keySet), extraTags);
+  await Promise.all([
+    invalidateFoot7Cache(Array.from(keySet), extraTags),
+    options?.broadcast !== false
+      ? broadcastLeagueSync(extraTags.join(',') || 'all').catch(() => {})
+      : Promise.resolve()
+  ]);
 }

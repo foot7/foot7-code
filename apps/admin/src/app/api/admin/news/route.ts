@@ -6,7 +6,7 @@ import {
   requireAdminOrResponse,
   validateUuidParam
 } from '@/lib/admin-guard';
-import { invalidateFoot7Cache } from '@/lib/cache';
+import { invalidateAllLeagueCaches } from '@/lib/cache';
 import { createServiceSupabaseClient } from '@/lib/supabase';
 
 const NewsCreateSchema = z.object({
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const { data, error } = await db.from('news').insert(parsed.data).select('*').single();
   if (error || !data) return dbErrorResponse(error);
 
-  await invalidateFoot7Cache(['snap:home']);
+  await invalidateAllLeagueCaches(['snap:home'], ['news', 'home']);
   return NextResponse.json({ article: data }, { status: 201 });
 }
 
@@ -58,7 +58,7 @@ export async function PATCH(request: Request) {
     .single();
   if (error || !data) return dbErrorResponse(error, 'تعذر تعديل الخبر', 'الخبر غير موجود');
 
-  await invalidateFoot7Cache(['snap:home']);
+  await invalidateAllLeagueCaches(['snap:home'], ['news', 'home']);
   return NextResponse.json({ article: data });
 }
 
@@ -76,6 +76,6 @@ export async function DELETE(request: Request) {
   const { error } = await db.from('news').delete().eq('id', valid.id).select('id').single();
   if (error) return dbErrorResponse(error, 'تعذر حذف الخبر', 'الخبر غير موجود');
 
-  await invalidateFoot7Cache(['snap:home']);
+  await invalidateAllLeagueCaches(['snap:home'], ['news', 'home']);
   return NextResponse.json({ deleted: true, id: valid.id });
 }

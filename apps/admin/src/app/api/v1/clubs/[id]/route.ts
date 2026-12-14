@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { cachedSnapshot, edgeJsonResponse } from '@/lib/cache';
+import { cachedSnapshot, edgeJsonResponse, extractSyncVersion } from '@/lib/cache';
 import { fetchClubDetail } from '@/lib/queries';
 
 export async function GET(
@@ -8,9 +8,10 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
+    const syncV = extractSyncVersion(request);
     const { data, cacheHit } = await cachedSnapshot({
-      key: `snap:club:${id}`,
-      ttlSeconds: 60,
+      key: `snap:club:${id}${syncV}`,
+      ttlSeconds: 10,
       fetcher: () => fetchClubDetail(id)
     });
 
@@ -20,8 +21,8 @@ export async function GET(
 
     return edgeJsonResponse(data, {
       request,
-      sMaxAge: 60,
-      swr: 300,
+      sMaxAge: 10,
+      swr: 30,
       cacheHit,
       dataSource: data.source
     });
