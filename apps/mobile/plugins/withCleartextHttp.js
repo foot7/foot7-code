@@ -21,16 +21,34 @@ const SPLASH_LAYER_XML = `<?xml version="1.0" encoding="utf-8"?>
 </layer-list>
 `;
 
+function resolveApiBaseUrl(projectRoot) {
+  const fromEnv = process.env.EXPO_PUBLIC_API_BASE_URL;
+  if (fromEnv && fromEnv.trim()) return fromEnv.trim();
+
+  const envPath = path.join(projectRoot, '.env');
+  if (fs.existsSync(envPath)) {
+    const raw = fs.readFileSync(envPath, 'utf8');
+    const match = raw.match(/^\s*EXPO_PUBLIC_API_BASE_URL\s*=\s*(.+)\s*$/m);
+    if (match && match[1]) {
+      return match[1].trim().replace(/^['"]|['"]$/g, '');
+    }
+  }
+  return '';
+}
+
 /**
  * Configures Android for FOOT7 League:
- * 1) Allows cleartext HTTP for LAN testing (e.g. http://192.168.8.19:3001).
+ * 1) Disables cleartext HTTP in HTTPS production builds (`android:usesCleartextTraffic="false"`),
+ *    enabling it only when `EXPO_PUBLIC_API_BASE_URL` explicitly targets `http://`.
  * 2) Enforces pure dark native splash background + crisp FOOT7 dark logo.
  */
 module.exports = function withCleartextHttp(config) {
   config = withAndroidManifest(config, (mod) => {
     const app = mod.modResults?.manifest?.application?.[0];
     if (app && app.$) {
-      app.$['android:usesCleartextTraffic'] = 'true';
+      const apiBaseUrl = resolveApiBaseUrl(mod.modRequest.projectRoot);
+      const allowCleartext = /^http:\/\//i.test(apiBaseUrl);
+      app.$['android:usesCleartextTraffic'] = allowCleartext ? 'true' : 'false';
     }
     return mod;
   });

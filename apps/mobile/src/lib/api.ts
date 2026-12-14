@@ -7,7 +7,9 @@ import type {
   Player
 } from '../types';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://127.0.0.1:3001';
+const API_BASE = (process.env.EXPO_PUBLIC_API_BASE_URL || 'https://admin-eta-plum-51.vercel.app')
+  .trim()
+  .replace(/\/+$/, '');
 const REQUEST_TIMEOUT_MS = 12_000;
 
 export class ApiRequestError extends Error {
