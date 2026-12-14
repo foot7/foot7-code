@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -38,6 +38,8 @@ export function FanAuthScreen({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const isMountedRef = useRef(true);
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -50,9 +52,11 @@ export function FanAuthScreen({
     if (submitting) return;
     setMode(next);
     setErrorMsg('');
+    setFocusedField(null);
   }
 
   async function handleSubmit() {
+    if (submitting) return;
     setErrorMsg('');
     const cleanEmail = email.trim().toLowerCase();
     const cleanName = fullName.trim();
@@ -108,123 +112,123 @@ export function FanAuthScreen({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.wrap,
-          { paddingHorizontal: gutter },
+          { paddingHorizontal: Math.max(gutter, 22) },
           isTablet && { width: contentWidth, alignSelf: 'center' }
         ]}
       >
-        <View style={styles.brandHeader}>
-          <Image
-            source={BUNDLED_ASSETS.logoFullDark}
-            style={{ width: scale(200), height: scale(44) }}
-            resizeMode="contain"
-          />
-          <Text style={styles.heroTitle}>
-            {mode === 'signin' ? 'تسجيل الدخول' : 'حساب جديد'}
-          </Text>
-          <Text style={styles.heroSub}>
-            سجّل بالبريد الإلكتروني لمتابعة الدوري والأندية واللاعبين
-          </Text>
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.modeSwitch}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              disabled={submitting}
-              style={[styles.modeBtn, mode === 'signin' && styles.modeBtnActive]}
-              onPress={() => switchMode('signin')}
-            >
-              <Text style={[styles.modeText, mode === 'signin' && styles.modeTextActive]}>
-                تسجيل الدخول
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              disabled={submitting}
-              style={[styles.modeBtn, mode === 'signup' && styles.modeBtnActive]}
-              onPress={() => switchMode('signup')}
-            >
-              <Text style={[styles.modeText, mode === 'signup' && styles.modeTextActive]}>
-                حساب جديد
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {mode === 'signup' ? (
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>الاسم الكامل</Text>
-              <TextInput
-                value={fullName}
-                onChangeText={setFullName}
-                onFocus={() => setFocusedField('name')}
-                onBlur={() => setFocusedField(null)}
-                placeholder="مثال: أحمد محمد"
-                placeholderTextColor={COLORS.textMuted}
-                style={[styles.inputRtl, focusedField === 'name' && styles.inputFocused]}
-              />
-            </View>
-          ) : null}
-
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>البريد الإلكتروني</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              onFocus={() => setFocusedField('email')}
-              onBlur={() => setFocusedField(null)}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder="fan@example.com"
-              placeholderTextColor={COLORS.textMuted}
-              style={[styles.inputLtr, focusedField === 'email' && styles.inputFocused]}
+        <View style={styles.container}>
+          <View style={styles.brandHeader}>
+            <Image
+              source={BUNDLED_ASSETS.logoFullDark}
+              style={{ width: scale(146), height: scale(32) }}
+              resizeMode="contain"
             />
+            <Text style={styles.heroTitle}>
+              {mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب'}
+            </Text>
           </View>
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>كلمة المرور</Text>
-            <View style={[styles.passWrap, focusedField === 'password' && styles.inputFocused]}>
+          <View style={styles.form}>
+            {mode === 'signup' ? (
+              <View style={styles.fieldGroup}>
+                <Text style={styles.label}>الاسم الكامل</Text>
+                <TextInput
+                  value={fullName}
+                  onChangeText={setFullName}
+                  onFocus={() => setFocusedField('name')}
+                  onBlur={() => setFocusedField(null)}
+                  returnKeyType="next"
+                  onSubmitEditing={() => emailRef.current?.focus()}
+                  placeholder="الاسم الكامل"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={[styles.inputRtl, focusedField === 'name' && styles.inputFocused]}
+                />
+              </View>
+            ) : null}
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>البريد الإلكتروني</Text>
               <TextInput
-                value={password}
-                onChangeText={setPassword}
-                onFocus={() => setFocusedField('password')}
+                ref={emailRef}
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setFocusedField('email')}
                 onBlur={() => setFocusedField(null)}
-                secureTextEntry={!showPass}
+                keyboardType="email-address"
                 autoCapitalize="none"
-                placeholder="6 أحرف على الأقل"
+                autoCorrect={false}
+                returnKeyType="next"
+                onSubmitEditing={() => passwordRef.current?.focus()}
+                placeholder="name@example.com"
                 placeholderTextColor={COLORS.textMuted}
-                style={styles.passInput}
+                style={[styles.inputLtr, focusedField === 'email' && styles.inputFocused]}
               />
-              <TouchableOpacity
-                activeOpacity={0.75}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                onPress={() => setShowPass((v) => !v)}
-              >
-                <Text style={styles.togglePass}>{showPass ? 'إخفاء' : 'إظهار'}</Text>
-              </TouchableOpacity>
             </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>كلمة المرور</Text>
+              <View style={[styles.passWrap, focusedField === 'password' && styles.inputFocused]}>
+                <TextInput
+                  ref={passwordRef}
+                  value={password}
+                  onChangeText={setPassword}
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={() => setFocusedField(null)}
+                  secureTextEntry={!showPass}
+                  autoCapitalize="none"
+                  returnKeyType="done"
+                  onSubmitEditing={() => void handleSubmit()}
+                  placeholder="••••••"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.passInput}
+                />
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  onPress={() => setShowPass((v) => !v)}
+                >
+                  <Text style={styles.togglePass}>{showPass ? 'إخفاء' : 'إظهار'}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {errorMsg ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{errorMsg}</Text>
+              </View>
+            ) : null}
+
+            <TouchableOpacity
+              activeOpacity={0.86}
+              style={[styles.submitBtn, submitting && { opacity: 0.65 }]}
+              disabled={submitting}
+              onPress={() => void handleSubmit()}
+            >
+              {submitting ? (
+                <ActivityIndicator color="#000000" size="small" />
+              ) : (
+                <Text style={styles.submitText}>
+                  {mode === 'signin' ? 'دخول' : 'إنشاء حساب'}
+                </Text>
+              )}
+            </TouchableOpacity>
           </View>
 
-          {errorMsg ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{errorMsg}</Text>
-            </View>
-          ) : null}
-
-          <TouchableOpacity
-            activeOpacity={0.86}
-            style={[styles.submitBtn, submitting && { opacity: 0.65 }]}
-            disabled={submitting}
-            onPress={handleSubmit}
-          >
-            {submitting ? (
-              <ActivityIndicator color="#000000" size="small" />
-            ) : (
-              <Text style={styles.submitText}>
-                {mode === 'signin' ? 'دخول' : 'إنشاء الحساب'}
+          <View style={styles.switchRow}>
+            <Text style={styles.switchHint}>
+              {mode === 'signin' ? 'ليس لديك حساب؟' : 'لديك حساب بالفعل؟'}
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              disabled={submitting}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              onPress={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
+            >
+              <Text style={styles.switchAction}>
+                {mode === 'signin' ? 'إنشاء حساب' : 'تسجيل الدخول'}
               </Text>
-            )}
-          </TouchableOpacity>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -233,79 +237,46 @@ export function FanAuthScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bgApp },
-  wrap: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24, gap: 20 },
-  brandHeader: { alignItems: 'center', gap: 6 },
-  heroTitle: { fontSize: 21, fontWeight: '900', color: COLORS.textMain, marginTop: 4 },
-  heroSub: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    lineHeight: 19,
-    maxWidth: 300
-  },
-  card: {
+  wrap: { flexGrow: 1, justifyContent: 'center', paddingVertical: 28 },
+  container: { width: '100%', maxWidth: 380, alignSelf: 'center', gap: 26 },
+  brandHeader: { alignItems: 'center', gap: 12 },
+  heroTitle: { fontSize: 22, fontWeight: '900', color: COLORS.textMain },
+  form: { gap: 15 },
+  fieldGroup: { gap: 7 },
+  label: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
+  inputRtl: {
+    height: 50,
+    borderRadius: 14,
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    borderRadius: 20,
-    padding: 18,
-    gap: 14
-  },
-  modeSwitch: {
-    flexDirection: 'row',
-    backgroundColor: '#040604',
-    borderRadius: 12,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-    gap: 4
-  },
-  modeBtn: {
-    flex: 1,
-    height: 38,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  modeBtnActive: { backgroundColor: COLORS.lime },
-  modeText: { fontSize: 12.5, fontWeight: '800', color: COLORS.textSecondary },
-  modeTextActive: { color: '#000000', fontWeight: '900' },
-  fieldGroup: { gap: 6 },
-  label: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
-  inputRtl: {
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: '#050705',
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     color: COLORS.textMain,
-    fontSize: 13.5,
+    fontSize: 14,
     textAlign: 'right'
   },
   inputLtr: {
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: '#050705',
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     color: COLORS.textMain,
-    fontSize: 13.5,
+    fontSize: 14,
     textAlign: 'left',
     writingDirection: 'ltr'
   },
   passWrap: {
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: '#050705',
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
+    gap: 10
   },
   inputFocused: {
     borderColor: COLORS.lime
@@ -313,26 +284,34 @@ const styles = StyleSheet.create({
   passInput: {
     flex: 1,
     color: COLORS.textMain,
-    fontSize: 13.5,
+    fontSize: 14,
     textAlign: 'left',
     writingDirection: 'ltr'
   },
-  togglePass: { fontSize: 11.5, fontWeight: '800', color: COLORS.lime },
+  togglePass: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
   errorBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.4)',
+    borderColor: 'rgba(239, 68, 68, 0.35)',
     borderRadius: 12,
-    padding: 10
+    padding: 11
   },
-  errorText: { fontSize: 12, fontWeight: '800', color: '#f87171', textAlign: 'center' },
+  errorText: { fontSize: 12, fontWeight: '700', color: '#f87171', textAlign: 'center' },
   submitBtn: {
-    marginTop: 2,
-    height: 48,
-    borderRadius: 12,
+    marginTop: 6,
+    height: 52,
+    borderRadius: 14,
     backgroundColor: COLORS.lime,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  submitText: { fontSize: 14.5, fontWeight: '900', color: '#000000' }
+  submitText: { fontSize: 15, fontWeight: '900', color: '#000000' },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6
+  },
+  switchHint: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary },
+  switchAction: { fontSize: 13, fontWeight: '800', color: COLORS.lime }
 });
