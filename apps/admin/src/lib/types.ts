@@ -61,8 +61,10 @@ export interface PreviousClubItem {
 export interface Player {
   id: string;
   slug: string;
-  club_id: string;
+  club_id: string | null;
   club_name?: string;
+  is_free_agent?: boolean;
+  contact_phone?: string | null;
   name_ar: string;
   position_ar: 'حارس' | 'دفاع' | 'وسط' | 'هجوم';
   pos_code: string;

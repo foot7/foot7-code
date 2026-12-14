@@ -77,12 +77,19 @@ function sortMatchDays(days: Iterable<string>): string[] {
   return ['الكل', ...unique];
 }
 
+const FREE_AGENT_CLUB_SLUG = '__free_agent_market__';
+const FREE_AGENT_LABEL_AR = 'لاعب حر • سوق الانتقالات';
+
 function stripPlayerClubJoin(row: Record<string, unknown>): Player {
   const { club, ...rest } = row;
-  const clubObj = club as { name_ar?: string } | null | undefined;
+  const clubObj = club as { name_ar?: string; slug?: string } | null | undefined;
+  const isFreeAgent =
+    !row.club_id || row.is_free_agent === true || clubObj?.slug === FREE_AGENT_CLUB_SLUG;
   return {
     ...(rest as unknown as Player),
-    club_name: clubObj?.name_ar ?? ''
+    club_id: isFreeAgent ? null : ((rest.club_id as string | null | undefined) ?? null),
+    is_free_agent: isFreeAgent,
+    club_name: isFreeAgent ? FREE_AGENT_LABEL_AR : (clubObj?.name_ar ?? '')
   };
 }
 
@@ -195,14 +202,14 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
       .limit(150),
     db
       .from('players')
-      .select('*, club:clubs(name_ar)')
+      .select('*, club:clubs(name_ar,slug)')
       .order('goals', { ascending: false })
-      .limit(12),
+      .limit(24),
     db
       .from('players')
-      .select('*, club:clubs(name_ar)')
+      .select('*, club:clubs(name_ar,slug)')
       .order('assists', { ascending: false })
-      .limit(8)
+      .limit(24)
   ]);
 
   if (groupsRes.error) throw groupsRes.error;
@@ -213,7 +220,7 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
   if (assistsRes.error) throw assistsRes.error;
 
   const allClubs = ((clubsRes.data ?? []) as Club[])
-    .filter((c) => c.is_active !== false)
+    .filter((c) => c.is_active !== false && c.slug !== FREE_AGENT_CLUB_SLUG)
     .sort((a, b) => a.rank_order - b.rank_order);
 
   // Reverse chronological fetch for recentMatches display, while chronological slice preserves recent form tail
@@ -243,8 +250,14 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
       yellow_cards: 0,
       red_cards: 0
     },
-    topScorers: (scorersRes.data ?? []).map((r) => stripPlayerClubJoin(r as Record<string, unknown>)),
-    topAssists: (assistsRes.data ?? []).map((r) => stripPlayerClubJoin(r as Record<string, unknown>))
+    topScorers: (scorersRes.data ?? [])
+      .map((r) => stripPlayerClubJoin(r as Record<string, unknown>))
+      .filter((p) => !p.is_free_agent && Boolean(p.club_id))
+      .slice(0, 12),
+    topAssists: (assistsRes.data ?? [])
+      .map((r) => stripPlayerClubJoin(r as Record<string, unknown>))
+      .filter((p) => !p.is_free_agent && Boolean(p.club_id))
+      .slice(0, 8)
   };
 }
 
@@ -314,7 +327,9 @@ export async function fetchClubsDirectory(groupFilter = 'all') {
   if (groupsRes.error) throw groupsRes.error;
   if (clubsRes.error) throw clubsRes.error;
 
-  const allClubs = ((clubsRes.data ?? []) as Club[]).filter((c) => c.is_active !== false);
+  const allClubs = ((clubsRes.data ?? []) as Club[]).filter(
+    (c) => c.is_active !== false && c.slug !== FREE_AGENT_CLUB_SLUG
+  );
   const groups = enrichGroupsWithCounts((groupsRes.data ?? []) as LeagueGroup[], allClubs);
   const matchedGroup =
     groupFilter !== 'all'
@@ -352,6 +367,7 @@ export async function fetchClubDetail(idOrSlug: string) {
   if (!clubRes.data) return null;
 
   const { group: _grp, ...cleanClub } = clubRes.data as Club & { group?: unknown };
+  if (cleanClub.slug === FREE_AGENT_CLUB_SLUG) return null;
   const [playersRes, staffRes, achievementsRes, mediaRes] = await Promise.all([
     db
       .from('players')
@@ -369,10 +385,18 @@ export async function fetchClubDetail(idOrSlug: string) {
   if (achievementsRes.error) throw achievementsRes.error;
   if (mediaRes.error) throw mediaRes.error;
 
+  const clubPlayers = ((playersRes.data ?? []) as Player[])
+    .filter((p) => !p.is_free_agent)
+    .map((p) => ({
+      ...p,
+      club_name: cleanClub.name_ar,
+      is_free_agent: false
+    }));
+
   return {
     source: sourceMode(),
     club: cleanClub as Club,
-    players: (playersRes.data ?? []) as Player[],
+    players: clubPlayers,
     staff: staffRes.data ?? [],
     achievements: achievementsRes.data ?? [],
     media: mediaRes.data ?? []
@@ -381,20 +405,25 @@ export async function fetchClubDetail(idOrSlug: string) {
 
 export async function fetchPlayersDirectory() {
   if (!hasSupabaseEnv()) {
-    return { source: sourceMode(), players: DEMO_PLAYERS };
+    return {
+      source: sourceMode(),
+      players: DEMO_PLAYERS.filter((p) => p.is_free_agent || !p.club_id)
+    };
   }
 
   const db = createPublicSupabaseClient();
   const { data, error } = await db
     .from('players')
-    .select('*, club:clubs(name_ar)')
+    .select('*, club:clubs(name_ar,slug)')
     .order('match_rating', { ascending: false })
     .order('goals', { ascending: false });
 
   if (error) throw error;
   return {
     source: sourceMode(),
-    players: (data ?? []).map((r) => stripPlayerClubJoin(r as Record<string, unknown>))
+    players: (data ?? [])
+      .map((r) => stripPlayerClubJoin(r as Record<string, unknown>))
+      .filter((p) => p.is_free_agent === true)
   };
 }
 

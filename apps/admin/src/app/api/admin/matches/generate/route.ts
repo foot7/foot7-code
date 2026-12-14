@@ -25,6 +25,7 @@ const GenerateFixturesSchema = z.object({
 
 interface ClubLite {
   id: string;
+  slug?: string;
   stadium_name: string;
   is_active?: boolean;
 }
@@ -96,12 +97,14 @@ export async function POST(request: Request) {
 
   const { data: clubsData, error: clubsError } = await db
     .from('clubs')
-    .select('id, stadium_name, is_active')
+    .select('id, slug, stadium_name, is_active')
     .order('rank_order', { ascending: true });
 
   if (clubsError) return NextResponse.json({ error: clubsError.message }, { status: 500 });
 
-  const activeClubs = ((clubsData ?? []) as ClubLite[]).filter((c) => c.is_active !== false);
+  const activeClubs = ((clubsData ?? []) as ClubLite[]).filter(
+    (c) => c.is_active !== false && c.slug !== '__free_agent_market__'
+  );
   if (activeClubs.length < 2) {
     return NextResponse.json(
       { error: 'يلزم وجود ناديين نشطين على الأقل في الدوري لتوليد جدول المباريات' },

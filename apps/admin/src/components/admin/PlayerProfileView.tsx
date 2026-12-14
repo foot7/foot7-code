@@ -19,6 +19,7 @@ import { PlayerAvatar, positionBadgeStyle } from './PlayerShared';
 interface PlayerProfileViewProps {
   player: Player;
   clubTitle: string;
+  backLabel?: string;
   busy: boolean;
   onBack: () => void;
   onEdit: () => void;
@@ -31,6 +32,7 @@ interface PlayerProfileViewProps {
 export function PlayerProfileView({
   player,
   clubTitle,
+  backLabel = 'العودة لقائمة اللاعبين',
   busy,
   onBack,
   onEdit,
@@ -47,14 +49,18 @@ export function PlayerProfileView({
       ? (totalContributions / player.matches_played).toFixed(2)
       : totalContributions.toFixed(1);
 
+  const isFreeAgent = Boolean(player.is_free_agent || !player.club_id);
   const infoItems = [
-    { label: 'النادي الحالي', value: clubTitle },
+    { label: isFreeAgent ? 'الحالة' : 'النادي الحالي', value: clubTitle },
     { label: 'المركز', value: `${player.pos_title} (${player.pos_code})` },
-    { label: 'رقم القميص', value: `#${player.shirt_number}` },
+    { label: 'رقم القميص', value: isFreeAgent ? 'حر (بدون نادٍ)' : `#${player.shirt_number}` },
     { label: 'القيمة السوقية', value: player.market_value || '—' },
     { label: 'العمر', value: player.age || '—' },
     { label: 'الطول', value: player.height || '—' },
     { label: 'القدم المفضلة', value: player.preferred_foot || '—' },
+    ...(player.contact_phone
+      ? [{ label: 'التواصل للتعاقد', value: player.contact_phone }]
+      : []),
     {
       label: 'البلد والمحافظة',
       value: [player.city, player.country].filter(Boolean).join(' • ') || '—'
@@ -77,7 +83,7 @@ export function PlayerProfileView({
           className="inline-flex items-center gap-2 px-3.5 h-9 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-extrabold text-white transition cursor-pointer"
         >
           <ArrowRight className="w-4 h-4 text-[#94CB25]" />
-          <span>العودة لقائمة اللاعبين</span>
+          <span>{backLabel}</span>
         </button>
 
         <div className="flex items-center gap-2">

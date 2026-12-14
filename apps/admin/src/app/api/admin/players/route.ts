@@ -8,7 +8,9 @@ import {
 } from '@/lib/admin-guard';
 import {
   computePlayerRating10,
+  ensureFreeAgentPoolClubId,
   formatPlayerRow,
+  isLegacyPlayerSchemaError,
   PLAYER_SELECT,
   purgePlayerCaches
 } from '@/lib/player-helpers';
@@ -31,12 +33,25 @@ const PreviousClubSchema = z.object({
 
 const PlayerCreateSchema = z.object({
   slug: z.string().trim().min(2),
-  club_id: z.string().uuid(),
+  club_id: z
+    .string()
+    .uuid()
+    .nullable()
+    .optional()
+    .transform((v) => (v === '' ? null : v ?? null)),
+  is_free_agent: z.boolean().optional(),
+  contact_phone: z
+    .string()
+    .trim()
+    .max(40)
+    .nullable()
+    .optional()
+    .transform((v) => (v === '' ? null : v)),
   name_ar: z.string().trim().min(2, 'اسم اللاعب مطلوب'),
   position_ar: z.enum(['حارس', 'دفاع', 'وسط', 'هجوم']),
   pos_code: z.string().trim().min(1).max(6),
   pos_title: z.string().trim().min(2),
-  shirt_number: z.number().int().min(1).max(99),
+  shirt_number: z.number().int().min(1).max(99).default(10),
   ovr_rating: z.number().int().min(40).max(99).optional(),
   market_value: z.string().default('5,000 ج.م'),
   match_rating: z.number().min(1).max(10).optional(),
@@ -66,6 +81,14 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, PlayerCreateSchema);
   if (parsed.errorResponse) return parsed.errorResponse;
 
+  const isFreeAgent = parsed.data.is_free_agent ?? !parsed.data.club_id;
+  if (!isFreeAgent && !parsed.data.club_id) {
+    return NextResponse.json(
+      { error: 'اختر النادي أو أضف اللاعب ضمن سوق الانتقالات' },
+      { status: 400 }
+    );
+  }
+
   const computedRating =
     parsed.data.match_rating ??
     computePlayerRating10({
@@ -77,21 +100,39 @@ export async function POST(request: Request) {
 
   const payload = {
     ...parsed.data,
+    club_id: isFreeAgent ? null : parsed.data.club_id,
+    is_free_agent: isFreeAgent,
     match_rating: computedRating,
     ovr_rating:
       parsed.data.ovr_rating ?? Math.min(99, Math.max(40, Math.round(computedRating * 10)))
   };
 
   const db = createServiceSupabaseClient();
-  const { data, error } = await db
+  let { data, error } = await db
     .from('players')
     .insert(payload)
     .select(PLAYER_SELECT)
     .single();
+
+  if (error && isLegacyPlayerSchemaError(error.message)) {
+    const { is_free_agent: _fa, contact_phone: _cp, ...legacyPayload } = payload;
+    const fallbackClubId = isFreeAgent
+      ? await ensureFreeAgentPoolClubId(db)
+      : (parsed.data.club_id as string);
+    const retry = await db
+      .from('players')
+      .insert({ ...legacyPayload, club_id: fallbackClubId })
+      .select(PLAYER_SELECT)
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
   if (error || !data) return dbErrorResponse(error, 'تعذر إضافة اللاعب');
 
-  await purgePlayerCaches([data.slug], [data.id], [data.club_id]);
-  return NextResponse.json({ player: formatPlayerRow(data) }, { status: 201 });
+  const formatted = formatPlayerRow(data);
+  await purgePlayerCaches([formatted.slug], [formatted.id], [formatted.club_id]);
+  return NextResponse.json({ player: formatted }, { status: 201 });
 }
 
 export async function PATCH(request: Request) {
@@ -110,17 +151,33 @@ export async function PATCH(request: Request) {
     fields.matches_played !== undefined ||
     fields.position_ar !== undefined;
 
-  let prevClubId: string | undefined;
+  let prevClubId: string | null | undefined;
   const updateFields: Record<string, unknown> = { ...fields };
+  const becomingFreeAgent =
+    fields.is_free_agent === true ||
+    (fields.club_id === null && fields.is_free_agent !== false);
+  const signingToClub =
+    typeof fields.club_id === 'string' && fields.club_id.length > 0 && fields.is_free_agent !== true;
 
-  if (fields.club_id || (statsTouched && fields.match_rating === undefined)) {
+  if (becomingFreeAgent) {
+    updateFields.club_id = null;
+    updateFields.is_free_agent = true;
+  } else if (signingToClub) {
+    updateFields.is_free_agent = false;
+  }
+
+  if (
+    fields.club_id !== undefined ||
+    fields.is_free_agent !== undefined ||
+    (statsTouched && fields.match_rating === undefined)
+  ) {
     const { data: existing } = await db
       .from('players')
       .select('club_id, goals, assists, matches_played, position_ar')
       .eq('id', id)
       .maybeSingle();
 
-    prevClubId = existing?.club_id as string | undefined;
+    prevClubId = (existing?.club_id as string | null | undefined) ?? null;
 
     if (statsTouched && fields.match_rating === undefined && existing) {
       const nextRating = computePlayerRating10({
@@ -141,16 +198,34 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const { data, error } = await db
+  const nowIso = new Date().toISOString();
+  let { data, error } = await db
     .from('players')
-    .update({ ...updateFields, updated_at: new Date().toISOString() })
+    .update({ ...updateFields, updated_at: nowIso })
     .eq('id', id)
     .select(PLAYER_SELECT)
     .single();
+
+  if (error && isLegacyPlayerSchemaError(error.message)) {
+    const { is_free_agent: _fa, contact_phone: _cp, ...legacyUpdate } = updateFields;
+    if (becomingFreeAgent) {
+      legacyUpdate.club_id = await ensureFreeAgentPoolClubId(db);
+    }
+    const retry = await db
+      .from('players')
+      .update({ ...legacyUpdate, updated_at: nowIso })
+      .eq('id', id)
+      .select(PLAYER_SELECT)
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
   if (error || !data) return dbErrorResponse(error, 'تعذر تعديل اللاعب', 'اللاعب غير موجود');
 
-  await purgePlayerCaches([data.slug], [data.id], [prevClubId, data.club_id]);
-  return NextResponse.json({ player: formatPlayerRow(data) });
+  const formatted = formatPlayerRow(data);
+  await purgePlayerCaches([formatted.slug], [formatted.id], [prevClubId, formatted.club_id]);
+  return NextResponse.json({ player: formatted });
 }
 
 export async function DELETE(request: Request) {

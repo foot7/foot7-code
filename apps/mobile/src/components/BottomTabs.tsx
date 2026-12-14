@@ -41,7 +41,7 @@ const TABS: TabItemConfig[] = [
   },
   {
     key: 'players',
-    label: 'اللاعبون',
+    label: 'الانتقالات',
     renderIcon: (c, s, f) => <PlayersNavIcon color={c} size={s} filled={f} />
   },
   {

@@ -854,6 +854,7 @@ export function MatchesTab({
   const playersByClub = useMemo(() => {
     const map = new Map<string, Player[]>();
     for (const p of players) {
+      if (!p.club_id || p.is_free_agent) continue;
       const list = map.get(p.club_id) ?? [];
       list.push(p);
       map.set(p.club_id, list);
@@ -2451,7 +2452,7 @@ export function MatchesTab({
                     )
                     .map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name_ar} ({clubNameById.get(p.club_id) ?? ''})
+                        {p.name_ar} ({p.club_id ? clubNameById.get(p.club_id) ?? '' : ''})
                       </option>
                     ))}
                 </select>

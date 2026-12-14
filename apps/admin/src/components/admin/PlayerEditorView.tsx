@@ -25,6 +25,7 @@ import type { MutateFn } from './shared';
 interface PlayerEditorViewProps {
   player: Player | null;
   defaultClubId: string;
+  modeContext?: 'free_agent' | 'club';
   players: Player[];
   clubs: Club[];
   busy: boolean;
@@ -40,6 +41,7 @@ interface PlayerEditorViewProps {
 export function PlayerEditorView({
   player,
   defaultClubId,
+  modeContext = 'club',
   players,
   clubs,
   busy,
@@ -52,16 +54,24 @@ export function PlayerEditorView({
   onOpenClub
 }: PlayerEditorViewProps) {
   const isEdit = Boolean(player);
-  const activeClubs = useMemo(() => clubs.filter((c) => c.is_active !== false), [clubs]);
-  const initialClubId =
-    player?.club_id ??
-    (clubs.some((c) => c.id === defaultClubId)
-      ? defaultClubId
-      : activeClubs[0]?.id ?? clubs[0]?.id ?? '');
+  const activeClubs = useMemo(
+    () => clubs.filter((c) => c.is_active !== false && c.slug !== '__free_agent_market__'),
+    [clubs]
+  );
+  const initialFreeAgent = player
+    ? Boolean(player.is_free_agent || !player.club_id)
+    : modeContext === 'free_agent';
+
+  const fallbackClubId = clubs.some((c) => c.id === defaultClubId)
+    ? defaultClubId
+    : activeClubs[0]?.id ?? clubs[0]?.id ?? '';
+  const initialClubId = initialFreeAgent ? '' : (player?.club_id ?? fallbackClubId);
   const initialClub = clubs.find((c) => c.id === initialClubId) ?? null;
 
+  const [isFreeAgent, setIsFreeAgent] = useState(initialFreeAgent);
   const [nameAr, setNameAr] = useState(player?.name_ar ?? '');
   const [clubId, setClubId] = useState(initialClubId);
+  const [contactPhone, setContactPhone] = useState(player?.contact_phone ?? '');
   const [positionAr, setPositionAr] = useState<Player['position_ar']>(player?.position_ar ?? 'هجوم');
   const [posCode, setPosCode] = useState(player?.pos_code ?? 'ST');
   const [posTitle, setPosTitle] = useState(player?.pos_title ?? 'مهاجم صريح');
@@ -106,29 +116,33 @@ export function PlayerEditorView({
   const [newClubPresident, setNewClubPresident] = useState('مدير الفريق');
 
   const selectedClub = useMemo(
-    () => clubs.find((c) => c.id === clubId) ?? null,
-    [clubs, clubId]
+    () => (isFreeAgent ? null : clubs.find((c) => c.id === clubId) ?? null),
+    [clubs, clubId, isFreeAgent]
   );
   const originalClub = useMemo(
-    () => (player ? clubs.find((c) => c.id === player.club_id) ?? null : null),
+    () => (player?.club_id ? clubs.find((c) => c.id === player.club_id) ?? null : null),
     [clubs, player]
   );
-  const isClubTransfer = Boolean(isEdit && player && clubId && clubId !== player.club_id);
+  const isClubTransfer = Boolean(
+    isEdit && player && !isFreeAgent && clubId && player.club_id && clubId !== player.club_id
+  );
 
   const selectedClubRoster = useMemo(
     () =>
-      players
-        .filter((p) => p.club_id === clubId && p.id !== player?.id)
-        .sort((a, b) => a.shirt_number - b.shirt_number),
-    [players, clubId, player?.id]
+      !isFreeAgent && clubId
+        ? players
+            .filter((p) => p.club_id === clubId && !p.is_free_agent && p.id !== player?.id)
+            .sort((a, b) => a.shirt_number - b.shirt_number)
+        : [],
+    [players, clubId, player?.id, isFreeAgent]
   );
 
   const takenShirts = useMemo(
     () => selectedClubRoster.map((p) => p.shirt_number),
     [selectedClubRoster]
   );
-  const duplicateShirt = takenShirts.includes(shirtNumber);
-  const suggestedShirt = findNextAvailableShirt(players, clubId, player?.id);
+  const duplicateShirt = !isFreeAgent && Boolean(clubId) && takenShirts.includes(shirtNumber);
+  const suggestedShirt = clubId ? findNextAvailableShirt(players, clubId, player?.id) : 10;
 
   function handleClubChange(nextClubId: string) {
     setClubId(nextClubId);
@@ -221,8 +235,8 @@ export function PlayerEditorView({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!clubId) {
-      notify('اختر نادياً أو أنشئ نادياً جديداً أولاً');
+    if (!isFreeAgent && !clubId) {
+      notify('اختر نادياً أو أضف اللاعب ضمن سوق الانتقالات');
       return;
     }
     if (nameAr.trim().length < 2) {
@@ -231,7 +245,7 @@ export function PlayerEditorView({
     }
 
     const clampedRating = Math.min(10, Math.max(1, Number(matchRating) || 6.0));
-    const safeShirt = Math.min(99, Math.max(1, Number(shirtNumber) || 1));
+    const safeShirt = Math.min(99, Math.max(1, Number(shirtNumber) || 10));
 
     let finalPreviousClubs = [...previousClubs];
     if (isClubTransfer && recordTransferHistory && originalClub) {
@@ -255,7 +269,9 @@ export function PlayerEditorView({
 
     const payload = {
       ...(isEdit ? { id: player!.id } : { slug: `player-${Date.now()}` }),
-      club_id: clubId,
+      club_id: isFreeAgent ? null : clubId,
+      is_free_agent: isFreeAgent,
+      contact_phone: contactPhone.trim() || null,
       name_ar: nameAr.trim(),
       position_ar: positionAr,
       pos_code: posCode.trim().toUpperCase() || POSITION_DEFAULTS[positionAr].code,
@@ -286,7 +302,9 @@ export function PlayerEditorView({
     if (out?.player) {
       onSaved(out.player, isEdit);
       notify(
-        isClubTransfer && selectedClub
+        isFreeAgent
+          ? `تم حفظ ${out.player.name_ar} في سوق الانتقالات (متاح للتعاقد)`
+          : isClubTransfer && selectedClub
           ? `تم نقل ${out.player.name_ar} إلى ${selectedClub.name_ar} وحفظ التعديلات`
           : isEdit
           ? `تم حفظ تعديلات ${out.player.name_ar}`
@@ -311,11 +329,19 @@ export function PlayerEditorView({
 
           <div className="min-w-0">
             <h2 className="text-sm sm:text-base font-black text-white truncate">
-              {isEdit ? `تعديل اللاعب: ${player?.name_ar}` : 'صفحة إضافة لاعب جديد'}
+              {isEdit
+                ? `تعديل اللاعب: ${player?.name_ar}`
+                : isFreeAgent
+                ? 'إضافة لاعب مشترك — سوق الانتقالات'
+                : 'صفحة إضافة لاعب جديد للنادي'}
             </h2>
             <p className="text-[11px] text-[#a1a8b0] truncate">
               التقييم المباشر: <span className="text-[#94CB25] font-black">{matchRating.toFixed(1)} / 10</span>
-              {selectedClub ? ` • ${selectedClub.name_ar}` : ''}
+              {isFreeAgent
+                ? ' • سوق الانتقالات (لاعب حر للتسويق)'
+                : selectedClub
+                ? ` • ${selectedClub.name_ar}`
+                : ''}
             </p>
           </div>
         </div>
@@ -335,7 +361,7 @@ export function PlayerEditorView({
 
           <button
             type="submit"
-            disabled={busy || !clubId}
+            disabled={busy || (!isFreeAgent && !clubId)}
             className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
           >
             <Check className="w-4 h-4" />
@@ -344,24 +370,78 @@ export function PlayerEditorView({
         </div>
       </div>
 
-      {/* Club Linking & Transfer Integration Card */}
+      {/* Classification: Transfers Market vs Club Roster */}
       <div className="rounded-2xl bg-[#0b0d0b] border border-[#94CB25]/35 p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-[#94CB25]" />
-            <h3 className="text-sm font-black text-white">الربط بالنادي والتكامل</h3>
+            <h3 className="text-sm font-black text-white">وضع اللاعب (سوق الانتقالات أم نادٍ)</h3>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowQuickClub((v) => !v)}
-            className="inline-flex items-center gap-1 px-3 h-8 rounded-xl bg-white/[0.06] hover:bg-[#94CB25]/20 hover:text-[#94CB25] border border-white/10 text-xs font-extrabold transition cursor-pointer"
-          >
-            {showQuickClub ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-[#94CB25]" />}
-            <span>{showQuickClub ? 'إغلاق إضافة النادي' : 'نادٍ جديد سريع'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setIsFreeAgent(true)}
+              className={`px-3 h-8 rounded-xl border font-extrabold transition cursor-pointer ${
+                isFreeAgent
+                  ? 'bg-[#94CB25] text-black border-[#94CB25]'
+                  : 'bg-black border-white/10 text-[#a1a8b0] hover:text-white'
+              }`}
+            >
+              سوق الانتقالات (لاعب مشترك بدون نادٍ)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsFreeAgent(false);
+                if (!clubId) {
+                  const targetId = fallbackClubId;
+                  if (targetId) handleClubChange(targetId);
+                }
+              }}
+              className={`px-3 h-8 rounded-xl border font-extrabold transition cursor-pointer ${
+                !isFreeAgent
+                  ? 'bg-[#94CB25] text-black border-[#94CB25]'
+                  : 'bg-black border-white/10 text-[#a1a8b0] hover:text-white'
+              }`}
+            >
+              مقيّد في نادٍ بالدوري
+            </button>
+            {!isFreeAgent ? (
+              <button
+                type="button"
+                onClick={() => setShowQuickClub((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 h-8 rounded-xl bg-white/[0.06] hover:bg-[#94CB25]/20 hover:text-[#94CB25] border border-white/10 font-extrabold transition cursor-pointer"
+              >
+                {showQuickClub ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-[#94CB25]" />}
+                <span>{showQuickClub ? 'إغلاق إضافة النادي' : 'نادٍ جديد سريع'}</span>
+              </button>
+            ) : null}
+          </div>
         </div>
 
+        {isFreeAgent ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-center">
+            <div className="lg:col-span-7 rounded-xl bg-[#94CB25]/[0.06] border border-[#94CB25]/25 p-3.5 text-xs space-y-1">
+              <div className="font-black text-[#94CB25]">بطاقة تسويق — سوق الانتقالات</div>
+              <p className="text-[#d1d5db] leading-5">
+                يظهر هذا اللاعب حصرياً في تبويب &quot;الانتقالات&quot; داخل التطبيق لتسويقه وعرض مستواه وقيمته السوقية للأندية. يمكنك لاحقاً توقيعه لأي نادٍ بضغطة زر.
+              </p>
+            </div>
+            <div className="lg:col-span-5 text-xs">
+              <label className="block text-[#a1a8b0] font-bold mb-1">
+                رقم التواصل / واتساب للاعب (اختياري)
+              </label>
+              <input
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                placeholder="مثال: 01012345678"
+                dir="ltr"
+                className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs outline-none focus:border-[#94CB25]"
+              />
+            </div>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
           <div className="lg:col-span-5 space-y-2 text-xs">
             <label className="block text-[#a1a8b0] font-bold">اختر النادي المرتبط باللاعب</label>
@@ -433,6 +513,7 @@ export function PlayerEditorView({
             ) : null}
           </div>
         </div>
+        )}
 
         {/* Inline Transfer History Prompt */}
         {isClubTransfer && originalClub && selectedClub ? (
@@ -475,7 +556,7 @@ export function PlayerEditorView({
         ) : null}
 
         {/* Inline Quick Club Creation */}
-        {showQuickClub ? (
+        {!isFreeAgent && showQuickClub ? (
           <div className="rounded-xl bg-black/80 border border-white/15 p-3.5 space-y-3 text-xs">
             <div className="font-black text-[#94CB25]">
               إنشاء نادٍ جديد مباشرة وربطه بهذا اللاعب
@@ -853,7 +934,7 @@ export function PlayerEditorView({
         </button>
         <button
           type="submit"
-          disabled={busy || !clubId}
+          disabled={busy || (!isFreeAgent && !clubId)}
           className="px-6 h-10 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
         >
           {isEdit ? 'حفظ التعديلات' : 'حفظ وإضافة اللاعب'}

@@ -122,6 +122,7 @@ export function ClubEditorView({
 
   // Pull existing player from another club into this club
   const [pullPlayerId, setPullPlayerId] = useState('');
+  const [signMarketId, setSignMarketId] = useState('');
   const [transferringId, setTransferringId] = useState<string | null>(null);
   const [transferTargetClubId, setTransferTargetClubId] = useState('');
   const [playerDeleteTarget, setPlayerDeleteTarget] = useState<Player | null>(null);
@@ -186,24 +187,38 @@ export function ClubEditorView({
     () =>
       club
         ? players
-            .filter((p) => p.club_id === club.id)
+            .filter((p) => p.club_id === club.id && !p.is_free_agent)
             .sort((a, b) => a.shirt_number - b.shirt_number)
         : [],
     [club, players]
+  );
+
+  const marketPlayers = useMemo(
+    () =>
+      players
+        .filter((p) => p.is_free_agent || !p.club_id)
+        .sort((a, b) => a.name_ar.localeCompare(b.name_ar, 'ar')),
+    [players]
   );
 
   const otherPlayers = useMemo(
     () =>
       club
         ? players
-            .filter((p) => p.club_id !== club.id)
+            .filter((p) => p.club_id && p.club_id !== club.id && !p.is_free_agent)
             .sort((a, b) => a.name_ar.localeCompare(b.name_ar, 'ar'))
         : [],
     [club, players]
   );
 
   const otherClubs = useMemo(
-    () => clubs.filter((c) => c.id !== club?.id && c.is_active !== false),
+    () =>
+      clubs.filter(
+        (c) =>
+          c.id !== club?.id &&
+          c.is_active !== false &&
+          c.slug !== '__free_agent_market__'
+      ),
     [clubs, club?.id]
   );
 
@@ -314,6 +329,7 @@ export function ClubEditorView({
     const out = await apiMutate<{ player: Player }>('/api/admin/players', 'POST', {
       slug: `player-${Date.now()}`,
       club_id: club.id,
+      is_free_agent: false,
       name_ar: quickPlayerName.trim(),
       position_ar: quickPlayerPos,
       pos_code: meta.code,
@@ -365,6 +381,7 @@ export function ClubEditorView({
     const out = await apiMutate<{ player: Player }>('/api/admin/players', 'PATCH', {
       id: targetPlayer.id,
       club_id: destClub.id,
+      is_free_agent: false,
       shirt_number: nextShirt,
       previous_clubs: nextHistory
     });
@@ -372,7 +389,36 @@ export function ClubEditorView({
       setPlayers?.((prev) => prev.map((p) => (p.id === targetPlayer.id ? { ...p, ...out.player } : p)));
       setTransferringId(null);
       setPullPlayerId('');
-      notify(`تم نقل ${out.player.name_ar} إلى ${destClub.name_ar} (قميص #${out.player.shirt_number})`);
+      setSignMarketId('');
+      notify(`تم ضم ${out.player.name_ar} إلى ${destClub.name_ar} (قميص #${out.player.shirt_number})`);
+    }
+  }
+
+  async function releasePlayerToMarket(targetPlayer: Player) {
+    if (!club) return;
+    const prevHistory = Array.isArray(targetPlayer.previous_clubs)
+      ? [...targetPlayer.previous_clubs]
+      : [];
+    const nextHistory = [
+      {
+        period: '2025 - 2026',
+        club: club.name_ar,
+        en: club.name_en || '',
+        crest: club.crest_url || ''
+      },
+      ...prevHistory.filter((item) => item.club !== club.name_ar)
+    ];
+
+    const out = await apiMutate<{ player: Player }>('/api/admin/players', 'PATCH', {
+      id: targetPlayer.id,
+      club_id: null,
+      is_free_agent: true,
+      previous_clubs: nextHistory
+    });
+    if (out?.player) {
+      setPlayers?.((prev) => prev.map((p) => (p.id === targetPlayer.id ? { ...p, ...out.player } : p)));
+      setTransferringId(null);
+      notify(`تم طرح ${out.player.name_ar} في سوق الانتقالات وإزالته من ${club.name_ar}`);
     }
   }
 
@@ -917,6 +963,39 @@ export function ClubEditorView({
               </div>
             </form>
 
+            {/* Sign Subscribed Free-Agent Player from Transfers Market */}
+            {marketPlayers.length > 0 ? (
+              <div className="rounded-xl bg-[#94CB25]/[0.06] border border-[#94CB25]/25 p-3 flex flex-wrap items-center gap-2">
+                <span className="font-bold text-[#94CB25] inline-flex items-center gap-1.5">
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>التعاقد مع لاعب من سوق الانتقالات ({marketPlayers.length}):</span>
+                </span>
+                <select
+                  value={signMarketId}
+                  onChange={(e) => setSignMarketId(e.target.value)}
+                  className="flex-1 min-w-48 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 outline-none focus:border-[#94CB25]"
+                >
+                  <option value="">اختر لاعباً مشتركاً متاحاً للتعاقد...</option>
+                  {marketPlayers.map((mp) => (
+                    <option key={mp.id} value={mp.id}>
+                      {mp.name_ar} ({mp.pos_title} • {mp.market_value})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={busy || !signMarketId}
+                  onClick={() => {
+                    const target = marketPlayers.find((p) => p.id === signMarketId);
+                    if (target) void transferPlayerToClub(target, club);
+                  }}
+                  className="px-4 h-9 rounded-lg bg-[#94CB25] text-black disabled:opacity-40 font-black transition cursor-pointer"
+                >
+                  تعاقد وانضمام للنادي
+                </button>
+              </div>
+            ) : null}
+
             {/* Pull / Sign Player from Another Club */}
             {otherPlayers.length > 0 ? (
               <div className="rounded-xl bg-black/60 border border-white/10 p-3 flex flex-wrap items-center gap-2">
@@ -933,7 +1012,7 @@ export function ClubEditorView({
                   {otherPlayers.map((op) => (
                     <option key={op.id} value={op.id}>
                       {op.name_ar} (#{op.shirt_number} •{' '}
-                      {op.club_name || clubNameLookup.get(op.club_id) || 'غير محدد'})
+                      {(op.club_id ? clubNameLookup.get(op.club_id) : null) || op.club_name || 'غير محدد'})
                     </option>
                   ))}
                 </select>
@@ -1028,6 +1107,16 @@ export function ClubEditorView({
                             <span>نقل</span>
                           </button>
                         ) : null}
+
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void releasePlayerToMarket(p)}
+                          className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-amber-400/10 border border-amber-400/25 text-amber-300 hover:bg-amber-400/20 font-bold transition cursor-pointer"
+                          title="إزالة من النادي وطرحه في سوق الانتقالات"
+                        >
+                          <span>إلى الانتقالات</span>
+                        </button>
 
                         <button
                           type="button"

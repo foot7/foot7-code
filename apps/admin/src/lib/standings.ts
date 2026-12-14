@@ -90,7 +90,9 @@ export async function recalculateLeagueStandings(
     }
   }
 
-  const allRows = (clubs ?? []) as Club[];
+  const allRows = ((clubs ?? []) as Club[]).filter(
+    (c) => c.slug !== '__free_agent_market__'
+  );
   const workingAll = allRows.map((club) => {
     const calc = computedStats.get(club.id);
     if (!calc) return club;

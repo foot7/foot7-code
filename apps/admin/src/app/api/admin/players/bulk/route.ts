@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { dbErrorResponse, parseJsonBody, requireAdminOrResponse } from '@/lib/admin-guard';
 import {
   computePlayerRating10,
+  ensureFreeAgentPoolClubId,
   formatPlayerRow,
+  isLegacyPlayerSchemaError,
   PLAYER_SELECT,
   purgePlayerCaches
 } from '@/lib/player-helpers';
@@ -14,6 +16,10 @@ const BulkPlayersSchema = z.discriminatedUnion('action', [
     action: z.literal('transfer_club'),
     playerIds: z.array(z.string().uuid()).min(1),
     targetClubId: z.string().uuid()
+  }),
+  z.object({
+    action: z.literal('release_to_market'),
+    playerIds: z.array(z.string().uuid()).min(1)
   }),
   z.object({
     action: z.literal('increment_matches'),
@@ -118,13 +124,46 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'النادي المستهدف غير موجود' }, { status: 404 });
     }
 
-    const { data, error } = await db
+    let { data, error } = await db
       .from('players')
-      .update({ club_id: targetClubId, updated_at: nowIso })
+      .update({ club_id: targetClubId, is_free_agent: false, updated_at: nowIso })
       .in('id', playerIds)
       .select(PLAYER_SELECT);
+    if (error && isLegacyPlayerSchemaError(error.message)) {
+      const retry = await db
+        .from('players')
+        .update({ club_id: targetClubId, updated_at: nowIso })
+        .in('id', playerIds)
+        .select(PLAYER_SELECT);
+      data = retry.data;
+      error = retry.error;
+    }
     if (error) return dbErrorResponse(error);
     await purgePlayerCaches(affectedSlugs, affectedIds, [...affectedClubIds, targetClubId]);
+    return NextResponse.json({
+      updatedCount: data?.length ?? 0,
+      players: (data ?? []).map((r) => formatPlayerRow(r as Record<string, unknown>))
+    });
+  }
+
+  if (parsed.data.action === 'release_to_market') {
+    let { data, error } = await db
+      .from('players')
+      .update({ club_id: null, is_free_agent: true, updated_at: nowIso })
+      .in('id', playerIds)
+      .select(PLAYER_SELECT);
+    if (error && isLegacyPlayerSchemaError(error.message)) {
+      const poolClubId = await ensureFreeAgentPoolClubId(db);
+      const retry = await db
+        .from('players')
+        .update({ club_id: poolClubId, updated_at: nowIso })
+        .in('id', playerIds)
+        .select(PLAYER_SELECT);
+      data = retry.data;
+      error = retry.error;
+    }
+    if (error) return dbErrorResponse(error);
+    await purgePlayerCaches(affectedSlugs, affectedIds, affectedClubIds);
     return NextResponse.json({
       updatedCount: data?.length ?? 0,
       players: (data ?? []).map((r) => formatPlayerRow(r as Record<string, unknown>))

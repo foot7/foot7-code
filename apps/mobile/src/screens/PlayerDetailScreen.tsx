@@ -56,13 +56,16 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
   const assistsPerMatch =
     p.matches_played > 0 ? (p.assists / p.matches_played).toFixed(2) : p.assists.toFixed(1);
 
+  const isFreeAgent = Boolean(p.is_free_agent || !p.club_id);
+
   const metaItems = [
     { label: 'العمر', value: p.age },
     { label: 'الطول', value: p.height },
     { label: 'البلد', value: p.country },
     { label: 'المحافظة', value: p.city },
     { label: 'المركز', value: p.pos_title },
-    { label: 'القدم', value: p.preferred_foot }
+    { label: 'القدم', value: p.preferred_foot },
+    ...(p.contact_phone ? [{ label: 'التواصل للتعاقد', value: p.contact_phone }] : [])
   ];
 
   const performanceBars = [
@@ -118,19 +121,25 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
             <VerifiedCheckSvg size={15} />
           </View>
           <Text style={styles.limeSmall} numberOfLines={1}>
-            {p.pos_title} | {p.club_name}
+            {p.pos_title} | {isFreeAgent ? 'متاح للتعاقد • سوق الانتقالات' : p.club_name}
           </Text>
           <View style={styles.badgesRow}>
             <View style={styles.goldBadge}>
               <Text style={styles.goldVal}>{p.market_value}</Text>
-              <Text style={styles.goldLabel}>القيمة السوقية</Text>
+              <Text style={styles.goldLabel}>
+                {isFreeAgent ? 'سعر التسويق' : 'القيمة السوقية'}
+              </Text>
             </View>
             <View style={styles.ratingHeroPill}>
               <Text style={styles.ratingHeroVal}>{rating10.toFixed(1)}</Text>
               <Text style={styles.ratingHeroSub}>من 10</Text>
             </View>
           </View>
-          <Text style={styles.mutedSmall}>قميص #{p.shirt_number} • {getTierText(rating10)}</Text>
+          <Text style={styles.mutedSmall}>
+            {isFreeAgent
+              ? `${p.city} • ${getTierText(rating10)}`
+              : `قميص #${p.shirt_number} • ${getTierText(rating10)}`}
+          </Text>
         </View>
       </View>
 

@@ -48,7 +48,9 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
           resizeMode="cover"
           fadeDuration={120}
         />
-        <Text style={styles.shirtTag}>{player.shirt_number}</Text>
+        <Text style={styles.shirtTag}>
+          {player.is_free_agent || !player.club_id ? 'متاح للتعاقد' : player.shirt_number}
+        </Text>
       </View>
 
       <View style={styles.proBody}>
@@ -61,7 +63,9 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
 
         <View style={styles.proRow}>
           <Text style={styles.mutedTiny} numberOfLines={1}>
-            {player.club_name || player.city} • {player.pos_title}
+            {player.is_free_agent || !player.club_id
+              ? `${player.city} • ${player.pos_title}`
+              : `${player.club_name || player.city} • ${player.pos_title}`}
           </Text>
           <Text style={styles.posCap}>{player.pos_code}</Text>
         </View>
@@ -101,6 +105,9 @@ export function PlayersScreen({ onOpenPlayer }: { onOpenPlayer: (id: string) => 
       if (!q) return true;
       return (
         (p.name_ar ?? '').toLowerCase().includes(q) ||
+        (p.city ?? '').toLowerCase().includes(q) ||
+        (p.pos_title ?? '').toLowerCase().includes(q) ||
+        (p.pos_code ?? '').toLowerCase().includes(q) ||
         (p.club_name ?? '').toLowerCase().includes(q)
       );
     });
@@ -126,7 +133,11 @@ export function PlayersScreen({ onOpenPlayer }: { onOpenPlayer: (id: string) => 
 
   return (
     <View style={[styles.screen, isTablet && { width: contentWidth, alignSelf: 'center' }]}>
-      <SearchBox value={search} onChangeText={setSearch} placeholder="ابحث عن لاعب أو نادي..." />
+      <SearchBox
+        value={search}
+        onChangeText={setSearch}
+        placeholder="ابحث في سوق الانتقالات بالاسم أو المركز..."
+      />
 
       {isError && !data ? (
         <ErrorRetryState
@@ -148,7 +159,15 @@ export function PlayersScreen({ onOpenPlayer }: { onOpenPlayer: (id: string) => 
             gap: cardGap,
             flexGrow: 1
           }}
-          ListEmptyComponent={<EmptyState message="لا يوجد لاعبون مطابقون لبحثك" />}
+          ListEmptyComponent={
+            <EmptyState
+              message={
+                search.trim()
+                  ? 'لا يوجد لاعبون مطابقون لبحثك'
+                  : 'لا يوجد لاعبون مشتركين في سوق الانتقالات حالياً'
+              }
+            />
+          }
           initialNumToRender={6}
           maxToRenderPerBatch={6}
           windowSize={5}
