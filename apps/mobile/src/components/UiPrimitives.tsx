@@ -106,40 +106,6 @@ export const SearchBox = React.memo(function SearchBox({
   );
 });
 
-export function FilterPillsBar<T extends string>({
-  items,
-  selectedKey,
-  onSelect
-}: {
-  items: { key: T; label: string }[];
-  selectedKey: T;
-  onSelect: (key: T) => void;
-}) {
-  const { gutter } = useResponsive();
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.pillsScroller}
-      contentContainerStyle={{ paddingHorizontal: gutter, gap: 8, alignItems: 'center' }}
-    >
-      {items.map((item) => {
-        const active = item.key === selectedKey;
-        return (
-          <TouchableOpacity
-            key={item.key}
-            activeOpacity={0.8}
-            style={[styles.pillBtn, active && styles.pillBtnActive]}
-            onPress={() => onSelect(item.key)}
-          >
-            <Text style={[styles.pillText, active && styles.pillTextActive]}>{item.label}</Text>
-          </TouchableOpacity>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
 export const MatchSummaryCard = React.memo(function MatchSummaryCard({
   match,
   width,
@@ -362,19 +328,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'right'
   },
-  pillsScroller: { maxHeight: 48, flexGrow: 0, marginBottom: 4 },
-  pillBtn: {
-    paddingHorizontal: 14,
-    height: 34,
-    borderRadius: 11,
-    backgroundColor: COLORS.bgSurface,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-    justifyContent: 'center'
-  },
-  pillBtnActive: { backgroundColor: COLORS.lime, borderColor: COLORS.lime },
-  pillText: { fontSize: 11.5, fontWeight: '800', color: COLORS.textSecondary },
-  pillTextActive: { color: '#000000' },
   matchCard: {
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,

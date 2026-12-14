@@ -178,11 +178,6 @@ export function ClubsSkeleton() {
       ]}
     >
       <SkelBox opacity={opacity} width="100%" height={44} radius={14} />
-      <View style={styles.rowGap}>
-        <SkelBox opacity={opacity} width={72} height={34} radius={11} />
-        <SkelBox opacity={opacity} width={110} height={34} radius={11} />
-        <SkelBox opacity={opacity} width={110} height={34} radius={11} />
-      </View>
 
       {[0, 1, 2, 3, 4].map((i) => (
         <View key={i} style={[styles.card, styles.between, { padding: 11 }]}>
@@ -217,11 +212,6 @@ export function PlayersSkeleton() {
       ]}
     >
       <SkelBox opacity={opacity} width="100%" height={44} radius={14} />
-      <View style={styles.rowGap}>
-        {[58, 62, 62, 62].map((w, idx) => (
-          <SkelBox key={idx} opacity={opacity} width={w} height={34} radius={11} />
-        ))}
-      </View>
 
       <View style={[styles.wrapGrid, { gap: cardGap, marginTop: 4 }]}>
         {[0, 1, 2, 3].map((i) => (
@@ -254,12 +244,6 @@ export function MatchesSkeleton() {
         isTablet && { width: contentWidth, alignSelf: 'center' }
       ]}
     >
-      <View style={styles.rowGap}>
-        {[64, 64, 72, 72].map((w, idx) => (
-          <SkelBox key={idx} opacity={opacity} width={w} height={34} radius={11} />
-        ))}
-      </View>
-
       {[0, 1, 2, 3].map((i) => (
         <View key={i} style={[styles.card, { gap: 12 }]}>
           <View style={styles.between}>
