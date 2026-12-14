@@ -17,4 +17,13 @@ body {
   color: var(--text-main);
   font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
   font-variant-numeric: tabular-nums;
+  overflow-x: clip;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

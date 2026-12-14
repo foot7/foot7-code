@@ -233,7 +233,7 @@ export function PlayersTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
-              <div className="relative flex-1 min-w-[200px]">
+              <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
                 <Search className="w-3.5 h-3.5 text-[#6c737c] absolute right-3 top-2.5" />
                 <input
                   value={search}
@@ -246,7 +246,7 @@ export function PlayersTab({
               <select
                 value={clubFilter}
                 onChange={(e) => setClubFilter(e.target.value)}
-                className="h-9 rounded-xl bg-black border border-white/10 px-3 text-xs outline-none focus:border-[#94CB25]"
+                className="w-full sm:w-auto h-9 rounded-xl bg-black border border-white/10 px-3 text-xs outline-none focus:border-[#94CB25]"
               >
                 <option value="all">كل الأندية</option>
                 {clubs.map((c) => (
@@ -327,7 +327,7 @@ export function PlayersTab({
             </div>
           ) : viewMode === 'table' ? (
             <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="w-full text-xs min-w-[640px]">
                 <thead className="bg-black/60 text-[#a1a8b0] border-b border-white/10">
                   <tr>
                     <th className="p-3 text-right">اللاعب</th>

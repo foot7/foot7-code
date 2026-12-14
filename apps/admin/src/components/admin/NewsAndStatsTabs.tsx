@@ -106,14 +106,14 @@ export function NewsTab({
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-black">الأخبار والتغطية ({filtered.length})</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-52">
             <Search className="w-3.5 h-3.5 text-[#6c737c] absolute right-3 top-3" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="بحث في الأخبار..."
-              className="h-9 pr-8 pl-3 rounded-xl bg-[#0b0d0b] border border-white/10 text-xs outline-none focus:border-[#94CB25]"
+              className="w-full h-9 pr-8 pl-3 rounded-xl bg-[#0b0d0b] border border-white/10 text-xs outline-none focus:border-[#94CB25]"
             />
           </div>
 
@@ -543,14 +543,14 @@ export function FansTab({
           سجل المشجعين المسجلين بالإيميل ({filtered.length})
         </h2>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-56">
             <Search className="w-3.5 h-3.5 text-[#6c737c] absolute right-3 top-3" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="بحث بالاسم أو الإيميل..."
-              className="h-9 pr-8 pl-3 rounded-xl bg-black border border-white/10 text-xs outline-none focus:border-[#94CB25]"
+              className="w-full h-9 pr-8 pl-3 rounded-xl bg-black border border-white/10 text-xs outline-none focus:border-[#94CB25]"
             />
           </div>
 
@@ -574,12 +574,12 @@ export function FansTab({
       ) : (
         <div className="divide-y divide-white/10">
           {filtered.map((f) => (
-            <div key={f.id} className="py-3 flex items-center justify-between text-xs gap-2">
-              <div>
-                <div className="font-bold">{f.full_name}</div>
-                <div className="text-[#a1a8b0]" dir="ltr">{f.email || f.phone || '—'}</div>
+            <div key={f.id} className="py-3 flex flex-wrap sm:flex-nowrap items-center justify-between text-xs gap-2">
+              <div className="min-w-0">
+                <div className="font-bold truncate">{f.full_name}</div>
+                <div className="text-[#a1a8b0] truncate" dir="ltr">{f.email || f.phone || '—'}</div>
               </div>
-              <div className="text-left">
+              <div className="text-left shrink-0">
                 <span className="text-[#94CB25] font-bold">
                   {f.fav_club_id ? clubNameById.get(f.fav_club_id) ?? '—' : 'عضو مسجل'}
                 </span>

@@ -353,14 +353,14 @@ export function ClubsTab({
           <span>جدول الترتيب والأندية ({filtered.length})</span>
         </h2>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative w-full sm:w-48">
             <Search className="w-3.5 h-3.5 text-[#6c737c] absolute right-3 top-3" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="بحث عن نادي..."
-              className="h-9 pr-8 pl-3 rounded-xl bg-[#0b0d0b] border border-white/10 text-xs outline-none focus:border-[#94CB25]"
+              className="w-full h-9 pr-8 pl-3 rounded-xl bg-[#0b0d0b] border border-white/10 text-xs outline-none focus:border-[#94CB25]"
             />
           </div>
 
@@ -515,7 +515,123 @@ export function ClubsTab({
         </form>
       ) : null}
 
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 overflow-x-auto">
+      {/* Mobile Cards View */}
+      <div className="md:hidden space-y-2.5">
+        {filtered.length === 0 ? (
+          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-6 text-center text-xs text-[#a1a8b0]">
+            لا توجد أندية مطابقة — يمكنك إضافة نادٍ جديد من زر &quot;نادي جديد&quot;
+          </div>
+        ) : (
+          filtered.map((c) => {
+            const drawn = Math.max(0, c.points - c.won * 3);
+            const lost = Math.max(0, c.played - c.won - drawn);
+            const isWithdrawn = c.is_active === false;
+            const squadCount = playersCountByClub.get(c.id) ?? 0;
+            return (
+              <div
+                key={`mob-${c.id}`}
+                className={`rounded-2xl bg-[#0b0d0b] border border-white/10 p-3.5 space-y-3 ${
+                  isWithdrawn ? 'opacity-60' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-xs font-black text-[#94CB25] shrink-0">
+                      {isWithdrawn ? '—' : c.rank_order}
+                    </span>
+                    {c.crest_url ? (
+                      <img
+                        src={c.crest_url}
+                        alt={c.name_ar}
+                        className="w-8 h-8 rounded-lg object-cover bg-black shrink-0"
+                      />
+                    ) : null}
+                    <div className="min-w-0">
+                      <div className="font-black text-sm text-white truncate">{c.name_ar}</div>
+                      <div className="text-[11px] text-[#a1a8b0] truncate">
+                        {c.city} • {c.played} لعب ({c.won}/{drawn}/{lost})
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-left shrink-0">
+                    <div className="text-base font-black text-[#94CB25] tabular-nums">{c.points} ن</div>
+                    <div className="text-[10px] font-bold text-[#a1a8b0]" dir="ltr">
+                      {c.goal_diff}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => adjustPoints(c, 3, 1, 1)}
+                      className="px-2.5 py-1 rounded-lg bg-[#94CB25] text-black font-black text-[11px]"
+                    >
+                      +3 ف
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => adjustPoints(c, 1, 1, 0)}
+                      className="px-2.5 py-1 rounded-lg bg-white/10 font-bold text-[11px]"
+                    >
+                      +1 ت
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => adjustPoints(c, 0, 1, 0)}
+                      className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-bold text-[11px] text-[#a1a8b0]"
+                    >
+                      +0 خ
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openClubModal(c, 'players')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] font-bold"
+                    >
+                      <Users className="w-3 h-3 text-[#94CB25]" />
+                      <span>{squadCount}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => toggleClubActive(c)}
+                      className="p-1.5 rounded-lg bg-white/5 text-amber-300"
+                    >
+                      {isWithdrawn ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => openClubModal(c, 'info')}
+                      className="p-1.5 rounded-lg bg-white/10 text-white"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeleteTarget(c)}
+                      className="p-1.5 rounded-lg bg-red-500/10 text-red-400"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Table View */}
+      <div className="hidden md:block rounded-2xl bg-[#0b0d0b] border border-white/10 overflow-x-auto">
         <table className="w-full text-xs text-right min-w-[700px]">
           <thead className="bg-[#121512] text-[#a1a8b0]">
             <tr>

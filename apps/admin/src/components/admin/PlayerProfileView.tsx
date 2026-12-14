@@ -146,7 +146,7 @@ export function PlayerProfileView({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-3">
           <div className="rounded-2xl bg-amber-500/10 border border-amber-400/25 px-4 py-2.5 text-center">
             <div className="text-[10px] font-bold text-[#a1a8b0]">القيمة السوقية</div>
             <div className="text-base font-black text-amber-300 mt-0.5">{player.market_value}</div>
@@ -233,7 +233,7 @@ export function PlayerProfileView({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-5 space-y-3">
           <h3 className="text-sm font-black text-white">معلومات اللاعب</h3>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
             {infoItems.map((item) => (
               <div
                 key={item.label}
