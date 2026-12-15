@@ -207,23 +207,25 @@ export function NewsTab({
         {filtered.map((n) => (
           <div
             key={n.id}
-            className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 flex items-start justify-between gap-3"
+            className="rounded-2xl bg-gradient-to-b from-[#0b110c] to-[#070a08] border border-white/[0.11] hover:border-[#94CB25]/45 p-4 flex items-start justify-between gap-3 transition shadow-md"
           >
             <div className="flex items-start gap-3 min-w-0">
               {n.image_url ? (
                 <img
                   src={n.image_url}
                   alt={n.title}
-                  className="w-16 h-12 rounded-xl object-cover border border-white/10 shrink-0"
+                  className="w-20 h-14 rounded-xl object-cover border border-white/15 shrink-0"
                 />
               ) : null}
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-[#94CB25]">{n.badge}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-full bg-[#94CB25]/15 border border-[#94CB25]/35 text-[10px] font-black text-[#94CB25]">
+                    {n.badge}
+                  </span>
                   <span className="text-[10px] text-[#6c737c]">{n.tag}</span>
                 </div>
-                <div className="font-black text-sm mt-0.5">{n.title}</div>
-                <p className="text-xs text-[#a1a8b0] mt-1 line-clamp-2">{n.excerpt}</p>
+                <div className="font-black text-sm text-white mt-1">{n.title}</div>
+                <p className="text-xs text-[#a1a8b0] mt-1 line-clamp-2 leading-5">{n.excerpt}</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">

@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
-  BadgeCheck,
   Eye,
   Pencil,
   Phone,
@@ -13,15 +12,13 @@ import {
   Trash2,
   UserPlus
 } from 'lucide-react';
-import { getRatingBadgeMeta } from '@/lib/player-rating';
 import type { Club, Player } from '@/lib/types';
 import { PlayerEditorView } from './PlayerEditorView';
 import { PlayerProfileView } from './PlayerProfileView';
 import {
-  PlayerAvatar,
+  AppPlayerProCard,
   POSITION_TABS,
-  type PosFilter,
-  positionBadgeStyle
+  type PosFilter
 } from './PlayerShared';
 import { ConfirmModal } from './UiHelpers';
 import type { MutateFn } from './shared';
@@ -85,6 +82,7 @@ export function TransfersMarketTab({
         p.name_ar.toLowerCase().includes(q) ||
         p.city.toLowerCase().includes(q) ||
         p.pos_title.toLowerCase().includes(q) ||
+        p.pos_code.toLowerCase().includes(q) ||
         (p.contact_phone ?? '').toLowerCase().includes(q);
       return okPos && okText;
     });
@@ -230,23 +228,25 @@ export function TransfersMarketTab({
   return (
     <section className="space-y-4">
       {/* Header Banner */}
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl bg-gradient-to-l from-[#0e1610] via-[#0a0e0b] to-[#080b09] border border-white/[0.09] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#94CB25]" />
+            <span className="w-8 h-8 rounded-xl bg-[#94CB25]/15 border border-[#94CB25]/35 flex items-center justify-center text-[#94CB25]">
+              <Sparkles className="w-4 h-4" />
+            </span>
             <h2 className="text-base font-black text-white">
               سوق الانتقالات — اللاعبون المشتركون ({marketPlayers.length})
             </h2>
           </div>
           <p className="text-xs text-[#a1a8b0]">
-            منصة تسويق اللاعبين المشتركين بدون نادٍ — يظهر هؤلاء اللاعبون مباشرة في تبويب &quot;الانتقالات&quot; داخل التطبيق.
+            منصة تسويق اللاعبين المشتركين بدون نادٍ — يظهر هؤلاء اللاعبون مباشرة ببطاقاتهم داخل تبويب &quot;الانتقالات&quot; في التطبيق.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setView({ mode: 'editor', player: null })}
-          className="inline-flex items-center gap-1.5 px-4 h-10 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 h-10 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 transition shadow-[0_4px_18px_rgba(148,203,37,0.28)] cursor-pointer"
         >
           <UserPlus className="w-4 h-4" />
           <span>إضافة لاعب مشترك للتسويق</span>
@@ -255,17 +255,17 @@ export function TransfersMarketTab({
 
       {/* Quick KPI Strip */}
       <div className="grid grid-cols-3 gap-2.5 text-xs">
-        <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
+        <div className="rounded-2xl bg-[#0a0e0b] border border-white/[0.08] p-3.5">
           <div className="text-[#a1a8b0] text-[11px] font-bold">متاحون للتعاقد</div>
           <div className="text-xl font-black text-[#94CB25] mt-0.5 tabular-nums">
             {marketPlayers.length}
           </div>
         </div>
-        <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
+        <div className="rounded-2xl bg-[#0a0e0b] border border-white/[0.08] p-3.5">
           <div className="text-[#a1a8b0] text-[11px] font-bold">موثق ومميز</div>
           <div className="text-xl font-black text-white mt-0.5 tabular-nums">{featuredCount}</div>
         </div>
-        <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
+        <div className="rounded-2xl bg-[#0a0e0b] border border-white/[0.08] p-3.5">
           <div className="text-[#a1a8b0] text-[11px] font-bold">متوسط التقييم</div>
           <div className="text-xl font-black text-white mt-0.5 tabular-nums">
             {avgRating} <span className="text-xs text-[#94CB25]">/ 10</span>
@@ -274,7 +274,7 @@ export function TransfersMarketTab({
       </div>
 
       {/* Search & Position Filter */}
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+      <div className="rounded-2xl bg-[#0a0e0b] border border-white/[0.08] p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div className="relative flex-1 min-w-52">
           <Search className="w-3.5 h-3.5 text-[#6c737c] absolute right-3 top-3" />
           <input
@@ -303,9 +303,9 @@ export function TransfersMarketTab({
         </div>
       </div>
 
-      {/* Market Cards Grid */}
+      {/* App-Matched Pro Cards Grid */}
       {filtered.length === 0 ? (
-        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-10 text-center space-y-3">
+        <div className="rounded-2xl bg-[#0a0e0b] border border-white/[0.08] p-10 text-center space-y-3">
           <p className="text-sm font-black text-white">
             {marketPlayers.length === 0
               ? 'لا يوجد لاعبون مشتركون في سوق الانتقالات حتى الآن'
@@ -313,7 +313,7 @@ export function TransfersMarketTab({
           </p>
           <p className="text-xs text-[#a1a8b0]">
             {marketPlayers.length === 0
-              ? 'أضف لاعبين بدون نادٍ ليتم عرضهم وتسويقهم مباشرة في تبويب الانتقالات بالتطبيق، بينما لاعبو الأندية يُدارون داخل صفحة كل نادٍ.'
+              ? 'أضف لاعبين بدون نادٍ ليظهروا بنفس بطاقة التطبيق داخل تبويب الانتقالات، بينما لاعبو الأندية يُدارون داخل صفحة كل نادٍ.'
               : 'جرّب تغيير كلمة البحث أو تصفية المركز.'}
           </p>
           {marketPlayers.length === 0 ? (
@@ -328,153 +328,112 @@ export function TransfersMarketTab({
           ) : null}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           {filtered.map((p) => {
-            const rating = Math.min(10, Math.max(1, Number(p.match_rating ?? 6)));
-            const ratingMeta = getRatingBadgeMeta(rating);
             const isSigning = signingId === p.id;
             return (
-              <div
+              <AppPlayerProCard
                 key={p.id}
-                className="rounded-2xl bg-[#0b0d0b] border border-white/10 hover:border-[#94CB25]/45 p-4 space-y-3 transition"
-              >
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <PlayerAvatar player={p} size="md" />
-                    <div className="min-w-0 space-y-1">
+                player={p}
+                subtitle={`${p.city} • ${p.pos_title}`}
+                onCardClick={() => setView({ mode: 'view', playerId: p.id })}
+                onToggleFeatured={() => void toggleFeatured(p)}
+                extraMeta={
+                  p.contact_phone ? (
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#a1a8b0] px-1">
+                      <Phone className="w-3 h-3 text-[#94CB25]" />
+                      <span dir="ltr">{p.contact_phone}</span>
+                    </div>
+                  ) : null
+                }
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setView({ mode: 'view', playerId: p.id })}
+                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-white/[0.06] hover:bg-white/10 font-bold text-white cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-[#94CB25]" />
+                      <span>الملف</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setView({ mode: 'editor', player: p })}
+                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-white/[0.06] hover:bg-[#94CB25] hover:text-black font-extrabold transition cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>تعديل</span>
+                    </button>
+
+                    {activeClubs.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isSigning) {
+                            setSigningId(null);
+                          } else {
+                            setSigningId(p.id);
+                            setSignTargetClubId(activeClubs[0]?.id ?? '');
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border font-extrabold transition cursor-pointer ${
+                          isSigning
+                            ? 'bg-[#94CB25] text-black border-[#94CB25]'
+                            : 'bg-[#94CB25]/10 border-[#94CB25]/35 text-[#94CB25] hover:bg-[#94CB25]/20'
+                        }`}
+                      >
+                        <ArrowLeftRight className="w-3 h-3" />
+                        <span>تعاقد</span>
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeleteTarget(p)}
+                      className="mr-auto w-8 h-8 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center cursor-pointer"
+                      title="حذف اللاعب"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                }
+                expandedSlot={
+                  isSigning ? (
+                    <div className="pt-2 border-t border-white/10 space-y-2 text-xs">
+                      <span className="text-[11px] font-bold text-[#94CB25] inline-flex items-center gap-1">
+                        <Shield className="w-3 h-3" />
+                        توقيع مع نادٍ:
+                      </span>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-black text-sm text-white truncate">{p.name_ar}</span>
-                        {p.is_featured ? (
-                          <BadgeCheck className="w-4 h-4 text-[#94CB25] shrink-0" />
-                        ) : null}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span
-                          className={`px-1.5 py-0.5 rounded border font-black ${positionBadgeStyle(
-                            p.position_ar
-                          )}`}
+                        <select
+                          value={signTargetClubId}
+                          onChange={(e) => setSignTargetClubId(e.target.value)}
+                          className="flex-1 min-w-0 h-8 rounded-lg bg-black border border-white/15 px-2 text-[11px] outline-none focus:border-[#94CB25]"
                         >
-                          {p.pos_code} • {p.pos_title}
-                        </span>
-                        <span className="text-[#a1a8b0]">{p.city}</span>
+                          {activeClubs.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name_ar} — {c.city}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={busy || !signTargetClubId}
+                          onClick={() => {
+                            const dest = activeClubs.find((c) => c.id === signTargetClubId);
+                            if (dest) void signPlayerToClub(p, dest);
+                          }}
+                          className="px-3 h-8 rounded-lg bg-[#94CB25] text-black font-black text-[11px] shrink-0 cursor-pointer"
+                        >
+                          تأكيد
+                        </button>
                       </div>
                     </div>
-                  </div>
-
-                  <div
-                    className={`px-2 py-1 rounded-xl border text-center shrink-0 ${ratingMeta.cls}`}
-                  >
-                    <div className="text-sm font-black leading-none tabular-nums">
-                      {rating.toFixed(1)}
-                    </div>
-                    <div className="text-[9px] font-bold opacity-80">/ 10</div>
-                  </div>
-                </div>
-
-                {/* Market Price + Stats Strip */}
-                <div className="rounded-xl bg-black/70 border border-white/[0.07] px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                  <div>
-                    <div className="text-[10px] text-[#6c737c] font-bold">سعر / قيمة التسويق</div>
-                    <div className="font-black text-[#94CB25]">{p.market_value || '—'}</div>
-                  </div>
-                  <div className="flex items-center gap-3 text-[11px] text-[#d1d5db] tabular-nums">
-                    <span>{p.matches_played} م</span>
-                    <span>{p.goals} هـ</span>
-                    <span>{p.assists} أس</span>
-                  </div>
-                </div>
-
-                {p.contact_phone ? (
-                  <div className="flex items-center gap-1.5 text-[11px] text-[#a1a8b0]">
-                    <Phone className="w-3 h-3 text-[#94CB25]" />
-                    <span dir="ltr">{p.contact_phone}</span>
-                  </div>
-                ) : null}
-
-                {/* Card Actions */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => setView({ mode: 'view', playerId: p.id })}
-                    className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-white/[0.06] hover:bg-white/10 font-bold text-white cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5 text-[#94CB25]" />
-                    <span>الملف</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setView({ mode: 'editor', player: p })}
-                    className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-white/[0.06] hover:bg-[#94CB25] hover:text-black font-extrabold transition cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    <span>تعديل</span>
-                  </button>
-
-                  {activeClubs.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isSigning) {
-                          setSigningId(null);
-                        } else {
-                          setSigningId(p.id);
-                          setSignTargetClubId(activeClubs[0]?.id ?? '');
-                        }
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border font-extrabold transition cursor-pointer ${
-                        isSigning
-                          ? 'bg-[#94CB25] text-black border-[#94CB25]'
-                          : 'bg-[#94CB25]/10 border-[#94CB25]/35 text-[#94CB25] hover:bg-[#94CB25]/20'
-                      }`}
-                    >
-                      <ArrowLeftRight className="w-3.5 h-3.5" />
-                      <span>تعاقد مع نادٍ</span>
-                    </button>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setDeleteTarget(p)}
-                    className="mr-auto p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-pointer"
-                    title="حذف اللاعب"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {isSigning ? (
-                  <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="text-[11px] font-bold text-[#94CB25] inline-flex items-center gap-1">
-                      <Shield className="w-3 h-3" />
-                      نقل إلى نادٍ:
-                    </span>
-                    <select
-                      value={signTargetClubId}
-                      onChange={(e) => setSignTargetClubId(e.target.value)}
-                      className="flex-1 min-w-36 h-8 rounded-lg bg-black border border-white/15 px-2 outline-none focus:border-[#94CB25]"
-                    >
-                      {activeClubs.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name_ar} — {c.city}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      disabled={busy || !signTargetClubId}
-                      onClick={() => {
-                        const dest = activeClubs.find((c) => c.id === signTargetClubId);
-                        if (dest) void signPlayerToClub(p, dest);
-                      }}
-                      className="px-3 h-8 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
-                    >
-                      تأكيد التوقيع
-                    </button>
-                  </div>
-                ) : null}
-              </div>
+                  ) : null
+                }
+              />
             );
           })}
         </div>

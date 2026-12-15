@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --bg-app: #000000;
-  --bg-surface: #0b0d0b;
-  --bg-surface-2: #121512;
+  --bg-app: #030504;
+  --bg-surface: #090d0a;
+  --bg-surface-2: #111612;
   --lime-neon: #94CB25;
   --emerald: #22c55e;
   --text-main: #ffffff;
@@ -14,6 +14,7 @@
 html,
 body {
   background-color: var(--bg-app);
+  background-image: radial-gradient(circle at 50% -10%, rgba(148, 203, 37, 0.08), transparent 46%);
   color: var(--text-main);
   font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
   font-variant-numeric: tabular-nums;

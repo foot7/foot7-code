@@ -8,6 +8,7 @@ import {
   View,
   type ListRenderItem
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { PlayersSkeleton } from '../components/SkeletonLoaders';
 import { VerifiedShieldSvg } from '../components/SvgIcons';
@@ -35,6 +36,7 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
   mediaHeight: number;
   onPress: (id: string) => void;
 }) {
+  const isFreeAgent = Boolean(player.is_free_agent || !player.club_id);
   return (
     <TouchableOpacity
       activeOpacity={0.86}
@@ -42,28 +44,37 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
       onPress={() => onPress(player.id)}
     >
       <View style={[styles.proMedia, { height: mediaHeight }]}>
+        <View style={styles.mediaGlow} />
         <Image
           source={resolvePlayerPortrait(player.portrait_key, player.portrait_url)}
           style={styles.fullImg}
           resizeMode="cover"
           fadeDuration={120}
         />
-        <Text style={styles.shirtTag}>
-          {player.is_free_agent || !player.club_id ? 'متاح للتعاقد' : player.shirt_number}
-        </Text>
+        <View style={styles.mediaBottomFade} />
+        <View style={styles.heartBadge}>
+          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M12 20.5C12 20.5 4 15.2 4 9.2C4 6.5 6.1 4.5 8.6 4.5C10.1 4.5 11.4 5.3 12 6.4C12.6 5.3 13.9 4.5 15.4 4.5C17.9 4.5 20 6.5 20 9.2C20 15.2 12 20.5 12 20.5Z"
+              stroke={COLORS.lime}
+              strokeWidth={1.8}
+              fill="none"
+            />
+          </Svg>
+        </View>
       </View>
 
       <View style={styles.proBody}>
         <View style={styles.proRow}>
-          <Text style={styles.proName} numberOfLines={1}>
+          <Text style={styles.proName} numberOfLines={2}>
             {player.name_ar}
           </Text>
-          <VerifiedShieldSvg size={17} />
+          <VerifiedShieldSvg size={18} />
         </View>
 
         <View style={styles.proRow}>
           <Text style={styles.mutedTiny} numberOfLines={1}>
-            {player.is_free_agent || !player.club_id
+            {isFreeAgent
               ? `${player.city} • ${player.pos_title}`
               : `${player.club_name || player.city} • ${player.pos_title}`}
           </Text>
@@ -71,7 +82,9 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
         </View>
 
         <View style={styles.proRow}>
-          <Text style={styles.limePrice}>{player.market_value}</Text>
+          <Text style={styles.limePrice} numberOfLines={1}>
+            {player.market_value}
+          </Text>
           <View style={styles.ratingRing}>
             <Text style={styles.ratingText}>{Number(player.match_rating ?? 6.0).toFixed(1)}</Text>
           </View>
@@ -113,7 +126,7 @@ export function PlayersScreen({ onOpenPlayer }: { onOpenPlayer: (id: string) => 
     });
   }, [data?.players, search]);
 
-  const mediaHeight = scale(126);
+  const mediaHeight = scale(148);
 
   const renderPlayer = useCallback<ListRenderItem<Player>>(
     ({ item }) => (
@@ -182,53 +195,81 @@ export function PlayersScreen({ onOpenPlayer }: { onOpenPlayer: (id: string) => 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bgApp },
   proCard: {
-    backgroundColor: '#080b09',
+    backgroundColor: '#070a08',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.14)',
-    borderRadius: 18,
+    borderRadius: 20,
     overflow: 'hidden'
   },
-  proMedia: { width: '100%', position: 'relative' },
-  fullImg: { width: '100%', height: '100%' },
-  shirtTag: {
+  proMedia: {
+    width: '100%',
+    position: 'relative',
+    backgroundColor: '#060c08'
+  },
+  mediaGlow: {
     position: 'absolute',
-    top: 8,
-    start: 8,
-    fontSize: 10,
-    fontWeight: '900',
-    color: COLORS.lime,
-    borderWidth: 1,
-    borderColor: COLORS.limeBorder,
-    backgroundColor: 'rgba(0,0,0,0.68)',
+    top: '12%',
+    alignSelf: 'center',
+    width: '78%',
+    height: '78%',
     borderRadius: 99,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    overflow: 'hidden'
+    backgroundColor: 'rgba(148, 203, 37, 0.14)'
   },
-  proBody: { padding: 10, gap: 6 },
-  proRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
-  proName: { fontSize: 13, fontWeight: '900', color: COLORS.textMain, flex: 1 },
-  mutedTiny: { fontSize: 9.5, fontWeight: '700', color: COLORS.textMuted, flex: 1 },
-  posCap: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.24)',
-    color: COLORS.textMain,
-    fontSize: 9.5,
-    fontWeight: '800',
-    borderRadius: 99,
-    paddingHorizontal: 7,
-    paddingVertical: 2
+  fullImg: { width: '100%', height: '100%' },
+  mediaBottomFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 36,
+    backgroundColor: 'rgba(7, 10, 8, 0.62)'
   },
-  limePrice: { fontSize: 13.5, fontWeight: '900', color: COLORS.lime },
-  ratingRing: {
+  heartBadge: {
+    position: 'absolute',
+    top: 9,
+    end: 9,
     width: 28,
     height: 28,
     borderRadius: 14,
-    borderWidth: 2,
-    borderColor: COLORS.lime,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  ratingText: { fontSize: 11, fontWeight: '900', color: COLORS.textMain },
-  bottomGlowBar: { height: 2, marginHorizontal: '18%', backgroundColor: COLORS.lime }
+  proBody: { padding: 11, paddingTop: 8, gap: 7 },
+  proRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  proName: { fontSize: 13.5, fontWeight: '900', color: COLORS.textMain, flex: 1, lineHeight: 18 },
+  mutedTiny: { fontSize: 10, fontWeight: '700', color: COLORS.textMuted, flex: 1 },
+  posCap: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.26)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    color: COLORS.textMain,
+    fontSize: 9.5,
+    fontWeight: '900',
+    borderRadius: 99,
+    paddingHorizontal: 8,
+    paddingVertical: 2
+  },
+  limePrice: { fontSize: 14.5, fontWeight: '900', color: COLORS.lime, flex: 1 },
+  ratingRing: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: COLORS.lime,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  ratingText: { fontSize: 11.5, fontWeight: '900', color: COLORS.textMain },
+  bottomGlowBar: {
+    height: 2.5,
+    width: '62%',
+    alignSelf: 'center',
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    backgroundColor: COLORS.lime
+  }
 });

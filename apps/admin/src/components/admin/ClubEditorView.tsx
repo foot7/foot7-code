@@ -29,10 +29,9 @@ import type {
   RankZone
 } from '@/lib/types';
 import {
+  AppPlayerProCard,
   findNextAvailableShirt,
-  PlayerAvatar,
-  POSITION_DEFAULTS,
-  positionBadgeStyle
+  POSITION_DEFAULTS
 } from './PlayerShared';
 import { ConfirmModal, MediaUploadBox } from './UiHelpers';
 import type { MutateFn } from './shared';
@@ -419,6 +418,16 @@ export function ClubEditorView({
       setPlayers?.((prev) => prev.map((p) => (p.id === targetPlayer.id ? { ...p, ...out.player } : p)));
       setTransferringId(null);
       notify(`تم طرح ${out.player.name_ar} في سوق الانتقالات وإزالته من ${club.name_ar}`);
+    }
+  }
+
+  async function toggleClubPlayerFeatured(targetPlayer: Player) {
+    const out = await apiMutate<{ player: Player }>('/api/admin/players', 'PATCH', {
+      id: targetPlayer.id,
+      is_featured: !targetPlayer.is_featured
+    });
+    if (out?.player) {
+      setPlayers?.((prev) => prev.map((p) => (p.id === targetPlayer.id ? { ...p, ...out.player } : p)));
     }
   }
 
@@ -1031,55 +1040,35 @@ export function ClubEditorView({
             ) : null}
           </div>
 
-          {/* Squad List with Direct Edit, Transfer Out & Safe Delete */}
+          {/* Squad Grid using App-Matched Pro Player Cards */}
           {clubPlayers.length === 0 ? (
-            <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-8 text-center text-[#a1a8b0]">
+            <div className="rounded-2xl bg-[#0a0e0b] border border-white/[0.08] p-8 text-center text-[#a1a8b0]">
               لا يوجد لاعبون مسجلون في {club.name_ar} حتى الآن
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {clubPlayers.map((p) => {
                 const isTransferring = transferringId === p.id;
                 return (
-                  <div
+                  <AppPlayerProCard
                     key={p.id}
-                    className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3 space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <PlayerAvatar player={p} size="sm" />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-black text-white truncate">{p.name_ar}</span>
-                            <span className="px-1.5 py-0.5 rounded bg-black border border-white/10 text-[10px] font-black text-[#94CB25]">
-                              #{p.shirt_number}
-                            </span>
-                            <span
-                              className={`px-1.5 py-0.5 rounded border text-[10px] font-black ${positionBadgeStyle(
-                                p.position_ar
-                              )}`}
-                            >
-                              {p.pos_code}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-[#a1a8b0] mt-0.5">
-                            {p.pos_title} • {p.goals} هدف • {p.assists} أسيست • التقييم{' '}
-                            <strong className="text-[#94CB25]">
-                              {Number(p.match_rating ?? 6).toFixed(1)}/10
-                            </strong>{' '}
-                            • {p.market_value}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
+                    player={p}
+                    subtitle={`قميص #${p.shirt_number} • ${p.pos_title}`}
+                    onCardClick={
+                      onOpenPlayerEditor
+                        ? () => onOpenPlayerEditor({ mode: 'edit', player: p, clubId: club.id })
+                        : undefined
+                    }
+                    onToggleFeatured={() => void toggleClubPlayerFeatured(p)}
+                    actions={
+                      <>
                         {onOpenPlayerEditor ? (
                           <button
                             type="button"
                             onClick={() =>
                               onOpenPlayerEditor({ mode: 'edit', player: p, clubId: club.id })
                             }
-                            className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-white/10 hover:bg-[#94CB25] hover:text-black font-extrabold transition cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-white/[0.07] hover:bg-[#94CB25] hover:text-black font-extrabold transition cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                             <span>تعديل</span>
@@ -1100,7 +1089,7 @@ export function ClubEditorView({
                             className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border font-bold transition cursor-pointer ${
                               isTransferring
                                 ? 'bg-sky-500/20 border-sky-400/40 text-sky-300'
-                                : 'bg-white/5 border-white/10 text-[#d1d5db] hover:bg-white/10'
+                                : 'bg-white/[0.05] border-white/10 text-[#d1d5db] hover:bg-white/10'
                             }`}
                           >
                             <ArrowLeftRight className="w-3.5 h-3.5" />
@@ -1122,42 +1111,45 @@ export function ClubEditorView({
                           type="button"
                           disabled={busy}
                           onClick={() => setPlayerDeleteTarget(p)}
-                          className="p-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 cursor-pointer"
+                          className="mr-auto w-8 h-8 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center cursor-pointer"
                           title="حذف اللاعب"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      </div>
-                    </div>
-
-                    {isTransferring ? (
-                      <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] font-bold text-sky-300">نقل إلى نادي:</span>
-                        <select
-                          value={transferTargetClubId}
-                          onChange={(e) => setTransferTargetClubId(e.target.value)}
-                          className="flex-1 min-w-44 h-8 rounded-lg bg-black border border-white/15 px-2.5 outline-none focus:border-[#94CB25]"
-                        >
-                          {otherClubs.map((dest) => (
-                            <option key={dest.id} value={dest.id}>
-                              {dest.name_ar} — {dest.city}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          disabled={busy || !transferTargetClubId}
-                          onClick={() => {
-                            const dest = otherClubs.find((c) => c.id === transferTargetClubId);
-                            if (dest) void transferPlayerToClub(p, dest);
-                          }}
-                          className="px-3.5 h-8 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
-                        >
-                          تأكيد النقل
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
+                      </>
+                    }
+                    expandedSlot={
+                      isTransferring ? (
+                        <div className="pt-2 border-t border-white/10 space-y-2 text-xs">
+                          <span className="text-[11px] font-bold text-sky-300">نقل إلى نادي:</span>
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              value={transferTargetClubId}
+                              onChange={(e) => setTransferTargetClubId(e.target.value)}
+                              className="flex-1 min-w-0 h-8 rounded-lg bg-black border border-white/15 px-2 text-[11px] outline-none focus:border-[#94CB25]"
+                            >
+                              {otherClubs.map((dest) => (
+                                <option key={dest.id} value={dest.id}>
+                                  {dest.name_ar} — {dest.city}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={busy || !transferTargetClubId}
+                              onClick={() => {
+                                const dest = otherClubs.find((c) => c.id === transferTargetClubId);
+                                if (dest) void transferPlayerToClub(p, dest);
+                              }}
+                              className="px-3 h-8 rounded-lg bg-[#94CB25] text-black font-black text-[11px] shrink-0 cursor-pointer"
+                            >
+                              تأكيد
+                            </button>
+                          </div>
+                        </div>
+                      ) : null
+                    }
+                  />
                 );
               })}
             </div>

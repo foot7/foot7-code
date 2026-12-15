@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { getRatingBadgeMeta } from '@/lib/player-rating';
 import type { Player } from '@/lib/types';
-import { PlayerAvatar, positionBadgeStyle } from './PlayerShared';
+import { PlayerAvatar, positionBadgeStyle, VerifiedShieldBadge } from './PlayerShared';
 
 interface PlayerProfileViewProps {
   player: Player;
@@ -124,15 +124,18 @@ export function PlayerProfileView({
       </div>
 
       {/* Hero Profile Card */}
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-[20px] bg-gradient-to-b from-[#0b130e] via-[#080b09] to-[#050706] border border-white/[0.13] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
         <div className="flex items-center gap-4 min-w-0">
           <PlayerAvatar player={player} size="lg" />
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-black text-white">{player.name_ar}</h2>
-              <span className="px-2 py-0.5 rounded-lg bg-black border border-white/15 text-xs font-black text-[#94CB25]">
-                #{player.shirt_number}
-              </span>
+              <VerifiedShieldBadge size={20} />
+              {!isFreeAgent ? (
+                <span className="px-2 py-0.5 rounded-lg bg-black border border-white/15 text-xs font-black text-[#94CB25]">
+                  #{player.shirt_number}
+                </span>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
