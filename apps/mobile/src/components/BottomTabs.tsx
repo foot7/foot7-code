@@ -132,6 +132,8 @@ const AnimatedTabButton = React.memo(function AnimatedTabButton({
 
         <Text
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
           style={[
             styles.label,
             compact && { fontSize: 9.5 },

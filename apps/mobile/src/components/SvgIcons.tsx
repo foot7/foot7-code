@@ -128,11 +128,9 @@ export function ClubsNavIcon({ color, size = 20, filled }: NavIconProps) {
 
 export function PlayersNavIcon({ color, size = 20, filled }: NavIconProps) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={filled ? 2.2 : 1.9} strokeLinecap="round" strokeLinejoin="round">
-      <Circle cx="9" cy="8" r="3.5" fill={filled ? color : 'none'} fillOpacity={filled ? 0.24 : 0} />
-      <Path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
-      <Circle cx="17" cy="9.5" r="2.5" />
-      <Path d="M16.5 14.8c2.4.4 4.5 2.2 4.5 5.2" />
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={filled ? 2.4 : 2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M7 16V4m0 0L3.5 7.5M7 4l3.5 3.5" />
+      <Path d="M17 8v12m0 0 3.5-3.5M17 20l-3.5-3.5" />
     </Svg>
   );
 }

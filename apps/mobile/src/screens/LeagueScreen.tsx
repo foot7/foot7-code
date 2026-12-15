@@ -89,7 +89,7 @@ export function LeagueScreen({
   onOpenPlayers: () => void;
 }) {
   const { gutter, cardGap, twoColWidth, contentWidth, isTablet, isCompact } = useResponsive();
-  const [showScorersOnly, setShowScorersOnly] = useState(false);
+  const [leadersModal, setLeadersModal] = useState<'scorers' | 'assists' | null>(null);
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['league', 'group1'],
@@ -116,11 +116,13 @@ export function LeagueScreen({
 
   const refreshControl = buildRefreshControl(isRefetching, refetch);
 
-  if (showScorersOnly) {
+  if (leadersModal) {
+    const isAssists = leadersModal === 'assists';
+    const listData = isAssists ? data?.topAssists ?? [] : data?.topScorers ?? [];
     return (
       <FlatList
         style={styles.screen}
-        data={data?.topScorers ?? []}
+        data={listData}
         keyExtractor={(p) => p.id}
         refreshControl={refreshControl}
         contentContainerStyle={[
@@ -129,13 +131,19 @@ export function LeagueScreen({
         ]}
         ListHeaderComponent={
           <SectionTitle
-            title="هدافين الدوري"
+            title={isAssists ? 'صناعة اللعب' : 'هدافين الدوري'}
             actionLabel="العودة للجدول"
-            onAction={() => setShowScorersOnly(false)}
+            onAction={() => setLeadersModal(null)}
           />
         }
         ItemSeparatorComponent={ScorerSeparator}
-        ListEmptyComponent={<EmptyState message="لا يوجد هدافون مسجلون حالياً" />}
+        ListEmptyComponent={
+          <EmptyState
+            message={
+              isAssists ? 'لا توجد تمريرات حاسمة مسجلة حالياً' : 'لا يوجد هدافون مسجلون حالياً'
+            }
+          />
+        }
         renderItem={({ item: p, index: idx }) => (
           <View style={{ paddingHorizontal: gutter }}>
             <TouchableOpacity
@@ -159,7 +167,9 @@ export function LeagueScreen({
                   </Text>
                 </View>
               </View>
-              <Text style={styles.limeStat}>{p.goals} هدف</Text>
+              <Text style={styles.limeStat}>
+                {isAssists ? `${p.assists} تمريرة` : `${p.goals} هدف`}
+              </Text>
             </TouchableOpacity>
           </View>
         )}
@@ -346,7 +356,7 @@ export function LeagueScreen({
       <SectionTitle
         title="هدافين الدوري"
         actionLabel="عرض الكل"
-        onAction={() => setShowScorersOnly(true)}
+        onAction={() => setLeadersModal('scorers')}
       />
       <FlatList
         horizontal
@@ -371,7 +381,11 @@ export function LeagueScreen({
         )}
       />
 
-      <SectionTitle title="صناعة اللعب" actionLabel="عرض الكل" onAction={onOpenPlayers} />
+      <SectionTitle
+        title="صناعة اللعب"
+        actionLabel="عرض الكل"
+        onAction={() => setLeadersModal('assists')}
+      />
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}

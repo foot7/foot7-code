@@ -16,7 +16,8 @@ import {
   buildRefreshControl,
   EmptyState,
   ErrorRetryState,
-  SearchBox
+  SearchBox,
+  SectionTitle
 } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
 import { writeCachedQuery } from '../lib/cacheSnapshot';
@@ -146,6 +147,10 @@ export function PlayersScreen({ onOpenPlayer }: { onOpenPlayer: (id: string) => 
 
   return (
     <View style={[styles.screen, isTablet && { width: contentWidth, alignSelf: 'center' }]}>
+      <SectionTitle
+        title="الانتقالات"
+        badgeText={filtered.length > 0 ? `${filtered.length} متاح للتعاقد` : 'سوق الانتقالات'}
+      />
       <SearchBox
         value={search}
         onChangeText={setSearch}
