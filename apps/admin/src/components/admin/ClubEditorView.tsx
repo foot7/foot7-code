@@ -90,7 +90,7 @@ export function ClubEditorView({
   const [points, setPoints] = useState<number>(club?.points ?? 0);
   const [played, setPlayed] = useState<number>(club?.played ?? 0);
   const [won, setWon] = useState<number>(club?.won ?? 0);
-  const [goalDiff, setGoalDiff] = useState(club?.goal_diff ?? '0');
+  const goalDiff = club?.goal_diff ?? '0';
   const [rankOrder, setRankOrder] = useState<number>(
     club?.rank_order ?? clubs.filter((c) => c.is_active !== false).length + 1
   );
@@ -144,7 +144,6 @@ export function ClubEditorView({
     setPoints(club?.points ?? 0);
     setPlayed(club?.played ?? 0);
     setWon(club?.won ?? 0);
-    setGoalDiff(club?.goal_diff ?? '0');
     setRankOrder(
       club?.rank_order ?? clubs.filter((c) => c.is_active !== false).length + 1
     );
@@ -795,7 +794,7 @@ export function ClubEditorView({
                 <Trophy className="w-4 h-4 text-[#94CB25]" />
                 <span>بيانات جدول الترتيب</span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-[#a1a8b0] mb-1">النقاط</label>
                   <input
@@ -823,14 +822,6 @@ export function ClubEditorView({
                     min={0}
                     value={won}
                     onChange={(e) => setWon(Number(e.target.value) || 0)}
-                    className="w-full h-10 rounded-xl bg-black border border-white/10 px-3"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[#a1a8b0] mb-1">فارق الأهداف</label>
-                  <input
-                    value={goalDiff}
-                    onChange={(e) => setGoalDiff(e.target.value)}
                     className="w-full h-10 rounded-xl bg-black border border-white/10 px-3"
                   />
                 </div>

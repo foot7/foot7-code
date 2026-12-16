@@ -11,7 +11,6 @@ import {
   Sparkles,
   Trophy
 } from 'lucide-react';
-import { formatGoalDiff, parseGoalDiff } from '@/lib/standings';
 import type { Club, LeagueStats, MatchRecord, Player } from '@/lib/types';
 import { QuickStatStepper } from './UiHelpers';
 import type { MutateFn } from './shared';
@@ -107,18 +106,6 @@ export function StandingsAndMatchesTab({
     if (out?.club) {
       setClubs((prev) => prev.map((item) => (item.id === c.id ? out.club : item)));
       notify(`تم تحديث رصيد ${c.name_ar} (${nextPoints} ن) وتفريغ كاش الترتيب`);
-    }
-  }
-
-  async function adjustGoalDiff(c: Club, delta: number) {
-    const nextDiff = formatGoalDiff(parseGoalDiff(c.goal_diff) + delta);
-    const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'PATCH', {
-      id: c.id,
-      goal_diff: nextDiff
-    });
-    if (out?.club) {
-      setClubs((prev) => prev.map((item) => (item.id === c.id ? out.club : item)));
-      notify(`تم تحديث فارق أهداف ${c.name_ar} إلى ${nextDiff}`);
     }
   }
 
@@ -281,39 +268,21 @@ export function StandingsAndMatchesTab({
                       <div className="text-base font-black text-[#94CB25] tabular-nums">
                         {c.points} ن
                       </div>
-                      <div className="text-[10px] font-bold text-[#a1a8b0]" dir="ltr">
-                        {c.goal_diff}
-                      </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <div className="rounded-md bg-[#050706] border border-white/[0.06] p-2 flex flex-col items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-[#a1a8b0]">النقاط</span>
-                      <QuickStatStepper
-                        valueLabel={c.points}
-                        onDecrement={() => void adjustPoints(c, -1, 0, 0)}
-                        onIncrement={() => void adjustPoints(c, 1, 0, 0)}
-                        disableDecrement={c.points <= 0}
-                        disabled={busy}
-                        decTitle="خصم نقطة"
-                        incTitle="إضافة نقطة"
-                        highlight
-                      />
-                    </div>
-                    <div className="rounded-md bg-[#050706] border border-white/[0.06] p-2 flex flex-col items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-[#a1a8b0]">فارق الأهداف (+/-)</span>
-                      <QuickStatStepper
-                        valueLabel={c.goal_diff}
-                        valueDir="ltr"
-                        onDecrement={() => void adjustGoalDiff(c, -1)}
-                        onIncrement={() => void adjustGoalDiff(c, 1)}
-                        disabled={busy}
-                        decTitle="خصم هدف من الفارق"
-                        incTitle="إضافة هدف للفارق"
-                        highlight={false}
-                      />
-                    </div>
+                  <div className="rounded-md bg-[#050706] border border-white/[0.06] px-3 py-2 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-[#a1a8b0]">تعديل النقاط</span>
+                    <QuickStatStepper
+                      valueLabel={c.points}
+                      onDecrement={() => void adjustPoints(c, -1, 0, 0)}
+                      onIncrement={() => void adjustPoints(c, 1, 0, 0)}
+                      disableDecrement={c.points <= 0}
+                      disabled={busy}
+                      decTitle="خصم نقطة"
+                      incTitle="إضافة نقطة"
+                      highlight
+                    />
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
@@ -374,7 +343,6 @@ export function StandingsAndMatchesTab({
                   <th className="p-3.5 w-12 text-center">#</th>
                   <th className="p-3.5">النادي</th>
                   <th className="p-3.5 text-center">لعب</th>
-                  <th className="p-3.5 text-center">+/-</th>
                   <th className="p-3.5 text-center">النطاق</th>
                   <th className="p-3.5 text-center text-[#94CB25]">النقاط</th>
                   <th className="p-3.5">تحديث سريع</th>
@@ -383,7 +351,7 @@ export function StandingsAndMatchesTab({
               <tbody>
                 {sortedClubs.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-[#a1a8b0]">
+                    <td colSpan={6} className="p-8 text-center text-[#a1a8b0]">
                       لا توجد أندية مضافة في الدوري حتى الآن
                     </td>
                   </tr>
@@ -441,20 +409,6 @@ export function StandingsAndMatchesTab({
                         </td>
                         <td className="p-3.5 text-center font-bold text-[#d1d5db] tabular-nums">
                           {c.played}
-                        </td>
-                        <td className="p-3.5 text-center">
-                          <div className="flex justify-center">
-                            <QuickStatStepper
-                              valueLabel={c.goal_diff}
-                              valueDir="ltr"
-                              onDecrement={() => void adjustGoalDiff(c, -1)}
-                              onIncrement={() => void adjustGoalDiff(c, 1)}
-                              disabled={busy}
-                              decTitle="خصم هدف من الفارق"
-                              incTitle="إضافة هدف للفارق"
-                              highlight={false}
-                            />
-                          </div>
                         </td>
                         <td className="p-3.5 text-center">
                           <span
