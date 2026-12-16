@@ -773,7 +773,7 @@
             <span class="pro-pos-pill">${p.posCode}</span>
           </div>
           <div class="pro-card-row3">
-            <strong class="pro-card-price">${p.marketValue}</strong>
+            <strong class="pro-card-price">متاح للتعاقد</strong>
             <span class="pro-ovr-ring">${p.ovr}</span>
           </div>
         </div>
@@ -872,10 +872,10 @@
           <div class="player-hero-text">
             <h1>${p.name} ${verifiedBadgeHtml(16)}</h1>
             <div class="player-hero-sub">${p.posTitle} | ${p.club}</div>
-            <div class="market-gold-badge">
-              <strong>${p.marketValue}</strong>
-              <span>القيمة السوقية</span>
-            </div>
+            <a class="market-gold-badge" style="background:#25D366;color:#000;display:inline-flex;align-items:center;gap:6px;text-decoration:none;" href="https://wa.me/201012345678" target="_blank" rel="noreferrer">
+              <strong style="color:#000;">تواصل واتساب</strong>
+              <span style="color:rgba(0,0,0,0.8);">سوق الانتقالات</span>
+            </a>
             <div class="verified-player-line">
               <span style="color:var(--lime-neon);display:inline-flex;">${icons.shield(13)}</span>
               <span>لاعب معتمد</span>

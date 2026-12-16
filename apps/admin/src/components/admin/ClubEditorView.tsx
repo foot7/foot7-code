@@ -1003,7 +1003,7 @@ export function ClubEditorView({
                   <option value="">اختر لاعباً مشتركاً متاحاً للتعاقد...</option>
                   {marketPlayers.map((mp) => (
                     <option key={mp.id} value={mp.id}>
-                      {mp.name_ar} ({mp.pos_title} • {mp.market_value})
+                      {mp.name_ar} ({mp.pos_title} • {mp.city})
                     </option>
                   ))}
                 </select>

@@ -17,6 +17,24 @@ export const POSITION_DEFAULTS: Record<Player['position_ar'], { code: string; ti
 
 export const POS_CODE_PRESETS = ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'RW', 'LW', 'ST'];
 
+export function buildWhatsAppUrl(phone: string | null | undefined, playerName: string): string | null {
+  if (!phone) return null;
+  const normalizedDigits = phone
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/\D/g, '')
+    .replace(/^00/, '');
+  if (!normalizedDigits) return null;
+  let intl = normalizedDigits;
+  if (intl.startsWith('0') && intl.length === 11) {
+    intl = `2${intl}`;
+  } else if (intl.startsWith('1') && intl.length === 10) {
+    intl = `20${intl}`;
+  }
+  if (intl.length < 8) return null;
+  const msg = `مرحباً ${playerName}، شاهدت ملفك في انتقالات دوري FOOT7 وأرغب في التواصل معك بخصوص التعاقد.`;
+  return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`;
+}
+
 const PORTRAIT_KEY_MAP: Record<string, string> = {
   playerP1: '/assets/player-p1.jpg',
   playerP2: '/assets/player-p2.jpg',
@@ -167,6 +185,7 @@ export function AppPlayerProCard({
 }: AppPlayerProCardProps) {
   const rating = Math.min(10, Math.max(1, Number(player.match_rating ?? 6.0)));
   const portraitSrc = resolveAdminPortraitUrl(player.portrait_key, player.portrait_url);
+  const isFreeAgent = Boolean(player.is_free_agent || !player.club_id);
 
   return (
     <article className="group relative rounded-[20px] bg-gradient-to-b from-[#0b130e] via-[#080b09] to-[#050706] border border-white/[0.14] hover:border-[#94CB25]/60 transition-all duration-200 overflow-hidden flex flex-col shadow-[0_14px_34px_rgba(0,0,0,0.6)]">
@@ -247,11 +266,17 @@ export function AppPlayerProCard({
             </span>
           </div>
 
-          {/* Row 3: Lime Price + Circular Green Rating Ring */}
+          {/* Row 3: Market Status / Price + Circular Green Rating Ring */}
           <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="text-[15px] font-black text-[#94CB25] tracking-tight truncate">
-              {player.market_value || '5,000 ج.م'}
-            </span>
+            {isFreeAgent ? (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#94CB25]/12 border border-[#94CB25]/35 text-[11px] font-black text-[#94CB25] truncate">
+                متاح للتعاقد
+              </span>
+            ) : (
+              <span className="text-[15px] font-black text-[#94CB25] tracking-tight truncate">
+                {player.market_value || '5,000 ج.م'}
+              </span>
+            )}
             <div
               className="w-9 h-9 rounded-full border-2 border-[#94CB25] bg-black/75 flex items-center justify-center text-xs font-black text-white tabular-nums shrink-0 shadow-[0_0_12px_rgba(148,203,37,0.28)]"
               title={`التقييم: ${rating.toFixed(1)} / 10`}

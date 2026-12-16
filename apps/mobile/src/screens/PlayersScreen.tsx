@@ -83,8 +83,8 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
         </View>
 
         <View style={styles.proRow}>
-          <Text style={styles.limePrice} numberOfLines={1}>
-            {player.market_value}
+          <Text style={styles.availablePill} numberOfLines={1}>
+            {isFreeAgent ? 'متاح للتعاقد' : player.club_name || 'لاعب'}
           </Text>
           <View style={styles.ratingRing}>
             <Text style={styles.ratingText}>{Number(player.match_rating ?? 6.0).toFixed(1)}</Text>
@@ -257,7 +257,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2
   },
-  limePrice: { fontSize: 14.5, fontWeight: '900', color: COLORS.lime, flex: 1 },
+  availablePill: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.lime,
+    backgroundColor: COLORS.limeSoft,
+    borderWidth: 1,
+    borderColor: COLORS.limeBorder,
+    borderRadius: 99,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    overflow: 'hidden'
+  },
   ratingRing: {
     width: 32,
     height: 32,

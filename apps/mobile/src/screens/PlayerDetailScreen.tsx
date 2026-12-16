@@ -45,6 +45,32 @@ function extractYouTubeId(url: string): string | null {
   return null;
 }
 
+function buildWhatsAppUrl(phone: string | null | undefined, playerName: string): string | null {
+  if (!phone) return null;
+  const normalizedDigits = phone
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/\D/g, '')
+    .replace(/^00/, '');
+  if (!normalizedDigits) return null;
+  let intl = normalizedDigits;
+  if (intl.startsWith('0') && intl.length === 11) {
+    intl = `2${intl}`;
+  } else if (intl.startsWith('1') && intl.length === 10) {
+    intl = `20${intl}`;
+  }
+  if (intl.length < 8) return null;
+  const msg = `مرحباً ${playerName}، شاهدت ملفك في انتقالات دوري FOOT7 وأرغب في التواصل معك بخصوص التعاقد.`;
+  return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`;
+}
+
+function WhatsAppSvg({ size = 18 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="#000000">
+      <Path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42Zm-8.46 18.31h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.84 9.84 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.88-9.88 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
+    </Svg>
+  );
+}
+
 export function PlayerDetailScreen({ playerId }: { playerId: string }) {
   const { gutter, scale, contentWidth, isTablet } = useResponsive();
 
@@ -80,6 +106,7 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
     p.matches_played > 0 ? (p.assists / p.matches_played).toFixed(2) : p.assists.toFixed(1);
 
   const isFreeAgent = Boolean(p.is_free_agent || !p.club_id);
+  const waUrl = isFreeAgent ? buildWhatsAppUrl(p.contact_phone, p.name_ar) : null;
   const videos =
     Array.isArray(p.videos) && p.videos.length > 0
       ? p.videos
@@ -94,7 +121,9 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
     { label: 'المحافظة', value: p.city },
     { label: 'المركز', value: p.pos_title },
     { label: 'القدم', value: p.preferred_foot },
-    ...(p.contact_phone ? [{ label: 'التواصل للتعاقد', value: p.contact_phone }] : [])
+    ...(p.contact_phone
+      ? [{ label: isFreeAgent ? 'رقم الواتساب' : 'التواصل للتعاقد', value: p.contact_phone }]
+      : [])
   ];
 
   const performanceBars = [
@@ -153,12 +182,17 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
             {p.pos_title} | {isFreeAgent ? 'متاح للتعاقد • سوق الانتقالات' : p.club_name}
           </Text>
           <View style={styles.badgesRow}>
-            <View style={styles.goldBadge}>
-              <Text style={styles.goldVal}>{p.market_value}</Text>
-              <Text style={styles.goldLabel}>
-                {isFreeAgent ? 'سعر التسويق' : 'القيمة السوقية'}
-              </Text>
-            </View>
+            {!isFreeAgent ? (
+              <View style={styles.goldBadge}>
+                <Text style={styles.goldVal}>{p.market_value}</Text>
+                <Text style={styles.goldLabel}>القيمة السوقية</Text>
+              </View>
+            ) : (
+              <View style={styles.availableHeroPill}>
+                <Text style={styles.availableHeroText}>متاح للتعاقد</Text>
+                <Text style={styles.availableHeroSub}>سوق الانتقالات</Text>
+              </View>
+            )}
             <View style={styles.ratingHeroPill}>
               <Text style={styles.ratingHeroVal}>{rating10.toFixed(1)}</Text>
               <Text style={styles.ratingHeroSub}>من 10</Text>
@@ -173,6 +207,33 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
       </View>
 
       <View style={[styles.listPad, { paddingHorizontal: gutter }]}>
+        {isFreeAgent ? (
+          waUrl ? (
+            <TouchableOpacity
+              activeOpacity={0.86}
+              style={styles.whatsappBtn}
+              onPress={() => {
+                void Linking.openURL(waUrl).catch(() => {});
+              }}
+            >
+              <View style={styles.whatsappIconCircle}>
+                <WhatsAppSvg size={20} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.whatsappTitle}>تواصل عبر واتساب</Text>
+                <Text style={styles.whatsappSub} numberOfLines={1}>
+                  مراسلة اللاعب مباشرة للتعاقد • {p.contact_phone}
+                </Text>
+              </View>
+              <Text style={styles.whatsappActionBadge}>مراسلة</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.whatsappDisabledBox}>
+              <Text style={styles.mutedSmall}>لم يتم إضافة رقم واتساب للتواصل مع هذا اللاعب بعد</Text>
+            </View>
+          )
+        ) : null}
+
         <View style={styles.infoGrid}>
           {metaItems.map((m) => (
             <View key={m.label} style={styles.infoCell}>
@@ -363,6 +424,55 @@ const styles = StyleSheet.create({
   },
   goldVal: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
   goldLabel: { fontSize: 9.5, fontWeight: '700', color: 'rgba(255,255,255,0.88)' },
+  availableHeroPill: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(37, 211, 102, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(37, 211, 102, 0.45)',
+    justifyContent: 'center'
+  },
+  availableHeroText: { fontSize: 13, fontWeight: '900', color: '#4ade80' },
+  availableHeroSub: { fontSize: 9.5, fontWeight: '700', color: COLORS.textSecondary },
+  whatsappBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    backgroundColor: '#25D366',
+    borderRadius: 16,
+    paddingVertical: 11,
+    paddingHorizontal: 13
+  },
+  whatsappIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(0,0,0,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  whatsappTitle: { fontSize: 14, fontWeight: '900', color: '#000000' },
+  whatsappSub: { fontSize: 10.5, fontWeight: '700', color: 'rgba(0,0,0,0.75)', marginTop: 1 },
+  whatsappActionBadge: {
+    backgroundColor: '#000000',
+    color: '#25D366',
+    fontSize: 11,
+    fontWeight: '900',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10,
+    overflow: 'hidden'
+  },
+  whatsappDisabledBox: {
+    backgroundColor: COLORS.bgSurface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 13,
+    alignItems: 'center'
+  },
   ratingHeroPill: {
     paddingVertical: 6,
     paddingHorizontal: 12,

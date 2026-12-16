@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   Eye,
   Film,
+  MessageCircle,
   Pencil,
   Phone,
   Search,
@@ -18,6 +19,7 @@ import { PlayerEditorView } from './PlayerEditorView';
 import { PlayerProfileView } from './PlayerProfileView';
 import {
   AppPlayerProCard,
+  buildWhatsAppUrl,
   POSITION_TABS,
   type PosFilter
 } from './PlayerShared';
@@ -347,6 +349,7 @@ export function TransfersMarketTab({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           {filtered.map((p) => {
             const isSigning = signingId === p.id;
+            const waUrl = buildWhatsAppUrl(p.contact_phone, p.name_ar);
             return (
               <AppPlayerProCard
                 key={p.id}
@@ -386,6 +389,18 @@ export function TransfersMarketTab({
                       <Eye className="w-3.5 h-3.5 text-[#94CB25]" />
                       <span>الملف</span>
                     </button>
+
+                    {waUrl ? (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-[#25D366] text-black font-black hover:brightness-110 transition cursor-pointer"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>واتساب</span>
+                      </a>
+                    ) : null}
 
                     <button
                       type="button"

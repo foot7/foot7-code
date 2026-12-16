@@ -444,17 +444,17 @@ export function PlayerEditorView({
             <div className="lg:col-span-7 rounded-xl bg-[#94CB25]/[0.06] border border-[#94CB25]/25 p-3.5 text-xs space-y-1">
               <div className="font-black text-[#94CB25]">بطاقة تسويق — سوق الانتقالات</div>
               <p className="text-[#d1d5db] leading-5">
-                يظهر هذا اللاعب حصرياً في تبويب &quot;الانتقالات&quot; داخل التطبيق لتسويقه وعرض مستواه وقيمته السوقية للأندية. يمكنك لاحقاً توقيعه لأي نادٍ بضغطة زر.
+                يظهر هذا اللاعب حصرياً في تبويب &quot;الانتقالات&quot; داخل التطبيق لتسويقه وعرض مستواه وفيديوهاته مع زر تواصل مباشر عبر واتساب. يمكنك لاحقاً توقيعه لأي نادٍ بضغطة زر.
               </p>
             </div>
             <div className="lg:col-span-5 text-xs">
               <label className="block text-[#a1a8b0] font-bold mb-1">
-                رقم التواصل / واتساب للاعب (اختياري)
+                رقم الواتساب للتواصل والتعاقد
               </label>
               <input
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
-                placeholder="مثال: 01012345678"
+                placeholder="مثال: 01012345678 أو +201012345678"
                 dir="ltr"
                 className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs outline-none focus:border-[#94CB25]"
               />
@@ -704,14 +704,16 @@ export function PlayerEditorView({
               />
             </div>
 
-            <div>
-              <label className="block text-[#a1a8b0] mb-1">القيمة السوقية</label>
-              <input
-                value={marketValue}
-                onChange={(e) => setMarketValue(e.target.value)}
-                className="w-full h-10 rounded-xl bg-black border border-white/10 px-3 outline-none focus:border-[#94CB25]"
-              />
-            </div>
+            {!isFreeAgent ? (
+              <div>
+                <label className="block text-[#a1a8b0] mb-1">القيمة السوقية</label>
+                <input
+                  value={marketValue}
+                  onChange={(e) => setMarketValue(e.target.value)}
+                  className="w-full h-10 rounded-xl bg-black border border-white/10 px-3 outline-none focus:border-[#94CB25]"
+                />
+              </div>
+            ) : null}
 
             <div>
               <label className="block text-[#a1a8b0] mb-1">العمر</label>
