@@ -615,18 +615,18 @@ export function ClubEditorView({
 
       {/* Section Tabs (Edit Mode) */}
       {isEdit ? (
-        <div className="flex flex-wrap gap-1 bg-[#080b09] p-1 rounded-lg border border-white/[0.08] text-xs">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1 bg-[#080b09] p-1 rounded-lg border border-white/[0.08] text-xs">
           {[
             { k: 'info' as const, l: 'البيانات والترتيب' },
-            { k: 'players' as const, l: `اللاعبون والانتقالات (${clubPlayers.length}/20)` },
+            { k: 'players' as const, l: `اللاعبون (${clubPlayers.length}/20)` },
             { k: 'album' as const, l: `الألبوم (${media.length})` },
-            { k: 'mgmt' as const, l: `الإدارة والبطولات (${staff.length + achievements.length})` }
+            { k: 'mgmt' as const, l: `الإدارة (${staff.length + achievements.length})` }
           ].map((t) => (
             <button
               key={t.k}
               type="button"
               onClick={() => setSection(t.k)}
-              className={`flex-1 min-w-[120px] h-8 px-3 rounded-md font-extrabold transition cursor-pointer ${
+              className={`sm:flex-1 sm:min-w-[120px] h-9 sm:h-8 px-2.5 rounded-md font-extrabold transition cursor-pointer truncate ${
                 section === t.k
                   ? 'bg-[#94CB25] text-black'
                   : 'text-[#a1a8b0] hover:text-white hover:bg-white/[0.04]'
@@ -989,16 +989,16 @@ export function ClubEditorView({
 
             {/* Sign Subscribed Free-Agent Player from Transfers Market */}
             {marketPlayers.length > 0 ? (
-              <div className="rounded-xl bg-[#94CB25]/[0.06] border border-[#94CB25]/25 p-3 flex flex-wrap items-center gap-2">
+              <div className="rounded-lg bg-[#94CB25]/[0.06] border border-[#94CB25]/25 p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
                 <span className="font-bold text-[#94CB25] inline-flex items-center gap-1.5">
-                  <UserPlus className="w-3.5 h-3.5" />
+                  <UserPlus className="w-3.5 h-3.5 shrink-0" />
                   <span>التعاقد مع لاعب من سوق الانتقالات ({marketPlayers.length}):</span>
                 </span>
                 <select
                   value={signMarketId}
                   disabled={isSquadFull}
                   onChange={(e) => setSignMarketId(e.target.value)}
-                  className="flex-1 min-w-48 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 outline-none focus:border-[#94CB25] disabled:opacity-45"
+                  className="w-full sm:flex-1 sm:min-w-48 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 outline-none focus:border-[#94CB25] disabled:opacity-45"
                 >
                   <option value="">اختر لاعباً مشتركاً متاحاً للتعاقد...</option>
                   {marketPlayers.map((mp) => (
@@ -1014,7 +1014,7 @@ export function ClubEditorView({
                     const target = marketPlayers.find((p) => p.id === signMarketId);
                     if (target) void transferPlayerToClub(target, club);
                   }}
-                  className="px-4 h-9 rounded-lg bg-[#94CB25] text-black disabled:opacity-40 font-black transition cursor-pointer"
+                  className="w-full sm:w-auto px-4 h-9 rounded-lg bg-[#94CB25] text-black disabled:opacity-40 font-black transition cursor-pointer"
                 >
                   تعاقد وانضمام للنادي
                 </button>
@@ -1023,16 +1023,16 @@ export function ClubEditorView({
 
             {/* Pull / Sign Player from Another Club */}
             {otherPlayers.length > 0 ? (
-              <div className="rounded-xl bg-black/60 border border-white/10 p-3 flex flex-wrap items-center gap-2">
+              <div className="rounded-lg bg-[#050706] border border-white/[0.08] p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
                 <span className="font-bold text-[#d1d5db] inline-flex items-center gap-1.5">
-                  <ArrowLeftRight className="w-3.5 h-3.5 text-[#94CB25]" />
+                  <ArrowLeftRight className="w-3.5 h-3.5 text-[#94CB25] shrink-0" />
                   <span>استقطاب لاعب من نادٍ آخر إلى {club.name_ar}:</span>
                 </span>
                 <select
                   value={pullPlayerId}
                   disabled={isSquadFull}
                   onChange={(e) => setPullPlayerId(e.target.value)}
-                  className="flex-1 min-w-48 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 outline-none focus:border-[#94CB25] disabled:opacity-45"
+                  className="w-full sm:flex-1 sm:min-w-48 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 outline-none focus:border-[#94CB25] disabled:opacity-45"
                 >
                   <option value="">اختر لاعباً لنقله...</option>
                   {otherPlayers.map((op) => (
@@ -1049,7 +1049,7 @@ export function ClubEditorView({
                     const target = otherPlayers.find((p) => p.id === pullPlayerId);
                     if (target) void transferPlayerToClub(target, club);
                   }}
-                  className="px-4 h-9 rounded-lg bg-white/10 hover:bg-[#94CB25] hover:text-black disabled:opacity-40 font-black transition cursor-pointer"
+                  className="w-full sm:w-auto px-4 h-9 rounded-lg bg-white/10 hover:bg-[#94CB25] hover:text-black disabled:opacity-40 font-black transition cursor-pointer"
                 >
                   نقل لهذا النادي
                 </button>
@@ -1176,7 +1176,7 @@ export function ClubEditorView({
 
       {/* Section: Photo Album */}
       {isEdit && club && section === 'album' ? (
-        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 sm:p-5 space-y-4 text-xs">
+        <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 space-y-4 text-xs">
           <div className="space-y-2">
             <MediaUploadBox
               label="رفع صورة جديدة لألبوم النادي"
@@ -1185,18 +1185,18 @@ export function ClubEditorView({
               onChange={setNewMediaUrl}
               onError={notify}
             />
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 value={newMediaTitle}
                 onChange={(e) => setNewMediaTitle(e.target.value)}
                 placeholder="عنوان / تعليق للصورة (اختياري)"
-                className="flex-1 min-w-44 h-9 rounded-xl bg-black border border-white/10 px-3"
+                className="w-full sm:flex-1 h-9 rounded-lg bg-[#050706] border border-white/10 px-3"
               />
               <button
                 type="button"
                 disabled={busy || !newMediaUrl}
                 onClick={() => void addExtraMedia()}
-                className="px-4 h-9 rounded-xl bg-[#94CB25] text-black font-black disabled:opacity-40 cursor-pointer"
+                className="w-full sm:w-auto px-4 h-9 rounded-lg bg-[#94CB25] text-black font-black disabled:opacity-40 cursor-pointer"
               >
                 إضافة للألبوم
               </button>
@@ -1204,7 +1204,7 @@ export function ClubEditorView({
           </div>
 
           {media.length === 0 ? (
-            <div className="rounded-xl bg-black/50 border border-white/[0.08] p-6 text-center text-[#a1a8b0]">
+            <div className="rounded-lg bg-[#050706] border border-white/[0.08] p-6 text-center text-[#a1a8b0]">
               لا توجد صور في ألبوم النادي بعد
             </div>
           ) : (
@@ -1212,7 +1212,7 @@ export function ClubEditorView({
               {media.map((m) => (
                 <div
                   key={m.id}
-                  className="rounded-xl bg-black border border-white/10 overflow-hidden"
+                  className="rounded-lg bg-[#050706] border border-white/10 overflow-hidden"
                 >
                   <img src={m.media_url} alt={m.title ?? ''} className="w-full h-32 object-cover" />
                   <div className="p-2.5 flex items-center justify-between gap-2">
@@ -1237,27 +1237,27 @@ export function ClubEditorView({
 
       {/* Section: Management & Achievements */}
       {isEdit && club && section === 'mgmt' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 sm:p-5 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 text-xs">
+          <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 space-y-3">
             <div className="font-black text-sm text-[#94CB25]">مجلس الإدارة والجهاز الفني</div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 value={newStaffName}
                 onChange={(e) => setNewStaffName(e.target.value)}
                 placeholder="الاسم"
-                className="flex-1 min-w-32 h-9 rounded-xl bg-black border border-white/10 px-3"
+                className="w-full sm:flex-1 h-9 rounded-lg bg-[#050706] border border-white/10 px-3"
               />
               <input
                 value={newStaffRole}
                 onChange={(e) => setNewStaffRole(e.target.value)}
                 placeholder="المنصب"
-                className="w-32 h-9 rounded-xl bg-black border border-white/10 px-3"
+                className="w-full sm:w-32 h-9 rounded-lg bg-[#050706] border border-white/10 px-3"
               />
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void addExtraStaff()}
-                className="px-3.5 h-9 rounded-xl bg-[#94CB25] text-black font-black cursor-pointer"
+                className="w-full sm:w-auto px-3.5 h-9 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
               >
                 إضافة
               </button>
@@ -1266,7 +1266,7 @@ export function ClubEditorView({
               {staff.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between rounded-xl bg-black px-3 py-2 border border-white/10"
+                  className="flex items-center justify-between rounded-lg bg-[#050706] px-3 py-2 border border-white/10"
                 >
                   <div>
                     <span className="font-bold text-white">{s.name}</span>{' '}
@@ -1284,26 +1284,26 @@ export function ClubEditorView({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 sm:p-5 space-y-3">
+          <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 space-y-3">
             <div className="font-black text-sm text-[#94CB25]">بطولات وإنجازات النادي</div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 value={newAchTitle}
                 onChange={(e) => setNewAchTitle(e.target.value)}
                 placeholder="اسم البطولة / اللقب"
-                className="flex-1 min-w-32 h-9 rounded-xl bg-black border border-white/10 px-3"
+                className="w-full sm:flex-1 h-9 rounded-lg bg-[#050706] border border-white/10 px-3"
               />
               <input
                 value={newAchYear}
                 onChange={(e) => setNewAchYear(e.target.value)}
                 placeholder="السنة"
-                className="w-24 h-9 rounded-xl bg-black border border-white/10 px-3"
+                className="w-full sm:w-24 h-9 rounded-lg bg-[#050706] border border-white/10 px-3"
               />
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void addExtraAchievement()}
-                className="px-3.5 h-9 rounded-xl bg-[#94CB25] text-black font-black cursor-pointer"
+                className="w-full sm:w-auto px-3.5 h-9 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
               >
                 إضافة
               </button>

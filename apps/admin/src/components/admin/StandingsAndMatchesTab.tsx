@@ -273,13 +273,13 @@ export function StandingsAndMatchesTab({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
-                    <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => adjustPoints(c, 3, 1, 1)}
-                        className="px-2.5 py-1 rounded-md bg-[#94CB25] text-black font-black text-[11px]"
+                        className="h-8 px-3 rounded-md bg-[#94CB25] text-black font-black text-[11px] cursor-pointer"
                       >
                         +3 ف
                       </button>
@@ -287,7 +287,7 @@ export function StandingsAndMatchesTab({
                         type="button"
                         disabled={busy}
                         onClick={() => adjustPoints(c, 1, 1, 0)}
-                        className="px-2.5 py-1 rounded-md bg-white/10 font-bold text-[11px]"
+                        className="h-8 px-3 rounded-md bg-white/10 font-bold text-[11px] cursor-pointer"
                       >
                         +1 ت
                       </button>
@@ -295,7 +295,7 @@ export function StandingsAndMatchesTab({
                         type="button"
                         disabled={busy}
                         onClick={() => adjustPoints(c, 0, 1, 0)}
-                        className="px-2.5 py-1 rounded-md bg-white/5 border border-white/10 font-bold text-[11px] text-[#a1a8b0]"
+                        className="h-8 px-3 rounded-md bg-white/5 border border-white/10 font-bold text-[11px] text-[#a1a8b0] cursor-pointer"
                       >
                         +0 خ
                       </button>
@@ -303,9 +303,9 @@ export function StandingsAndMatchesTab({
                     <button
                       type="button"
                       onClick={() => onOpenClubEditor(c.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 text-xs font-bold"
+                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md bg-white/10 text-xs font-bold cursor-pointer"
                     >
-                      <Pencil className="w-3 h-3" />
+                      <Pencil className="w-3.5 h-3.5" />
                       <span>إدارة</span>
                     </button>
                   </div>

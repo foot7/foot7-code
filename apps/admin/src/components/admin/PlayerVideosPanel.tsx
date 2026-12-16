@@ -155,7 +155,7 @@ export function PlayerVideosPanel({
   }
 
   return (
-    <div className="rounded-2xl bg-[#090d0a] border border-white/10 p-4 sm:p-5 space-y-4 text-xs">
+    <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 space-y-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
           <h3 className="text-sm font-black text-white flex items-center gap-2">
@@ -169,15 +169,15 @@ export function PlayerVideosPanel({
       </div>
 
       {/* Add Video Form (File Upload OR External Link) */}
-      <div className="rounded-xl bg-black/75 border border-white/10 p-3.5 space-y-2.5">
+      <div className="rounded-lg bg-[#050706] border border-white/[0.08] p-3.5 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
           <input
             value={videoTitle}
             onChange={(e) => setVideoTitle(e.target.value)}
             placeholder="عنوان المقطع (مثال: أهداف ومراوغات 2026)"
-            className="sm:col-span-5 h-9 rounded-xl bg-[#090d0a] border border-white/10 px-3 text-xs outline-none focus:border-[#94CB25]"
+            className="sm:col-span-5 h-9 rounded-lg bg-[#080b09] border border-white/10 px-3 text-xs outline-none focus:border-[#94CB25]"
           />
-          <div className="sm:col-span-7 flex gap-2">
+          <div className="sm:col-span-7 flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1 min-w-0">
               <Link2 className="w-3.5 h-3.5 text-[#6c737c] absolute right-3 top-2.5" />
               <input
@@ -185,14 +185,14 @@ export function PlayerVideosPanel({
                 onChange={(e) => setVideoUrl(e.target.value)}
                 placeholder="رابط يوتيوب أو MP4 مباشر..."
                 dir="ltr"
-                className="w-full h-9 pr-8 pl-3 rounded-xl bg-[#090d0a] border border-white/10 text-xs outline-none focus:border-[#94CB25]"
+                className="w-full h-9 pr-8 pl-3 rounded-lg bg-[#080b09] border border-white/10 text-xs outline-none focus:border-[#94CB25]"
               />
             </div>
             <button
               type="button"
               disabled={busy || uploading || !videoUrl.trim()}
               onClick={() => void handleAddLink()}
-              className="inline-flex items-center gap-1 px-3.5 h-9 rounded-xl bg-[#94CB25] text-black font-black disabled:opacity-45 hover:brightness-110 shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 px-3.5 h-9 rounded-lg bg-[#94CB25] text-black font-black disabled:opacity-45 hover:brightness-110 shrink-0 cursor-pointer w-full sm:w-auto"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>إضافة رابط</span>

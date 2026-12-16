@@ -308,14 +308,14 @@ export function TransfersMarketTab({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto">
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 w-full md:w-auto">
             {POSITION_TABS.map((pos) => (
               <button
                 key={pos}
                 type="button"
                 onClick={() => setPosFilter(pos)}
-                className={`px-2.5 h-7 rounded-md text-[11px] font-extrabold border transition cursor-pointer ${
+                className={`px-3 h-8 rounded-md text-[11px] font-extrabold border transition cursor-pointer shrink-0 ${
                   posFilter === pos
                     ? 'bg-[#94CB25] text-black border-[#94CB25]'
                     : 'bg-[#050706] border-white/[0.08] text-[#a1a8b0] hover:text-white'
@@ -326,7 +326,7 @@ export function TransfersMarketTab({
             ))}
           </div>
 
-          <div className="flex items-center bg-[#050706] border border-white/[0.08] rounded-lg p-0.5">
+          <div className="hidden md:flex items-center bg-[#050706] border border-white/[0.08] rounded-lg p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('table')}
@@ -380,8 +380,157 @@ export function TransfersMarketTab({
             </button>
           ) : null}
         </div>
-      ) : viewMode === 'table' ? (
-        <div className="rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
+      ) : (
+        <>
+          {/* Mobile Phone Touch Cards (Zero horizontal table scrolling) */}
+          <div className="md:hidden space-y-2.5">
+            {filtered.map((p) => {
+              const isSigning = signingId === p.id;
+              const waUrl = buildWhatsAppUrl(p.contact_phone, p.name_ar);
+              const videoCount =
+                Array.isArray(p.videos) && p.videos.length > 0
+                  ? p.videos.length
+                  : p.video_url
+                  ? 1
+                  : 0;
+              const rating = Math.min(10, Math.max(1, Number(p.match_rating ?? 6.0)));
+              return (
+                <div
+                  key={`mob-tr-${p.id}`}
+                  className="rounded-lg bg-[#080b09] border border-white/[0.08] p-3.5 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setView({ mode: 'view', playerId: p.id })}
+                      className="flex items-center gap-2.5 min-w-0 text-right cursor-pointer"
+                    >
+                      <PlayerAvatar player={p} size="sm" />
+                      <div className="min-w-0">
+                        <div className="font-black text-sm text-white truncate">{p.name_ar}</div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-black border ${positionBadgeStyle(
+                              p.position_ar
+                            )}`}
+                          >
+                            {p.pos_code} • {p.pos_title}
+                          </span>
+                          <span className="text-[10.5px] text-[#6c737c] truncate">{p.city}</span>
+                        </div>
+                      </div>
+                    </button>
+
+                    <span className="px-2 py-1 rounded bg-[#94CB25]/12 border border-[#94CB25]/35 font-black text-xs text-[#94CB25] tabular-nums shrink-0">
+                      {rating.toFixed(1)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-md bg-[#050706] border border-white/[0.06] px-3 py-1.5 text-[11px] font-bold text-[#d1d5db] tabular-nums">
+                    <span>{p.matches_played} م</span>
+                    <span className="text-[#94CB25]">{p.goals} هدف</span>
+                    <span>{p.assists} أسيست</span>
+                    <span className="text-[#a1a8b0] inline-flex items-center gap-1">
+                      <Film className="w-3 h-3 text-[#94CB25]" />
+                      {videoCount} فيديو
+                    </span>
+                  </div>
+
+                  {waUrl ? (
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-full h-9 rounded-lg bg-[#25D366] text-black text-xs font-black flex items-center justify-center gap-2"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>تواصل واتساب ({p.contact_phone})</span>
+                    </a>
+                  ) : null}
+
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setView({ mode: 'view', playerId: p.id })}
+                      className="flex-1 h-9 px-2.5 rounded-lg bg-white/[0.06] text-white font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-[#94CB25]" />
+                      <span>الملف</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setView({ mode: 'editor', player: p })}
+                      className="flex-1 h-9 px-2.5 rounded-lg bg-white/[0.06] text-white font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>تعديل</span>
+                    </button>
+                    {activeClubs.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isSigning) {
+                            setSigningId(null);
+                          } else {
+                            setSigningId(p.id);
+                            setSignTargetClubId(activeClubs[0]?.id ?? '');
+                          }
+                        }}
+                        className={`flex-1 h-9 px-2.5 rounded-lg border font-black inline-flex items-center justify-center gap-1 cursor-pointer ${
+                          isSigning
+                            ? 'bg-[#94CB25] text-black border-[#94CB25]'
+                            : 'bg-[#94CB25]/10 border-[#94CB25]/35 text-[#94CB25]'
+                        }`}
+                      >
+                        <ArrowLeftRight className="w-3.5 h-3.5" />
+                        <span>تعاقد</span>
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeleteTarget(p)}
+                      className="w-9 h-9 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center cursor-pointer shrink-0"
+                      title="حذف اللاعب"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {isSigning ? (
+                    <div className="pt-2 border-t border-white/[0.08] flex flex-col gap-2 text-xs">
+                      <select
+                        value={signTargetClubId}
+                        onChange={(e) => setSignTargetClubId(e.target.value)}
+                        className="w-full h-9 rounded-lg bg-[#050706] border border-white/15 px-2.5 text-xs outline-none focus:border-[#94CB25]"
+                      >
+                        {activeClubs.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name_ar} — {c.city}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={busy || !signTargetClubId}
+                        onClick={() => {
+                          const dest = activeClubs.find((c) => c.id === signTargetClubId);
+                          if (dest) void signPlayerToClub(p, dest);
+                        }}
+                        className="w-full h-9 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
+                      >
+                        تأكيد الانضمام للنادي
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop View: Table or App Cards */}
+          {viewMode === 'table' ? (
+            <div className="hidden md:block rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-right min-w-[780px]">
               <thead className="bg-[#0b0f0c] text-[#a1a8b0] border-b border-white/[0.08]">
@@ -688,6 +837,8 @@ export function TransfersMarketTab({
             );
           })}
         </div>
+          )}
+        </>
       )}
 
       <ConfirmModal

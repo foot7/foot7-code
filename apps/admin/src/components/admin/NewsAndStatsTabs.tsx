@@ -224,7 +224,7 @@ export function NewsTab({
         </form>
       ) : null}
 
-      {/* Structured System News Table */}
+      {/* Structured System News Table (Desktop) + Touch Cards (Phone) */}
       <div className="rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-10 text-center space-y-2.5 text-xs">
@@ -234,76 +234,135 @@ export function NewsTab({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-right min-w-[620px]">
-              <thead className="bg-[#0b0f0c] text-[#a1a8b0] border-b border-white/[0.08]">
-                <tr>
-                  <th className="py-2.5 px-3.5 font-extrabold">الخبر</th>
-                  <th className="py-2.5 px-3.5 font-extrabold w-36">التصنيف</th>
-                  <th className="py-2.5 px-3.5 font-extrabold w-28">الوسم</th>
-                  <th className="py-2.5 px-3.5 font-extrabold w-28 text-left">إجراءات</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {filtered.map((n) => (
-                  <tr key={n.id} className="hover:bg-white/[0.025] transition">
-                    <td className="py-3 px-3.5">
-                      <div className="flex items-center gap-3 min-w-0">
-                        {n.image_url ? (
-                          <img
-                            src={n.image_url}
-                            alt={n.title}
-                            className="w-14 h-10 rounded-md object-cover border border-white/10 shrink-0 bg-black"
-                          />
-                        ) : (
-                          <div className="w-14 h-10 rounded-md bg-[#0f1310] border border-white/[0.08] flex items-center justify-center text-[10px] font-bold text-[#6c737c] shrink-0">
-                            بدون
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="font-black text-white truncate">{n.title}</div>
-                          <div className="text-[11px] text-[#a1a8b0] truncate max-w-md mt-0.5">
-                            {n.excerpt}
+          <>
+            {/* Mobile Touch Cards (Zero horizontal scroll) */}
+            <div className="md:hidden divide-y divide-white/[0.07]">
+              {filtered.map((n) => (
+                <div key={`mob-news-${n.id}`} className="p-3.5 space-y-2.5">
+                  <div className="flex items-start gap-3">
+                    {n.image_url ? (
+                      <img
+                        src={n.image_url}
+                        alt={n.title}
+                        className="w-16 h-12 rounded-md object-cover border border-white/10 shrink-0 bg-black"
+                      />
+                    ) : (
+                      <div className="w-16 h-12 rounded-md bg-[#0f1310] border border-white/[0.08] flex items-center justify-center text-[10px] font-bold text-[#6c737c] shrink-0">
+                        بدون
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-[#94CB25]/12 border border-[#94CB25]/30 text-[10px] font-black text-[#94CB25]">
+                          {n.badge}
+                        </span>
+                        <span className="text-[10px] text-[#6c737c] font-bold" dir="ltr">
+                          {n.tag}
+                        </span>
+                      </div>
+                      <div className="font-black text-xs text-white leading-5">{n.title}</div>
+                      <p className="text-[11px] text-[#a1a8b0] line-clamp-2 leading-4">
+                        {n.excerpt}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setEditing(n)}
+                      className="flex-1 h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/12 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-[#94CB25]" />
+                      <span>تعديل الخبر</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeleteTarget(n)}
+                      className="w-9 h-9 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center cursor-pointer shrink-0"
+                      title="حذف الخبر"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop System Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-xs text-right min-w-[620px]">
+                <thead className="bg-[#0b0f0c] text-[#a1a8b0] border-b border-white/[0.08]">
+                  <tr>
+                    <th className="py-2.5 px-3.5 font-extrabold">الخبر</th>
+                    <th className="py-2.5 px-3.5 font-extrabold w-36">التصنيف</th>
+                    <th className="py-2.5 px-3.5 font-extrabold w-28">الوسم</th>
+                    <th className="py-2.5 px-3.5 font-extrabold w-28 text-left">إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {filtered.map((n) => (
+                    <tr key={n.id} className="hover:bg-white/[0.025] transition">
+                      <td className="py-3 px-3.5">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {n.image_url ? (
+                            <img
+                              src={n.image_url}
+                              alt={n.title}
+                              className="w-14 h-10 rounded-md object-cover border border-white/10 shrink-0 bg-black"
+                            />
+                          ) : (
+                            <div className="w-14 h-10 rounded-md bg-[#0f1310] border border-white/[0.08] flex items-center justify-center text-[10px] font-bold text-[#6c737c] shrink-0">
+                              بدون
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="font-black text-white truncate">{n.title}</div>
+                            <div className="text-[11px] text-[#a1a8b0] truncate max-w-md mt-0.5">
+                              {n.excerpt}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3.5">
-                      <span className="inline-flex px-2 py-0.5 rounded bg-[#94CB25]/12 border border-[#94CB25]/30 text-[10.5px] font-black text-[#94CB25]">
-                        {n.badge}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3.5 text-[11px] text-[#6c737c] font-bold" dir="ltr">
-                      {n.tag}
-                    </td>
-                    <td className="py-3 px-3.5">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => setEditing(n)}
-                          className="h-7 px-2.5 rounded-md bg-white/[0.06] hover:bg-white/12 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
-                          title="تعديل الخبر"
-                        >
-                          <Pencil className="w-3 h-3" />
-                          <span>تعديل</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => setDeleteTarget(n)}
-                          className="w-7 h-7 rounded-md bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center cursor-pointer"
-                          title="حذف الخبر"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <span className="inline-flex px-2 py-0.5 rounded bg-[#94CB25]/12 border border-[#94CB25]/30 text-[10.5px] font-black text-[#94CB25]">
+                          {n.badge}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3.5 text-[11px] text-[#6c737c] font-bold" dir="ltr">
+                        {n.tag}
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setEditing(n)}
+                            className="h-7 px-2.5 rounded-md bg-white/[0.06] hover:bg-white/12 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+                            title="تعديل الخبر"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>تعديل</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setDeleteTarget(n)}
+                            className="w-7 h-7 rounded-md bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center cursor-pointer"
+                            title="حذف الخبر"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

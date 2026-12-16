@@ -236,6 +236,7 @@ export default function AdminDashboardClient({
   const tabs: {
     key: AdminMainTab;
     label: string;
+    shortLabel: string;
     subtitle: string;
     badge?: string | number;
     icon: React.ReactNode;
@@ -243,6 +244,7 @@ export default function AdminDashboardClient({
     {
       key: 'news',
       label: 'الأخبار والتغطية',
+      shortLabel: 'الأخبار',
       subtitle: 'إدارة أخبار التطبيق',
       badge: news.length,
       icon: <Newspaper className="w-4 h-4" />
@@ -250,6 +252,7 @@ export default function AdminDashboardClient({
     {
       key: 'clubs',
       label: 'الأندية والقوائم',
+      shortLabel: 'الأندية',
       subtitle: 'الفرق و20 لاعب/نادٍ',
       badge: leagueClubsCount,
       icon: <Shield className="w-4 h-4" />
@@ -257,6 +260,7 @@ export default function AdminDashboardClient({
     {
       key: 'transfers',
       label: 'سوق الانتقالات',
+      shortLabel: 'الانتقالات',
       subtitle: 'المشتركون والواتساب',
       badge: freeAgentsCount,
       icon: <ArrowLeftRight className="w-4 h-4" />
@@ -264,6 +268,7 @@ export default function AdminDashboardClient({
     {
       key: 'standings_matches',
       label: 'الجدول والترتيب',
+      shortLabel: 'الجدول',
       subtitle: 'الترتيب والهدافون',
       badge: leagueClubsCount,
       icon: <Trophy className="w-4 h-4" />
@@ -499,6 +504,17 @@ export default function AdminDashboardClient({
 
             <button
               type="button"
+              disabled={busy}
+              onClick={() => void handlePurgeCache()}
+              aria-label="مزامنة التطبيق"
+              title="مزامنة التطبيق"
+              className="sm:hidden w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] flex items-center justify-center transition cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#94CB25]" />
+            </button>
+
+            <button
+              type="button"
               onClick={handleRefreshData}
               aria-label="تحديث البيانات"
               title="تحديث البيانات"
@@ -521,38 +537,8 @@ export default function AdminDashboardClient({
           </div>
         </header>
 
-        {/* Mobile Quick Module Switcher (under header on small screens) */}
-        <div className="lg:hidden border-b border-white/[0.08] bg-[#070908] px-3 py-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.key;
-            return (
-              <button
-                key={`mob-${tab.key}`}
-                type="button"
-                onClick={() => setActiveTab(tab.key)}
-                className={`h-8 px-2.5 rounded-lg text-[11px] font-extrabold flex items-center justify-between gap-1 border transition cursor-pointer ${
-                  isActive
-                    ? 'bg-[#94CB25] text-black border-[#94CB25]'
-                    : 'bg-[#0b0e0c] text-[#a1a8b0] border-white/[0.08]'
-                }`}
-              >
-                <span className="truncate">{tab.label}</span>
-                {tab.badge !== undefined ? (
-                  <span
-                    className={`px-1 rounded text-[9.5px] font-black tabular-nums shrink-0 ${
-                      isActive ? 'bg-black/15 text-black' : 'bg-white/10 text-[#94CB25]'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-
         {/* Workspace Canvas */}
-        <main className="flex-1 w-full max-w-[1400px] mx-auto p-4 lg:p-6 space-y-4">
+        <main className="flex-1 w-full max-w-[1400px] mx-auto p-3 pb-24 sm:p-4 sm:pb-24 lg:p-6 lg:pb-6 space-y-4">
           {toast ? (
             <div className="rounded-lg bg-[#94CB25]/12 border border-[#94CB25]/35 text-[#94CB25] px-3.5 py-2 text-xs font-extrabold flex items-center justify-between gap-2">
               <span>{toast}</span>
@@ -632,6 +618,46 @@ export default function AdminDashboardClient({
             />
           ) : null}
         </main>
+
+        {/* Persistent Thumb-Friendly Mobile Bottom Navigation */}
+        <nav
+          aria-label="التنقل السفلي للهاتف"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-[#080b09]/95 backdrop-blur-md border-t border-white/[0.1] grid grid-cols-4 px-1"
+        >
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={`bnav-${tab.key}`}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`relative flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                  isActive ? 'text-[#94CB25]' : 'text-[#a1a8b0] hover:text-white'
+                }`}
+              >
+                {isActive ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-5 h-[2.5px] rounded-b bg-[#94CB25]"
+                  />
+                ) : null}
+                <span className="relative">
+                  {tab.icon}
+                  {tab.badge !== undefined ? (
+                    <span
+                      className={`absolute -top-1.5 -left-3 px-1 min-w-[16px] h-3.5 rounded-full text-[9px] font-black flex items-center justify-center tabular-nums ${
+                        isActive ? 'bg-[#94CB25] text-black' : 'bg-white/15 text-white'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-[10.5px] font-black leading-none">{tab.shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );

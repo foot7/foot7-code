@@ -278,7 +278,7 @@ export function ClubsTab({
             </button>
           ) : null}
 
-          <div className="flex items-center bg-[#050706] border border-white/[0.08] rounded-lg p-0.5">
+          <div className="hidden md:flex items-center bg-[#050706] border border-white/[0.08] rounded-lg p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('table')}
@@ -310,7 +310,7 @@ export function ClubsTab({
           <button
             type="button"
             onClick={() => setActiveView({ mode: 'create' })}
-            className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-lg bg-[#94CB25] text-black text-xs font-black hover:brightness-110 transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 h-9 sm:h-8 rounded-lg bg-[#94CB25] text-black text-xs font-black hover:brightness-110 transition cursor-pointer shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>إضافة نادٍ</span>
@@ -333,8 +333,138 @@ export function ClubsTab({
             <span>إضافة أول نادٍ</span>
           </button>
         </div>
-      ) : viewMode === 'table' ? (
-        <div className="rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
+      ) : (
+        <>
+          {/* Mobile Phone Touch Cards (Zero horizontal table scrolling) */}
+          <div className="md:hidden space-y-2.5">
+            {filtered.map((c) => {
+              const isWithdrawn = c.is_active === false;
+              const squadCount = playersCountByClub.get(c.id) ?? 0;
+              const squadPct = Math.min(100, Math.round((squadCount / 20) * 100));
+              return (
+                <div
+                  key={`mob-club-${c.id}`}
+                  className={`rounded-lg bg-[#080b09] border border-white/[0.08] p-3.5 space-y-3 ${
+                    isWithdrawn ? 'opacity-60' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveView({ mode: 'edit', clubId: c.id, section: 'players' })
+                      }
+                      className="flex items-center gap-2.5 min-w-0 text-right cursor-pointer"
+                    >
+                      {c.crest_url ? (
+                        <img
+                          src={c.crest_url}
+                          alt={c.name_ar}
+                          className="w-10 h-10 rounded-lg object-cover bg-black border border-white/10 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-[#111512] border border-white/10 flex items-center justify-center text-[#94CB25] shrink-0">
+                          <Shield className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-black text-sm text-white truncate">{c.name_ar}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-black shrink-0 ${
+                              isWithdrawn
+                                ? 'bg-red-500/15 text-red-300'
+                                : 'bg-[#94CB25]/12 text-[#94CB25]'
+                            }`}
+                          >
+                            {isWithdrawn ? 'منسحب' : 'نشط'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#6c737c] truncate">
+                          {c.city} • {c.stadium_name}
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="px-2.5 py-1 rounded bg-[#050706] border border-white/[0.08] text-center shrink-0">
+                      <div className="text-xs font-black text-white tabular-nums">
+                        {isWithdrawn ? '—' : `#${c.rank_order}`}
+                      </div>
+                      <div className="text-[10px] font-bold text-[#94CB25] tabular-nums">
+                        {c.points} ن
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 bg-[#050706] border border-white/[0.06] rounded-md px-3 py-2">
+                    <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
+                      <span className="text-[#a1a8b0]">سعة قائمة الفريق</span>
+                      <span className={squadCount >= 20 ? 'text-amber-300' : 'text-[#94CB25]'}>
+                        {squadCount} / 20 لاعب
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-white/[0.07] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          squadCount >= 20 ? 'bg-amber-400' : 'bg-[#94CB25]'
+                        }`}
+                        style={{ width: `${squadPct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveView({ mode: 'edit', clubId: c.id, section: 'players' })
+                      }
+                      className="flex-1 h-9 px-3 rounded-lg bg-[#94CB25] text-black font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>اللاعبون ({squadCount}/20)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveView({ mode: 'edit', clubId: c.id, section: 'info' })
+                      }
+                      className="h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/12 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>تعديل</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void toggleClubActive(c)}
+                      className="w-9 h-9 rounded-lg bg-white/[0.04] text-amber-300 flex items-center justify-center cursor-pointer shrink-0"
+                      title={isWithdrawn ? 'استعادة' : 'أرشفة'}
+                    >
+                      {isWithdrawn ? (
+                        <RotateCcw className="w-4 h-4" />
+                      ) : (
+                        <Archive className="w-4 h-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeleteTarget(c)}
+                      className="w-9 h-9 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center cursor-pointer shrink-0"
+                      title="حذف النادي"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop View: Table or Dense Grid */}
+          {viewMode === 'table' ? (
+            <div className="hidden md:block rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-right min-w-[740px]">
               <thead className="bg-[#0b0f0c] text-[#a1a8b0] border-b border-white/[0.08]">
@@ -596,6 +726,8 @@ export function ClubsTab({
             );
           })}
         </div>
+          )}
+        </>
       )}
 
       <ConfirmModal
