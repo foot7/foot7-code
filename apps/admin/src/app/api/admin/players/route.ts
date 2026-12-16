@@ -12,7 +12,8 @@ import {
   formatPlayerRow,
   isLegacyPlayerSchemaError,
   PLAYER_SELECT,
-  purgePlayerCaches
+  purgePlayerCaches,
+  serializeVideosIntoGallery
 } from '@/lib/player-helpers';
 import { createServiceSupabaseClient } from '@/lib/supabase';
 
@@ -29,6 +30,15 @@ const PreviousClubSchema = z.object({
   club: z.string().trim().min(1),
   en: z.string().trim().default(''),
   crest: z.string().trim().default('')
+});
+
+const PlayerVideoSchema = z.object({
+  id: z.string().trim().min(1),
+  title: z.string().trim().max(120).default('فيديو مهارات'),
+  url: z
+    .string()
+    .trim()
+    .refine((v) => /^https?:\/\/.+/i.test(v), 'رابط الفيديو غير صالح')
 });
 
 const PlayerCreateSchema = z.object({
@@ -65,6 +75,9 @@ const PlayerCreateSchema = z.object({
   preferred_foot: z.string().default('اليمنى'),
   portrait_key: z.string().default('playerP1'),
   portrait_url: optionalUrl,
+  video_title: z.string().trim().max(120).nullable().optional(),
+  video_url: optionalUrl,
+  videos: z.array(PlayerVideoSchema).max(12).optional(),
   bio: z.string().default(''),
   previous_clubs: z.array(PreviousClubSchema).optional(),
   is_featured: z.boolean().default(true)
@@ -73,6 +86,44 @@ const PlayerCreateSchema = z.object({
 const PlayerPatchSchema = PlayerCreateSchema.partial().extend({
   id: z.string().uuid()
 });
+
+function resolveVideoPayloadFields(
+  input: {
+    videos?: { id: string; title: string; url: string }[];
+    video_url?: string | null;
+    video_title?: string | null;
+  },
+  existingGallery: unknown = []
+) {
+  if (input.videos !== undefined) {
+    const cleanVideos = input.videos;
+    return {
+      videos: cleanVideos,
+      video_url: cleanVideos[0]?.url ?? null,
+      video_title: cleanVideos[0]?.title ?? null,
+      gallery_urls: serializeVideosIntoGallery(cleanVideos, existingGallery)
+    };
+  }
+  if (input.video_url !== undefined) {
+    const cleanUrl = input.video_url?.trim() || null;
+    const cleanVideos = cleanUrl
+      ? [
+          {
+            id: 'v-main',
+            title: input.video_title?.trim() || 'فيديو مهارات وأهداف',
+            url: cleanUrl
+          }
+        ]
+      : [];
+    return {
+      videos: cleanVideos,
+      video_url: cleanUrl,
+      video_title: cleanVideos[0]?.title ?? null,
+      gallery_urls: serializeVideosIntoGallery(cleanVideos, existingGallery)
+    };
+  }
+  return null;
+}
 
 export async function POST(request: Request) {
   const auth = await requireAdminOrResponse();
@@ -98,8 +149,16 @@ export async function POST(request: Request) {
       position_ar: parsed.data.position_ar
     });
 
-  const payload = {
+  const videoFields = resolveVideoPayloadFields(parsed.data, []) ?? {
+    videos: [],
+    video_url: null,
+    video_title: null,
+    gallery_urls: []
+  };
+
+  const payload: Record<string, unknown> = {
     ...parsed.data,
+    ...videoFields,
     club_id: isFreeAgent ? null : parsed.data.club_id,
     is_free_agent: isFreeAgent,
     match_rating: computedRating,
@@ -114,8 +173,19 @@ export async function POST(request: Request) {
     .select(PLAYER_SELECT)
     .single();
 
+  if (error && error.message.includes('videos')) {
+    const { videos: _v, ...withoutVideos } = payload;
+    const retryNoVideos = await db
+      .from('players')
+      .insert(withoutVideos)
+      .select(PLAYER_SELECT)
+      .single();
+    data = retryNoVideos.data;
+    error = retryNoVideos.error;
+  }
+
   if (error && isLegacyPlayerSchemaError(error.message)) {
-    const { is_free_agent: _fa, contact_phone: _cp, ...legacyPayload } = payload;
+    const { is_free_agent: _fa, contact_phone: _cp, videos: _v, ...legacyPayload } = payload;
     const fallbackClubId = isFreeAgent
       ? await ensureFreeAgentPoolClubId(db)
       : (parsed.data.club_id as string);
@@ -150,6 +220,7 @@ export async function PATCH(request: Request) {
     fields.assists !== undefined ||
     fields.matches_played !== undefined ||
     fields.position_ar !== undefined;
+  const videosTouched = fields.videos !== undefined || fields.video_url !== undefined;
 
   let prevClubId: string | null | undefined;
   const updateFields: Record<string, unknown> = { ...fields };
@@ -169,15 +240,23 @@ export async function PATCH(request: Request) {
   if (
     fields.club_id !== undefined ||
     fields.is_free_agent !== undefined ||
+    videosTouched ||
     (statsTouched && fields.match_rating === undefined)
   ) {
     const { data: existing } = await db
       .from('players')
-      .select('club_id, goals, assists, matches_played, position_ar')
+      .select('club_id, goals, assists, matches_played, position_ar, gallery_urls')
       .eq('id', id)
       .maybeSingle();
 
     prevClubId = (existing?.club_id as string | null | undefined) ?? null;
+
+    if (videosTouched) {
+      const videoUpdate = resolveVideoPayloadFields(fields, existing?.gallery_urls);
+      if (videoUpdate) {
+        Object.assign(updateFields, videoUpdate);
+      }
+    }
 
     if (statsTouched && fields.match_rating === undefined && existing) {
       const nextRating = computePlayerRating10({
@@ -206,8 +285,20 @@ export async function PATCH(request: Request) {
     .select(PLAYER_SELECT)
     .single();
 
+  if (error && error.message.includes('videos')) {
+    const { videos: _v, ...withoutVideos } = updateFields;
+    const retryNoVideos = await db
+      .from('players')
+      .update({ ...withoutVideos, updated_at: nowIso })
+      .eq('id', id)
+      .select(PLAYER_SELECT)
+      .single();
+    data = retryNoVideos.data;
+    error = retryNoVideos.error;
+  }
+
   if (error && isLegacyPlayerSchemaError(error.message)) {
-    const { is_free_agent: _fa, contact_phone: _cp, ...legacyUpdate } = updateFields;
+    const { is_free_agent: _fa, contact_phone: _cp, videos: _v, ...legacyUpdate } = updateFields;
     if (becomingFreeAgent) {
       legacyUpdate.club_id = await ensureFreeAgentPoolClubId(db);
     }

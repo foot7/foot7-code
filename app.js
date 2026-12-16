@@ -176,7 +176,7 @@
   function bottomNavHtml(activeTab) {
     const items = [
       { key: 'home', label: 'الرئيسية', icon: icons.home(18) },
-      { key: 'league', label: 'الدوري', icon: icons.trophy(18) },
+      { key: 'league', label: 'الجدول', icon: icons.trophy(18) },
       { key: 'clubs', label: 'الأندية', icon: icons.shield(18) },
       { key: 'players', label: 'اللاعبون', icon: icons.users(18) },
       { key: 'account', label: 'الحساب', icon: icons.user(18) }

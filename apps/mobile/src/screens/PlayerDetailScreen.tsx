@@ -1,11 +1,14 @@
 import React from 'react';
 import {
   Image,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { PlayerDetailSkeleton } from '../components/SkeletonLoaders';
 import { VerifiedCheckSvg } from '../components/SvgIcons';
@@ -20,6 +23,26 @@ function getTierText(rating: number): string {
   if (rating >= 7.5) return 'ممتاز';
   if (rating >= 6.5) return 'جيد جداً';
   return 'تقييم أساسي';
+}
+
+function extractYouTubeId(url: string): string | null {
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    if (host === 'youtu.be') {
+      return parsed.pathname.split('/').filter(Boolean)[0] || null;
+    }
+    if (host === 'youtube.com' || host === 'm.youtube.com') {
+      if (parsed.pathname === '/watch') return parsed.searchParams.get('v');
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      if (parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live') {
+        return parts[1] || null;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export function PlayerDetailScreen({ playerId }: { playerId: string }) {
@@ -57,6 +80,12 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
     p.matches_played > 0 ? (p.assists / p.matches_played).toFixed(2) : p.assists.toFixed(1);
 
   const isFreeAgent = Boolean(p.is_free_agent || !p.club_id);
+  const videos =
+    Array.isArray(p.videos) && p.videos.length > 0
+      ? p.videos
+      : p.video_url
+      ? [{ id: 'v-main', title: p.video_title || 'فيديو مهارات وأهداف', url: p.video_url }]
+      : [];
 
   const metaItems = [
     { label: 'العمر', value: p.age },
@@ -202,6 +231,68 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
             </View>
           ))}
         </View>
+
+        {videos.length > 0 ? (
+          <>
+            <Text style={styles.sectionHeader}>
+              فيديوهات ومهارات اللاعب ({videos.length})
+            </Text>
+            <View style={{ gap: 10 }}>
+              {videos.map((v, idx) => {
+                const ytId = extractYouTubeId(v.url);
+                return (
+                  <TouchableOpacity
+                    key={v.id || `${v.url}-${idx}`}
+                    activeOpacity={0.85}
+                    style={styles.videoCard}
+                    onPress={() => {
+                      void Linking.openURL(v.url).catch(() => {});
+                    }}
+                  >
+                    <View style={styles.videoStage}>
+                      {ytId ? (
+                        <Image
+                          source={{ uri: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` }}
+                          style={styles.videoThumb}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View style={styles.videoFallbackBg} />
+                      )}
+                      <View style={styles.videoScrim}>
+                        <View style={styles.playCircle}>
+                          <Svg width={20} height={20} viewBox="0 0 24 24" fill="#000000">
+                            <Path d="M8 5.5v13l11-6.5-11-6.5z" />
+                          </Svg>
+                        </View>
+                      </View>
+                    </View>
+                    <View style={styles.videoMeta}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.boldWhite} numberOfLines={1}>
+                          {v.title}
+                        </Text>
+                        <Text style={styles.limeSmall}>
+                          {ytId ? 'YouTube • اضغط للمشاهدة' : 'فيديو مهارات • اضغط للتشغيل'}
+                        </Text>
+                      </View>
+                      <Text style={styles.videoPlayPill}>تشغيل</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+
+        {p.bio?.trim() ? (
+          <>
+            <Text style={styles.sectionHeader}>نبذة عن اللاعب</Text>
+            <View style={styles.boxCard}>
+              <Text style={styles.bioText}>{p.bio}</Text>
+            </View>
+          </>
+        ) : null}
       </View>
     </ScrollView>
   );
@@ -312,5 +403,75 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden'
   },
-  metricFill: { height: '100%', backgroundColor: COLORS.lime, borderRadius: 3 }
+  metricFill: { height: '100%', backgroundColor: COLORS.lime, borderRadius: 3 },
+  videoCard: {
+    backgroundColor: '#070a08',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 16,
+    overflow: 'hidden'
+  },
+  videoStage: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    backgroundColor: '#0a120d',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  videoThumb: {
+    width: '100%',
+    height: '100%'
+  },
+  videoFallbackBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#0c1610'
+  },
+  videoScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.38)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  playCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: COLORS.lime,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  videoMeta: {
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10
+  },
+  videoPlayPill: {
+    backgroundColor: COLORS.limeSoft,
+    borderWidth: 1,
+    borderColor: COLORS.limeBorder,
+    color: COLORS.lime,
+    fontSize: 11,
+    fontWeight: '900',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 9,
+    overflow: 'hidden'
+  },
+  bioText: {
+    fontSize: 12,
+    lineHeight: 20,
+    color: COLORS.textSecondary,
+    textAlign: 'right'
+  }
 });

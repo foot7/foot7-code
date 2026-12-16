@@ -58,6 +58,12 @@ export interface PreviousClubItem {
   crest: string;
 }
 
+export interface PlayerVideoItem {
+  id: string;
+  title: string;
+  url: string;
+}
+
 export interface Player {
   id: string;
   slug: string;
@@ -85,6 +91,7 @@ export interface Player {
   portrait_url: string | null;
   video_title: string | null;
   video_url: string | null;
+  videos?: PlayerVideoItem[];
   bio: string;
   previous_clubs: PreviousClubItem[];
   gallery_urls: string[];

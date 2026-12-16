@@ -1,11 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { invalidateAllLeagueCaches } from './cache';
 import { resolveDefaultLeagueGroupId } from './supabase';
-import type { Player } from './types';
+import type { Player, PlayerVideoItem } from './types';
 
 export const FREE_AGENT_CLUB_SLUG = '__free_agent_market__';
 export const FREE_AGENT_LABEL_AR = 'لاعب حر • سوق الانتقالات';
 export const PLAYER_SELECT = '*, club:clubs(name_ar,slug)';
+
+const VIDEO_GALLERY_PREFIX = 'video::';
 
 export function isFreeAgentClub(club: { slug?: string | null }): boolean {
   return club.slug === FREE_AGENT_CLUB_SLUG;
@@ -20,6 +22,92 @@ export function isFreeAgentPlayerRow(row: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * Extracts all highlight videos for a player from `videos` column, fallback encoded
+ * `gallery_urls` markers, and legacy `video_url` / `video_title` fields without duplicates.
+ */
+export function extractPlayerVideos(row: Record<string, unknown>): {
+  videos: PlayerVideoItem[];
+  cleanGalleryUrls: string[];
+} {
+  const videos: PlayerVideoItem[] = [];
+  const seenUrls = new Set<string>();
+  const cleanGalleryUrls: string[] = [];
+
+  const pushVideo = (id: string, title: string, url: string) => {
+    const cleanUrl = url.trim();
+    if (!cleanUrl || seenUrls.has(cleanUrl)) return;
+    seenUrls.add(cleanUrl);
+    videos.push({
+      id: id || `v-${videos.length + 1}`,
+      title: title.trim() || 'فيديو مهارات وأهداف',
+      url: cleanUrl
+    });
+  };
+
+  if (Array.isArray(row.videos)) {
+    for (const item of row.videos) {
+      if (item && typeof item === 'object') {
+        const rec = item as Record<string, unknown>;
+        if (typeof rec.url === 'string') {
+          pushVideo(
+            typeof rec.id === 'string' ? rec.id : `v-${videos.length + 1}`,
+            typeof rec.title === 'string' ? rec.title : 'فيديو مهارات',
+            rec.url
+          );
+        }
+      }
+    }
+  }
+
+  if (Array.isArray(row.gallery_urls)) {
+    for (const item of row.gallery_urls) {
+      if (typeof item === 'string' && item.startsWith(VIDEO_GALLERY_PREFIX)) {
+        const rest = item.slice(VIDEO_GALLERY_PREFIX.length);
+        const sepIdx = rest.indexOf('::');
+        if (sepIdx !== -1) {
+          const rawTitle = rest.slice(0, sepIdx);
+          const rawUrl = rest.slice(sepIdx + 2);
+          let decodedTitle = rawTitle;
+          try {
+            decodedTitle = decodeURIComponent(rawTitle);
+          } catch {
+            // Keep raw title if URI decode fails
+          }
+          pushVideo(`vg-${videos.length + 1}`, decodedTitle, rawUrl);
+        }
+      } else if (typeof item === 'string' && item.trim()) {
+        cleanGalleryUrls.push(item);
+      }
+    }
+  }
+
+  if (typeof row.video_url === 'string' && row.video_url.trim()) {
+    pushVideo(
+      'v-primary',
+      typeof row.video_title === 'string' ? row.video_title : 'فيديو مهارات وأهداف',
+      row.video_url
+    );
+  }
+
+  return { videos, cleanGalleryUrls };
+}
+
+export function serializeVideosIntoGallery(
+  videos: PlayerVideoItem[],
+  existingGallery: unknown
+): string[] {
+  const cleanImages = Array.isArray(existingGallery)
+    ? existingGallery.filter(
+        (u): u is string => typeof u === 'string' && !u.startsWith(VIDEO_GALLERY_PREFIX)
+      )
+    : [];
+  const encodedVideos = videos.map(
+    (v) => `${VIDEO_GALLERY_PREFIX}${encodeURIComponent(v.title.trim() || 'فيديو مهارات')}::${v.url.trim()}`
+  );
+  return [...cleanImages, ...encodedVideos];
+}
+
 /** Calculates an objective 1.0 - 10.0 match rating from goals, assists, matches played, and role. */
 export function computePlayerRating10(input: {
   goals?: number | null;
@@ -32,26 +120,41 @@ export function computePlayerRating10(input: {
   const matches = Math.max(0, Number(input.matches_played ?? 0));
   const pos = input.position_ar ?? 'وسط';
 
-  const goalWeight = pos === 'حارس' ? 1.2 : pos === 'دفاع' ? 0.9 : pos === 'وسط' ? 0.7 : 0.55;
-  const assistWeight = pos === 'وسط' ? 0.65 : 0.5;
-  const contributions = goals * goalWeight + assists * assistWeight;
-  const perMatch = matches > 0 ? contributions / Math.max(1, matches * 0.55) : contributions * 0.35;
-  const experienceBoost = Math.min(0.9, matches * 0.06);
+  if (matches === 0 && goals === 0 && assists === 0) {
+    return 6.0;
+  }
 
-  const raw = 6.2 + perMatch + experienceBoost;
-  const clamped = Math.min(9.9, Math.max(4.5, raw));
-  return Math.round(clamped * 10) / 10;
+  const effectiveMatches = Math.max(1, matches);
+  const gPerMatch = goals / effectiveMatches;
+  const aPerMatch = assists / effectiveMatches;
+
+  const goalWeight = pos === 'حارس' ? 2.4 : pos === 'دفاع' ? 2.1 : pos === 'وسط' ? 1.7 : 1.4;
+  const assistWeight = pos === 'حارس' ? 2.0 : pos === 'دفاع' ? 1.5 : pos === 'وسط' ? 1.4 : 1.3;
+  const posBase = pos === 'حارس' ? 0.6 : pos === 'دفاع' ? 0.35 : pos === 'وسط' ? 0.1 : 0;
+
+  const attendanceBonus = Math.min(0.6, matches * 0.08);
+  const goalsScore = Math.min(2.5, gPerMatch * goalWeight);
+  const assistsScore = Math.min(1.6, aPerMatch * assistWeight);
+
+  const raw = 6.0 + attendanceBonus + posBase + goalsScore + assistsScore;
+  return Math.min(10, Math.max(1, Number(raw.toFixed(1))));
 }
 
 export function formatPlayerRow(row: Record<string, unknown>): Player {
   const { club, ...rest } = row;
   const clubObj = club as { name_ar?: string; slug?: string } | null | undefined;
   const isFreeAgent = isFreeAgentPlayerRow(row);
+  const { videos, cleanGalleryUrls } = extractPlayerVideos(row);
+
   return {
     ...(rest as unknown as Player),
     club_id: isFreeAgent ? null : ((rest.club_id as string | null | undefined) ?? null),
     is_free_agent: isFreeAgent,
-    club_name: isFreeAgent ? FREE_AGENT_LABEL_AR : clubObj?.name_ar ?? ''
+    club_name: isFreeAgent ? FREE_AGENT_LABEL_AR : clubObj?.name_ar ?? '',
+    video_title: videos[0]?.title ?? ((rest.video_title as string | null | undefined) ?? null),
+    video_url: videos[0]?.url ?? ((rest.video_url as string | null | undefined) ?? null),
+    videos,
+    gallery_urls: cleanGalleryUrls
   };
 }
 
@@ -60,6 +163,7 @@ export function isLegacyPlayerSchemaError(message?: string | null): boolean {
   return (
     message.includes('is_free_agent') ||
     message.includes('contact_phone') ||
+    message.includes('videos') ||
     message.includes('null value in column "club_id"') ||
     message.includes('violates not-null constraint')
   );
@@ -108,7 +212,6 @@ export async function ensureFreeAgentPoolClubId(db: SupabaseClient): Promise<str
 
   if (created?.id) return String(created.id);
 
-  // Race-condition safety: re-fetch if another request just created it
   const { data: retry } = await db
     .from('clubs')
     .select('id')

@@ -158,7 +158,7 @@ export function HomeScreen({
           windowSize={3}
           ListEmptyComponent={<EmptyState message="لا توجد مباريات مضافة حالياً" />}
         />
-        <SectionTitle title="آخر الأخبار" actionLabel="الترتيب" onAction={onOpenLeague} />
+        <SectionTitle title="آخر الأخبار" actionLabel="الجدول" onAction={onOpenLeague} />
       </View>
     ),
     [matches, gutter, renderMatchItem, onOpenMatches, onOpenLeague]

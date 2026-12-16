@@ -13,19 +13,22 @@ import {
   UserCheck
 } from 'lucide-react';
 import { getRatingBadgeMeta } from '@/lib/player-rating';
-import type { Player } from '@/lib/types';
+import type { Player, PlayerVideoItem } from '@/lib/types';
 import { PlayerAvatar, positionBadgeStyle, VerifiedShieldBadge } from './PlayerShared';
+import { PlayerVideosPanel } from './PlayerVideosPanel';
 
 interface PlayerProfileViewProps {
   player: Player;
   clubTitle: string;
   backLabel?: string;
   busy: boolean;
+  notify?: (msg: string) => void;
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onToggleFeatured: () => void;
   onAdjustStat: (field: 'goals' | 'assists' | 'matches_played', delta: number) => void;
+  onUpdateVideos?: (videos: PlayerVideoItem[]) => Promise<void> | void;
   onOpenClub?: () => void;
 }
 
@@ -34,11 +37,13 @@ export function PlayerProfileView({
   clubTitle,
   backLabel = 'العودة لقائمة اللاعبين',
   busy,
+  notify,
   onBack,
   onEdit,
   onDelete,
   onToggleFeatured,
   onAdjustStat,
+  onUpdateVideos,
   onOpenClub
 }: PlayerProfileViewProps) {
   const rating = Math.min(10, Math.max(1, Number(player.match_rating ?? 6.0)));
@@ -301,6 +306,30 @@ export function PlayerProfileView({
           </div>
         </div>
       </div>
+
+      {/* Highlight Videos Section inside Player Profile */}
+      <PlayerVideosPanel
+        videos={
+          Array.isArray(player.videos) && player.videos.length > 0
+            ? player.videos
+            : player.video_url
+            ? [
+                {
+                  id: 'v-main',
+                  title: player.video_title || 'فيديو مهارات وأهداف',
+                  url: player.video_url
+                }
+              ]
+            : []
+        }
+        onChange={async (nextVideos) => {
+          if (onUpdateVideos) {
+            await onUpdateVideos(nextVideos);
+          }
+        }}
+        busy={busy}
+        notify={notify ?? (() => {})}
+      />
     </section>
   );
 }

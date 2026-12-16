@@ -13,12 +13,13 @@ import {
   X
 } from 'lucide-react';
 import { computePlayerRating10 } from '@/lib/player-rating';
-import type { Club, Player, PreviousClubItem } from '@/lib/types';
+import type { Club, Player, PlayerVideoItem, PreviousClubItem } from '@/lib/types';
 import {
   findNextAvailableShirt,
   POSITION_DEFAULTS,
   POS_CODE_PRESETS
 } from './PlayerShared';
+import { PlayerVideosPanel } from './PlayerVideosPanel';
 import { MediaUploadBox } from './UiHelpers';
 import type { MutateFn } from './shared';
 
@@ -101,6 +102,21 @@ export function PlayerEditorView({
   const [previousClubs, setPreviousClubs] = useState<PreviousClubItem[]>(
     player?.previous_clubs ? [...player.previous_clubs] : []
   );
+  const [videos, setVideos] = useState<PlayerVideoItem[]>(() => {
+    if (Array.isArray(player?.videos) && player.videos.length > 0) {
+      return [...player.videos];
+    }
+    if (player?.video_url?.trim()) {
+      return [
+        {
+          id: 'v-main',
+          title: player.video_title?.trim() || 'فيديو مهارات وأهداف',
+          url: player.video_url.trim()
+        }
+      ];
+    }
+    return [];
+  });
   const [prevClubName, setPrevClubName] = useState('');
   const [prevPeriod, setPrevPeriod] = useState('2024 - 2025');
 
@@ -289,6 +305,9 @@ export function PlayerEditorView({
       city: city.trim() || 'القاهرة',
       preferred_foot: preferredFoot,
       portrait_url: portraitUrl,
+      video_title: videos[0]?.title ?? null,
+      video_url: videos[0]?.url ?? null,
+      videos,
       bio: bio.trim(),
       previous_clubs: finalPreviousClubs,
       is_featured: isFeatured
@@ -922,6 +941,14 @@ export function PlayerEditorView({
           </div>
         </div>
       </div>
+
+      {/* Player Highlight Videos Section */}
+      <PlayerVideosPanel
+        videos={videos}
+        onChange={(next) => setVideos(next)}
+        busy={busy}
+        notify={notify}
+      />
 
       {/* Bottom Sticky Action Bar */}
       <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-2">

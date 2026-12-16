@@ -31,7 +31,7 @@ const TABS: TabItemConfig[] = [
   },
   {
     key: 'league',
-    label: 'الدوري',
+    label: 'الجدول',
     renderIcon: (c, s, f) => <LeagueNavIcon color={c} size={s} filled={f} />
   },
   {

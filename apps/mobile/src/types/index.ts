@@ -37,6 +37,12 @@ export interface Club {
   is_active?: boolean;
 }
 
+export interface PlayerVideoItem {
+  id: string;
+  title: string;
+  url: string;
+}
+
 export interface Player {
   id: string;
   slug: string;
@@ -61,6 +67,9 @@ export interface Player {
   preferred_foot: string;
   portrait_key: string;
   portrait_url: string | null;
+  video_title?: string | null;
+  video_url?: string | null;
+  videos?: PlayerVideoItem[];
   bio: string;
   previous_clubs: { period: string; club: string; en: string; crest: string }[];
 }

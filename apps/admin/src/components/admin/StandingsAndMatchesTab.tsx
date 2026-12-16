@@ -345,18 +345,18 @@ export function StandingsAndMatchesTab({
             })}
           </div>
 
-          {/* Desktop Standings Table */}
-          <div className="hidden md:block rounded-2xl bg-[#0b0d0b] border border-white/10 overflow-x-auto">
-            <table className="w-full text-xs text-right min-w-[680px]">
-              <thead className="bg-[#121512] text-[#a1a8b0]">
+          {/* Desktop Standings Table (Simplified & High-Clarity) */}
+          <div className="hidden md:block rounded-[20px] bg-gradient-to-b from-[#0b120d] to-[#070a08] border border-white/[0.11] overflow-x-auto shadow-lg">
+            <table className="w-full text-xs text-right min-w-[640px]">
+              <thead className="bg-[#0e1510] text-[#a1a8b0] border-b border-white/[0.08]">
                 <tr>
-                  <th className="p-3">#</th>
-                  <th className="p-3">النادي</th>
-                  <th className="p-3">لعب (ف/ت/خ)</th>
-                  <th className="p-3">+/-</th>
-                  <th className="p-3">النطاق</th>
-                  <th className="p-3">النقاط</th>
-                  <th className="p-3">تحديث سريع</th>
+                  <th className="p-3.5 w-12 text-center">#</th>
+                  <th className="p-3.5">النادي</th>
+                  <th className="p-3.5 text-center">لعب</th>
+                  <th className="p-3.5 text-center">+/-</th>
+                  <th className="p-3.5 text-center">النطاق</th>
+                  <th className="p-3.5 text-center text-[#94CB25]">النقاط</th>
+                  <th className="p-3.5">تحديث سريع</th>
                 </tr>
               </thead>
               <tbody>
@@ -367,48 +367,66 @@ export function StandingsAndMatchesTab({
                     </td>
                   </tr>
                 ) : (
-                  sortedClubs.map((c) => {
+                  sortedClubs.map((c, idx) => {
                     const drawn = Math.max(0, c.points - c.won * 3);
                     const lost = Math.max(0, c.played - c.won - drawn);
                     const isWithdrawn = c.is_active === false;
+                    const isLeader = idx === 0 && !isWithdrawn;
                     return (
                       <tr
                         key={c.id}
-                        className={`border-t border-white/10 hover:bg-white/[0.03] transition ${
-                          isWithdrawn ? 'opacity-55' : ''
-                        }`}
+                        className={`border-t border-white/[0.06] hover:bg-white/[0.03] transition ${
+                          isLeader ? 'bg-[#94CB25]/[0.05]' : ''
+                        } ${isWithdrawn ? 'opacity-55' : ''}`}
                       >
-                        <td className="p-3 font-black">{isWithdrawn ? '—' : c.rank_order}</td>
-                        <td className="p-3 font-black">
+                        <td className="p-3.5 text-center">
+                          <span
+                            className={`inline-flex w-7 h-7 rounded-full items-center justify-center font-black tabular-nums ${
+                              isLeader
+                                ? 'bg-[#94CB25] text-black'
+                                : 'bg-white/[0.06] text-white'
+                            }`}
+                          >
+                            {isWithdrawn ? '—' : c.rank_order}
+                          </span>
+                        </td>
+                        <td className="p-3.5">
                           <button
                             type="button"
                             onClick={() => onOpenClubEditor(c.id)}
-                            className="flex items-center gap-2 hover:text-[#94CB25] transition cursor-pointer"
+                            className="flex items-center gap-2.5 text-right hover:text-[#94CB25] transition cursor-pointer"
                           >
                             {c.crest_url ? (
                               <img
                                 src={c.crest_url}
                                 alt={c.name_ar}
-                                className="w-6 h-6 rounded-md object-cover bg-black"
+                                className="w-7 h-7 rounded-lg object-cover bg-black border border-white/10"
                               />
                             ) : null}
-                            <span>{c.name_ar}</span>
-                            {isWithdrawn ? (
-                              <span className="px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 text-[10px]">
-                                منسحب
-                              </span>
-                            ) : null}
+                            <div>
+                              <div className="font-black text-white flex items-center gap-1.5">
+                                <span>{c.name_ar}</span>
+                                {isWithdrawn ? (
+                                  <span className="px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 text-[10px]">
+                                    منسحب
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="text-[10.5px] font-bold text-[#8b949e] tabular-nums">
+                                {c.won} ف • {drawn} ت • {lost} خ
+                              </div>
+                            </div>
                           </button>
                         </td>
-                        <td className="p-3 text-[#a1a8b0] tabular-nums">
-                          {c.played} ({c.won}/{drawn}/{lost})
+                        <td className="p-3.5 text-center font-bold text-[#d1d5db] tabular-nums">
+                          {c.played}
                         </td>
-                        <td className="p-3 font-bold text-[#94CB25]" dir="ltr">
+                        <td className="p-3.5 text-center font-black text-[#94CB25]" dir="ltr">
                           {c.goal_diff}
                         </td>
-                        <td className="p-3">
+                        <td className="p-3.5 text-center">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
                               c.rank_zone === 'qualify'
                                 ? 'bg-[#94CB25]/15 text-[#94CB25]'
                                 : c.rank_zone === 'playoff'
@@ -417,14 +435,24 @@ export function StandingsAndMatchesTab({
                             }`}
                           >
                             {c.rank_zone === 'qualify'
-                              ? 'صدارة'
+                              ? 'متأهل'
                               : c.rank_zone === 'playoff'
                               ? 'ملحق'
                               : 'عادي'}
                           </span>
                         </td>
-                        <td className="p-3 font-black text-white tabular-nums">{c.points}</td>
-                        <td className="p-3 flex items-center gap-1">
+                        <td className="p-3.5 text-center">
+                          <span
+                            className={`inline-flex min-w-9 h-7 px-2.5 rounded-lg items-center justify-center font-black tabular-nums ${
+                              isLeader
+                                ? 'bg-[#94CB25]/20 border border-[#94CB25]/50 text-[#94CB25]'
+                                : 'bg-white/[0.06] text-white'
+                            }`}
+                          >
+                            {c.points}
+                          </span>
+                        </td>
+                        <td className="p-3.5 flex items-center gap-1">
                           <button
                             type="button"
                             disabled={busy}

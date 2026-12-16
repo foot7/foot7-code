@@ -8,6 +8,7 @@ import {
   DEMO_STATS
 } from './demo-fallback';
 import type { Club, LeagueGroup, MatchRecord, NewsArticle, Player } from './types';
+import { FREE_AGENT_CLUB_SLUG, formatPlayerRow } from './player-helpers';
 
 const STRICT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -77,20 +78,8 @@ function sortMatchDays(days: Iterable<string>): string[] {
   return ['الكل', ...unique];
 }
 
-const FREE_AGENT_CLUB_SLUG = '__free_agent_market__';
-const FREE_AGENT_LABEL_AR = 'لاعب حر • سوق الانتقالات';
-
 function stripPlayerClubJoin(row: Record<string, unknown>): Player {
-  const { club, ...rest } = row;
-  const clubObj = club as { name_ar?: string; slug?: string } | null | undefined;
-  const isFreeAgent =
-    !row.club_id || row.is_free_agent === true || clubObj?.slug === FREE_AGENT_CLUB_SLUG;
-  return {
-    ...(rest as unknown as Player),
-    club_id: isFreeAgent ? null : ((rest.club_id as string | null | undefined) ?? null),
-    is_free_agent: isFreeAgent,
-    club_name: isFreeAgent ? FREE_AGENT_LABEL_AR : (clubObj?.name_ar ?? '')
-  };
+  return formatPlayerRow(row);
 }
 
 function stripNewsClubJoin(row: Record<string, unknown>): NewsArticle {
@@ -385,13 +374,14 @@ export async function fetchClubDetail(idOrSlug: string) {
   if (achievementsRes.error) throw achievementsRes.error;
   if (mediaRes.error) throw mediaRes.error;
 
-  const clubPlayers = ((playersRes.data ?? []) as Player[])
-    .filter((p) => !p.is_free_agent)
-    .map((p) => ({
-      ...p,
-      club_name: cleanClub.name_ar,
-      is_free_agent: false
-    }));
+  const clubPlayers = (playersRes.data ?? [])
+    .map((r) =>
+      formatPlayerRow({
+        ...(r as Record<string, unknown>),
+        club: { name_ar: cleanClub.name_ar, slug: cleanClub.slug }
+      })
+    )
+    .filter((p) => !p.is_free_agent);
 
   return {
     source: sourceMode(),

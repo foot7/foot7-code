@@ -131,7 +131,7 @@ export function LeagueScreen({
         ]}
         ListHeaderComponent={
           <SectionTitle
-            title={isAssists ? 'صناعة اللعب' : 'هدافين الدوري'}
+            title={isAssists ? 'صناعة اللعب' : 'الهدافون'}
             actionLabel="العودة للجدول"
             onAction={() => setLeadersModal(null)}
           />
@@ -203,7 +203,7 @@ export function LeagueScreen({
       ]}
     >
       <SectionTitle
-        title="جدول ترتيب الدوري"
+        title="الجدول"
         badgeText={
           standings.length > 0
             ? `${standings.length} ${
@@ -221,19 +221,16 @@ export function LeagueScreen({
 
       <View style={[styles.tableCard, { marginHorizontal: gutter }]}>
         <View style={styles.tableHeader}>
-          <Text style={[styles.th, { width: 30 }]}>#</Text>
+          <Text style={[styles.th, { width: 34 }]}>#</Text>
           <Text style={[styles.th, { flex: 1, textAlign: 'right', paddingHorizontal: 4 }]}>الفريق</Text>
-          <Text style={[styles.th, { width: 22 }]}>ل</Text>
-          <Text style={[styles.th, { width: 22 }]}>ف</Text>
-          <Text style={[styles.th, { width: 22 }]}>ت</Text>
-          <Text style={[styles.th, { width: 22 }]}>خ</Text>
-          <Text style={[styles.th, { width: 32 }]}>+/-</Text>
-          <Text style={[styles.th, styles.thPts, { width: 34 }]}>ن</Text>
+          <Text style={[styles.th, { width: 30 }]}>ل</Text>
+          <Text style={[styles.th, { width: 38 }]}>+/-</Text>
+          <Text style={[styles.th, styles.thPts, { width: 42 }]}>ن</Text>
         </View>
 
         {standings.length === 0 ? (
           <View style={styles.emptyTableBox}>
-            <Text style={styles.mutedSmall}>لا توجد أندية مسجلة في الدوري بعد</Text>
+            <Text style={styles.mutedSmall}>لا توجد أندية مسجلة بعد</Text>
           </View>
         ) : (
           standings.map((c, idx) => {
@@ -259,47 +256,42 @@ export function LeagueScreen({
               >
                 <View style={styles.rankCol}>
                   <View style={[styles.zoneBar, { backgroundColor: zoneColor }]} />
-                  <Text
-                    style={[
-                      styles.rankNumPlain,
-                      isFirst && { color: COLORS.lime, fontWeight: '900' }
-                    ]}
-                  >
-                    {c.rank_order}
-                  </Text>
+                  <View style={[styles.rankBadge, isFirst && styles.rankBadgeLeader]}>
+                    <Text style={[styles.rankNumPlain, isFirst && styles.rankNumLeader]}>
+                      {c.rank_order}
+                    </Text>
+                  </View>
                 </View>
 
                 <View style={styles.clubCell}>
                   {c.crest_url ? (
                     <Image source={{ uri: c.crest_url }} style={styles.tableCrestImg} />
                   ) : (
-                    <CrestEmblemSvg size={20} />
+                    <CrestEmblemSvg size={24} />
                   )}
-                  <Text style={styles.clubCellName} numberOfLines={1}>
-                    {c.name_ar}
-                  </Text>
+                  <View style={styles.clubTextCol}>
+                    <Text style={styles.clubCellName} numberOfLines={1}>
+                      {c.name_ar}
+                    </Text>
+                    <Text style={styles.recordSubText} numberOfLines={1}>
+                      {c.won} ف • {drawn} ت • {lost} خ
+                    </Text>
+                  </View>
                 </View>
 
-                <Text style={[styles.td, styles.tabularNum, { width: 22 }]}>{c.played}</Text>
-                <Text style={[styles.td, styles.tabularNum, { width: 22 }]}>{c.won}</Text>
-                <Text style={[styles.td, styles.tabularNum, { width: 22, color: COLORS.textSecondary }]}>
-                  {drawn}
+                <Text style={[styles.td, styles.tabularNum, { width: 30, color: COLORS.textSecondary }]}>
+                  {c.played}
                 </Text>
-                <Text style={[styles.td, styles.tabularNum, { width: 22, color: COLORS.textSecondary }]}>
-                  {lost}
-                </Text>
-                <Text style={[styles.td, styles.tabularNum, { width: 32, color: gdColor }]}>
+                <Text style={[styles.td, styles.tabularNum, { width: 38, color: gdColor }]}>
                   {c.goal_diff}
                 </Text>
-                <Text
-                  style={[
-                    styles.pointsVal,
-                    styles.tabularNum,
-                    isFirst && { color: COLORS.lime }
-                  ]}
-                >
-                  {c.points}
-                </Text>
+                <View style={styles.pointsCellWrap}>
+                  <View style={[styles.pointsPill, isFirst && styles.pointsPillLeader]}>
+                    <Text style={[styles.pointsVal, styles.tabularNum, isFirst && { color: COLORS.lime }]}>
+                      {c.points}
+                    </Text>
+                  </View>
+                </View>
               </TouchableOpacity>
             );
           })
@@ -321,7 +313,7 @@ export function LeagueScreen({
         ) : null}
       </View>
 
-      <SectionTitle title="مباريات الدوري" actionLabel="عرض الكل" onAction={onOpenMatches} />
+      <SectionTitle title="المباريات" actionLabel="عرض الكل" onAction={onOpenMatches} />
       {recentMatches.length === 0 ? (
         <View style={[styles.emptyCard, { marginHorizontal: gutter }]}>
           <Text style={styles.mutedSmall}>لا توجد مباريات مسجلة بعد</Text>
@@ -343,18 +335,25 @@ export function LeagueScreen({
         />
       )}
 
-      <SectionTitle title="إحصائيات الدوري" />
-      <View style={[styles.statsGrid, { paddingHorizontal: gutter, gap: cardGap }]}>
-        {statTiles.map((s) => (
-          <View key={s.label} style={[styles.statTile, { width: twoColWidth }]}>
-            <Text style={[styles.statVal, { color: s.accent }]}>{s.val}</Text>
-            <Text style={styles.mutedSmall}>{s.label}</Text>
+      <SectionTitle title="ملخص الأرقام" />
+      <View style={[styles.compactSummaryBar, { marginHorizontal: gutter }]}>
+        {statTiles.map((s, i) => (
+          <View
+            key={s.label}
+            style={[styles.summaryCol, i > 0 && styles.summaryColDivider]}
+          >
+            <Text style={[styles.summaryVal, styles.tabularNum, { color: s.accent }]}>
+              {s.val}
+            </Text>
+            <Text style={styles.summaryLabel} numberOfLines={1}>
+              {s.label}
+            </Text>
           </View>
         ))}
       </View>
 
       <SectionTitle
-        title="هدافين الدوري"
+        title="الهدافون"
         actionLabel="عرض الكل"
         onAction={() => setLeadersModal('scorers')}
       />
@@ -430,53 +429,82 @@ const styles = StyleSheet.create({
   },
 
   tableCard: {
-    backgroundColor: COLORS.bgSurface,
+    backgroundColor: '#070a08',
     borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-    borderRadius: 16,
+    borderColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 18,
     overflow: 'hidden'
   },
   tableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.bgSurface2,
+    backgroundColor: '#0d130f',
     paddingVertical: 10,
-    paddingHorizontal: 8
+    paddingHorizontal: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.06)'
   },
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 11,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)'
+    borderTopColor: 'rgba(255,255,255,0.05)'
   },
-  leaderTableRow: { backgroundColor: 'rgba(148, 203, 37, 0.05)' },
+  leaderTableRow: { backgroundColor: 'rgba(148, 203, 37, 0.06)' },
   rankCol: {
-    width: 30,
+    width: 34,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5
+    gap: 6
   },
   zoneBar: {
     width: 3,
-    height: 18,
+    height: 22,
     borderRadius: 2
   },
+  rankBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  rankBadgeLeader: {
+    backgroundColor: COLORS.lime
+  },
   rankNumPlain: {
-    flex: 1,
-    textAlign: 'center',
     fontSize: 12,
     fontWeight: '800',
     color: COLORS.textSecondary,
     fontVariant: ['tabular-nums']
   },
-  clubCell: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
-  tableCrestImg: { width: 21, height: 21, borderRadius: 6, backgroundColor: '#000000' },
-  clubCellName: { fontSize: 12, fontWeight: '700', color: COLORS.textMain, textAlign: 'right', flex: 1 },
+  rankNumLeader: {
+    color: '#000000',
+    fontWeight: '900'
+  },
+  clubCell: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 4 },
+  tableCrestImg: { width: 24, height: 24, borderRadius: 7, backgroundColor: '#000000' },
+  clubTextCol: { flex: 1, gap: 1 },
+  clubCellName: { fontSize: 12.5, fontWeight: '800', color: COLORS.textMain, textAlign: 'right' },
+  recordSubText: { fontSize: 9.5, fontWeight: '700', color: '#848c96', textAlign: 'right' },
   tabularNum: { fontVariant: ['tabular-nums'] },
+  pointsCellWrap: { width: 42, alignItems: 'center', justifyContent: 'center' },
+  pointsPill: {
+    minWidth: 32,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    alignItems: 'center'
+  },
+  pointsPillLeader: {
+    backgroundColor: 'rgba(148, 203, 37, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 203, 37, 0.45)'
+  },
   pointsVal: {
-    width: 34,
     textAlign: 'center',
     fontSize: 12.5,
     fontWeight: '900',
@@ -488,26 +516,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderTopWidth: 1,
-    borderTopColor: COLORS.borderSubtle
+    borderTopColor: 'rgba(255,255,255,0.06)'
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendBar: { width: 10, height: 3, borderRadius: 2 },
   legendText: { fontSize: 10, fontWeight: '700', color: COLORS.textSecondary },
   th: { fontSize: 10.5, fontWeight: '800', color: COLORS.textMuted, textAlign: 'center' },
-  thPts: { color: COLORS.textMain, fontWeight: '900' },
-  td: { fontSize: 11.5, fontWeight: '700', color: COLORS.textMain, textAlign: 'center' },
+  thPts: { color: COLORS.lime, fontWeight: '900' },
+  td: { fontSize: 11.5, fontWeight: '800', color: COLORS.textMain, textAlign: 'center' },
 
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  statTile: {
-    backgroundColor: COLORS.bgSurface,
+  compactSummaryBar: {
+    flexDirection: 'row',
+    backgroundColor: '#070a08',
     borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-    borderRadius: 14,
-    padding: 13,
-    alignItems: 'center',
-    gap: 3
+    borderColor: 'rgba(255,255,255,0.09)',
+    borderRadius: 16,
+    paddingVertical: 11
   },
-  statVal: { fontSize: 21, fontWeight: '900', color: COLORS.textMain },
+  summaryCol: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4 },
+  summaryColDivider: {
+    borderStartWidth: 1,
+    borderStartColor: 'rgba(255,255,255,0.07)'
+  },
+  summaryVal: { fontSize: 17, fontWeight: '900' },
+  summaryLabel: { fontSize: 9.5, fontWeight: '700', color: COLORS.textSecondary },
   portraitRankCard: {
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,

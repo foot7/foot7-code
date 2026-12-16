@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   Eye,
+  Film,
   Pencil,
   Phone,
   Search,
@@ -12,7 +13,7 @@ import {
   Trash2,
   UserPlus
 } from 'lucide-react';
-import type { Club, Player } from '@/lib/types';
+import type { Club, Player, PlayerVideoItem } from '@/lib/types';
 import { PlayerEditorView } from './PlayerEditorView';
 import { PlayerProfileView } from './PlayerProfileView';
 import {
@@ -145,6 +146,19 @@ export function TransfersMarketTab({
     }
   }
 
+  async function updatePlayerVideos(player: Player, nextVideos: PlayerVideoItem[]) {
+    const out = await apiMutate<{ player: Player }>('/api/admin/players', 'PATCH', {
+      id: player.id,
+      videos: nextVideos,
+      video_url: nextVideos[0]?.url ?? null,
+      video_title: nextVideos[0]?.title ?? null
+    });
+    if (out?.player) {
+      setPlayers((prev) => prev.map((p) => (p.id === player.id ? out.player : p)));
+      notify('تم حفظ فيديوهات اللاعب وتحديث التطبيق');
+    }
+  }
+
   async function confirmDeletePlayer() {
     if (!deleteTarget) return;
     const target = deleteTarget;
@@ -201,11 +215,13 @@ export function TransfersMarketTab({
           }
           backLabel="العودة لسوق الانتقالات"
           busy={busy}
+          notify={notify}
           onBack={() => setView({ mode: 'list' })}
           onEdit={() => setView({ mode: 'editor', player: viewingPlayer })}
           onDelete={() => setDeleteTarget(viewingPlayer)}
           onToggleFeatured={() => void toggleFeatured(viewingPlayer)}
           onAdjustStat={(field, delta) => void adjustPlayerStat(viewingPlayer, field, delta)}
+          onUpdateVideos={(nextVideos) => updatePlayerVideos(viewingPlayer, nextVideos)}
           onOpenClub={
             viewingPlayer.club_id && !viewingPlayer.is_free_agent && onOpenClub
               ? () => onOpenClub(viewingPlayer.club_id!)
@@ -339,10 +355,24 @@ export function TransfersMarketTab({
                 onCardClick={() => setView({ mode: 'view', playerId: p.id })}
                 onToggleFeatured={() => void toggleFeatured(p)}
                 extraMeta={
-                  p.contact_phone ? (
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#a1a8b0] px-1">
-                      <Phone className="w-3 h-3 text-[#94CB25]" />
-                      <span dir="ltr">{p.contact_phone}</span>
+                  p.contact_phone || (p.videos?.length ?? 0) > 0 || p.video_url ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#a1a8b0] px-1">
+                      {p.contact_phone ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Phone className="w-3 h-3 text-[#94CB25]" />
+                          <span dir="ltr">{p.contact_phone}</span>
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      {(p.videos?.length ?? 0) > 0 || p.video_url ? (
+                        <span className="inline-flex items-center gap-1 text-[#94CB25] font-bold">
+                          <Film className="w-3 h-3" />
+                          <span>
+                            {(p.videos?.length ?? 0) > 0 ? p.videos!.length : 1} فيديو
+                          </span>
+                        </span>
+                      ) : null}
                     </div>
                   ) : null
                 }
