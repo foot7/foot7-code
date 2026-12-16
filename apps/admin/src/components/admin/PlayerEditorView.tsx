@@ -19,6 +19,7 @@ import {
   POSITION_DEFAULTS,
   POS_CODE_PRESETS
 } from './PlayerShared';
+import { PlayerPhotosPanel } from './PlayerPhotosPanel';
 import { PlayerVideosPanel } from './PlayerVideosPanel';
 import { MediaUploadBox } from './UiHelpers';
 import type { MutateFn } from './shared';
@@ -101,6 +102,9 @@ export function PlayerEditorView({
   );
   const [previousClubs, setPreviousClubs] = useState<PreviousClubItem[]>(
     player?.previous_clubs ? [...player.previous_clubs] : []
+  );
+  const [galleryUrls, setGalleryUrls] = useState<string[]>(
+    Array.isArray(player?.gallery_urls) ? [...player.gallery_urls] : []
   );
   const [videos, setVideos] = useState<PlayerVideoItem[]>(() => {
     if (Array.isArray(player?.videos) && player.videos.length > 0) {
@@ -308,6 +312,7 @@ export function PlayerEditorView({
       video_title: videos[0]?.title ?? null,
       video_url: videos[0]?.url ?? null,
       videos,
+      gallery_urls: galleryUrls,
       bio: bio.trim(),
       previous_clubs: finalPreviousClubs,
       is_featured: isFeatured
@@ -943,6 +948,14 @@ export function PlayerEditorView({
           </div>
         </div>
       </div>
+
+      {/* Player Highlight Photos Gallery Section */}
+      <PlayerPhotosPanel
+        photos={galleryUrls}
+        onChange={(next) => setGalleryUrls(next)}
+        busy={busy}
+        notify={notify}
+      />
 
       {/* Player Highlight Videos Section */}
       <PlayerVideosPanel

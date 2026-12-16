@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   Eye,
   Film,
+  Image as ImageIcon,
   LayoutGrid,
   List,
   MessageCircle,
@@ -164,6 +165,17 @@ export function TransfersMarketTab({
     }
   }
 
+  async function updatePlayerPhotos(player: Player, nextPhotos: string[]) {
+    const out = await apiMutate<{ player: Player }>('/api/admin/players', 'PATCH', {
+      id: player.id,
+      gallery_urls: nextPhotos
+    });
+    if (out?.player) {
+      setPlayers((prev) => prev.map((p) => (p.id === player.id ? out.player : p)));
+      notify('تم حفظ صور اللاعب وتحديث التطبيق');
+    }
+  }
+
   async function confirmDeletePlayer() {
     if (!deleteTarget) return;
     const target = deleteTarget;
@@ -226,6 +238,7 @@ export function TransfersMarketTab({
           onDelete={() => setDeleteTarget(viewingPlayer)}
           onToggleFeatured={() => void toggleFeatured(viewingPlayer)}
           onAdjustStat={(field, delta) => void adjustPlayerStat(viewingPlayer, field, delta)}
+          onUpdatePhotos={(nextPhotos) => updatePlayerPhotos(viewingPlayer, nextPhotos)}
           onUpdateVideos={(nextVideos) => updatePlayerVideos(viewingPlayer, nextVideos)}
           onOpenClub={
             viewingPlayer.club_id && !viewingPlayer.is_free_agent && onOpenClub
@@ -256,7 +269,7 @@ export function TransfersMarketTab({
             <span>سوق الانتقالات — اللاعبون المشتركون ({marketPlayers.length})</span>
           </h1>
           <p className="text-[11px] text-[#6c737c] mt-0.5">
-            إدارة اللاعبين الأحرار بدون نادٍ وفيديوهاتهم وأرقام الواتساب الخاصة بالتعاقد
+            إدارة اللاعبين الأحرار بدون نادٍ وصورهم وفيديوهاتهم وأرقام الواتساب الخاصة بالتعاقد
           </p>
         </div>
 
@@ -393,6 +406,7 @@ export function TransfersMarketTab({
                   : p.video_url
                   ? 1
                   : 0;
+              const photoCount = Array.isArray(p.gallery_urls) ? p.gallery_urls.length : 0;
               const rating = Math.min(10, Math.max(1, Number(p.match_rating ?? 6.0)));
               return (
                 <div
@@ -426,13 +440,19 @@ export function TransfersMarketTab({
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 rounded-md bg-[#050706] border border-white/[0.06] px-3 py-1.5 text-[11px] font-bold text-[#d1d5db] tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#050706] border border-white/[0.06] px-3 py-1.5 text-[11px] font-bold text-[#d1d5db] tabular-nums">
                     <span>{p.matches_played} م</span>
                     <span className="text-[#94CB25]">{p.goals} هدف</span>
                     <span>{p.assists} أسيست</span>
-                    <span className="text-[#a1a8b0] inline-flex items-center gap-1">
-                      <Film className="w-3 h-3 text-[#94CB25]" />
-                      {videoCount} فيديو
+                    <span className="text-[#a1a8b0] inline-flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1">
+                        <ImageIcon className="w-3 h-3 text-[#94CB25]" />
+                        {photoCount}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Film className="w-3 h-3 text-[#94CB25]" />
+                        {videoCount}
+                      </span>
                     </span>
                   </div>
 
@@ -540,7 +560,7 @@ export function TransfersMarketTab({
                   <th className="py-2.5 px-3 font-extrabold">التواصل واتساب</th>
                   <th className="py-2.5 px-3 text-center font-extrabold">الأرقام</th>
                   <th className="py-2.5 px-3 text-center font-extrabold">التقييم</th>
-                  <th className="py-2.5 px-3 text-center font-extrabold">الفيديو</th>
+                  <th className="py-2.5 px-3 text-center font-extrabold">الوسائط</th>
                   <th className="py-2.5 px-3 text-left font-extrabold">إجراءات</th>
                 </tr>
               </thead>
@@ -554,6 +574,7 @@ export function TransfersMarketTab({
                       : p.video_url
                       ? 1
                       : 0;
+                  const photoCount = Array.isArray(p.gallery_urls) ? p.gallery_urls.length : 0;
                   const rating = Math.min(10, Math.max(1, Number(p.match_rating ?? 6.0)));
                   return (
                     <tr key={`tr-row-${p.id}`} className="hover:bg-white/[0.025] transition">
@@ -606,11 +627,21 @@ export function TransfersMarketTab({
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-center">
-                        {videoCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/[0.06] text-white font-bold text-[10.5px]">
-                            <Film className="w-3 h-3 text-[#94CB25]" />
-                            <span>{videoCount}</span>
-                          </span>
+                        {photoCount > 0 || videoCount > 0 ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            {photoCount > 0 ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/[0.06] text-white font-bold text-[10.5px]">
+                                <ImageIcon className="w-3 h-3 text-[#94CB25]" />
+                                <span>{photoCount}</span>
+                              </span>
+                            ) : null}
+                            {videoCount > 0 ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/[0.06] text-white font-bold text-[10.5px]">
+                                <Film className="w-3 h-3 text-[#94CB25]" />
+                                <span>{videoCount}</span>
+                              </span>
+                            ) : null}
+                          </div>
                         ) : (
                           <span className="text-[11px] text-[#6c737c]">—</span>
                         )}
@@ -714,7 +745,10 @@ export function TransfersMarketTab({
                 onCardClick={() => setView({ mode: 'view', playerId: p.id })}
                 onToggleFeatured={() => void toggleFeatured(p)}
                 extraMeta={
-                  p.contact_phone || (p.videos?.length ?? 0) > 0 || p.video_url ? (
+                  p.contact_phone ||
+                  (p.gallery_urls?.length ?? 0) > 0 ||
+                  (p.videos?.length ?? 0) > 0 ||
+                  p.video_url ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#a1a8b0] px-1">
                       {p.contact_phone ? (
                         <span className="inline-flex items-center gap-1" dir="ltr">
@@ -723,14 +757,22 @@ export function TransfersMarketTab({
                       ) : (
                         <span />
                       )}
-                      {(p.videos?.length ?? 0) > 0 || p.video_url ? (
-                        <span className="inline-flex items-center gap-1 text-[#94CB25] font-bold">
-                          <Film className="w-3 h-3" />
-                          <span>
-                            {(p.videos?.length ?? 0) > 0 ? p.videos!.length : 1} فيديو
+                      <div className="inline-flex items-center gap-2.5">
+                        {(p.gallery_urls?.length ?? 0) > 0 ? (
+                          <span className="inline-flex items-center gap-1 text-[#94CB25] font-bold">
+                            <ImageIcon className="w-3 h-3" />
+                            <span>{p.gallery_urls.length} صورة</span>
                           </span>
-                        </span>
-                      ) : null}
+                        ) : null}
+                        {(p.videos?.length ?? 0) > 0 || p.video_url ? (
+                          <span className="inline-flex items-center gap-1 text-[#94CB25] font-bold">
+                            <Film className="w-3 h-3" />
+                            <span>
+                              {(p.videos?.length ?? 0) > 0 ? p.videos!.length : 1} فيديو
+                            </span>
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                   ) : null
                 }

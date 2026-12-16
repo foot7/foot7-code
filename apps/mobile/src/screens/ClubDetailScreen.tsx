@@ -47,9 +47,16 @@ export function ClubDetailScreen({
   }
 
   const { club, players, staff, achievements, media } = data;
-  const remotePhotos = (media ?? [])
+  const mediaUrls = (media ?? [])
     .filter((m) => m.media_type === 'photo' && Boolean(m.media_url))
-    .map((m) => resolveMediaAsset(undefined, m.media_url, 'heroPitch'));
+    .map((m) => m.media_url);
+  const rawPhotoUrls = Array.from(
+    new Set([
+      ...(club.stadium_image_url ? [club.stadium_image_url] : []),
+      ...mediaUrls
+    ])
+  );
+  const remotePhotos = rawPhotoUrls.map((url) => resolveMediaAsset(undefined, url, 'heroPitch'));
   const albumImgs =
     remotePhotos.length > 0
       ? remotePhotos
@@ -209,9 +216,25 @@ export function ClubDetailScreen({
             <EmptyState message="لا توجد بيانات إدارية مضافة حالياً" />
           ) : (
             staff.map((m) => (
-              <View key={m.id} style={styles.boxCard}>
-                <Text style={styles.boldWhite}>{m.name}</Text>
-                <Text style={styles.mutedSmall}>{m.role}</Text>
+              <View key={m.id} style={[styles.boxCard, styles.staffRowCard]}>
+                {m.avatar_url ? (
+                  <Image
+                    source={{ uri: m.avatar_url }}
+                    style={styles.staffAvatar44}
+                    resizeMode="cover"
+                    fadeDuration={100}
+                  />
+                ) : (
+                  <View style={styles.staffFallback44}>
+                    <Text style={styles.staffFallbackText}>
+                      {(m.name || 'إ').trim().slice(0, 1)}
+                    </Text>
+                  </View>
+                )}
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.boldWhite} numberOfLines={1}>{m.name}</Text>
+                  <Text style={styles.mutedSmall} numberOfLines={1}>{m.role}</Text>
+                </View>
               </View>
             ))
           )}
@@ -301,5 +324,33 @@ const styles = StyleSheet.create({
   },
   playerRowLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   avatar46: { width: 46, height: 46, borderRadius: 12 },
+  staffRowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11
+  },
+  staffAvatar44: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    backgroundColor: COLORS.bgSurface2
+  },
+  staffFallback44: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.bgSurface2,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  staffFallbackText: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: COLORS.lime
+  },
   valueCol: { alignItems: 'flex-end' }
 });

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Image,
   Linking,
@@ -73,6 +73,7 @@ function WhatsAppSvg({ size = 18 }: { size?: number }) {
 
 export function PlayerDetailScreen({ playerId }: { playerId: string }) {
   const { gutter, scale, contentWidth, isTablet } = useResponsive();
+  const [galleryIdx, setGalleryIdx] = useState(0);
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['player', playerId],
@@ -113,6 +114,12 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
       : p.video_url
       ? [{ id: 'v-main', title: p.video_title || 'فيديو مهارات وأهداف', url: p.video_url }]
       : [];
+  const galleryPhotos = Array.isArray(p.gallery_urls)
+    ? p.gallery_urls.filter(
+        (u) => typeof u === 'string' && /^https?:\/\//i.test(u.trim())
+      )
+    : [];
+  const safeGalleryIdx = Math.min(galleryIdx, Math.max(0, galleryPhotos.length - 1));
 
   const metaItems = [
     { label: 'العمر', value: p.age },
@@ -292,6 +299,43 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
             </View>
           ))}
         </View>
+
+        {galleryPhotos.length > 0 ? (
+          <>
+            <Text style={styles.sectionHeader}>
+              صور ومعرض اللاعب ({galleryPhotos.length})
+            </Text>
+            <View style={styles.galleryCard}>
+              <Image
+                source={{ uri: galleryPhotos[safeGalleryIdx] }}
+                style={[styles.galleryStageImg, { height: scale(195) }]}
+                resizeMode="cover"
+                fadeDuration={120}
+              />
+              {galleryPhotos.length > 1 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.galleryThumbsRow}
+                >
+                  {galleryPhotos.map((uri, idx) => (
+                    <TouchableOpacity
+                      key={`${uri}-${idx}`}
+                      activeOpacity={0.85}
+                      onPress={() => setGalleryIdx(idx)}
+                      style={[
+                        styles.galleryThumbBtn,
+                        idx === safeGalleryIdx && styles.galleryThumbActive
+                      ]}
+                    >
+                      <Image source={{ uri }} style={styles.galleryThumbImg} resizeMode="cover" />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              ) : null}
+            </View>
+          </>
+        ) : null}
 
         {videos.length > 0 ? (
           <>
@@ -652,5 +696,39 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
     overflow: 'hidden'
+  },
+  galleryCard: {
+    backgroundColor: COLORS.bgSurface,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: 16,
+    overflow: 'hidden',
+    padding: 10,
+    gap: 10
+  },
+  galleryStageImg: {
+    width: '100%',
+    borderRadius: 12,
+    backgroundColor: COLORS.bgSurface2
+  },
+  galleryThumbsRow: {
+    flexDirection: 'row',
+    gap: 8
+  },
+  galleryThumbBtn: {
+    width: 64,
+    height: 48,
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'transparent',
+    backgroundColor: COLORS.bgSurface2
+  },
+  galleryThumbActive: {
+    borderColor: COLORS.lime
+  },
+  galleryThumbImg: {
+    width: '100%',
+    height: '100%'
   }
 });

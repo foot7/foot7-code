@@ -32,6 +32,7 @@ import {
   findNextAvailableShirt,
   POSITION_DEFAULTS
 } from './PlayerShared';
+import { PlayerPhotosPanel } from './PlayerPhotosPanel';
 import { ConfirmModal, MediaUploadBox, QuickStatStepper } from './UiHelpers';
 import type { MutateFn } from './shared';
 
@@ -96,6 +97,10 @@ export function ClubEditorView({
   );
   const [rankZone, setRankZone] = useState<RankZone>(club?.rank_zone ?? 'qualify');
   const [crestUrl, setCrestUrl] = useState<string | null>(club?.crest_url ?? null);
+  const [stadiumImageUrl, setStadiumImageUrl] = useState<string | null>(
+    club?.stadium_image_url ?? null
+  );
+  const [pendingAlbumUrls, setPendingAlbumUrls] = useState<string[]>([]);
   const [bio, setBio] = useState(club?.bio ?? '');
 
   // Extras state
@@ -104,6 +109,7 @@ export function ClubEditorView({
   const [media, setMedia] = useState<ClubMediaItem[]>([]);
   const [newStaffName, setNewStaffName] = useState('');
   const [newStaffRole, setNewStaffRole] = useState('مدير فني');
+  const [newStaffAvatarUrl, setNewStaffAvatarUrl] = useState<string | null>(null);
   const [newAchTitle, setNewAchTitle] = useState('');
   const [newAchYear, setNewAchYear] = useState('2026');
   const [newMediaUrl, setNewMediaUrl] = useState<string | null>(null);
@@ -149,6 +155,9 @@ export function ClubEditorView({
     );
     setRankZone(club?.rank_zone ?? 'qualify');
     setCrestUrl(club?.crest_url ?? null);
+    setStadiumImageUrl(club?.stadium_image_url ?? null);
+    setPendingAlbumUrls([]);
+    setNewStaffAvatarUrl(null);
     setBio(club?.bio ?? '');
     setQuickPlayerShirt(club ? String(findNextAvailableShirt(players, club.id)) : '10');
     setPullPlayerId('');
@@ -266,6 +275,7 @@ export function ClubEditorView({
         president_name: presidentName.trim() || 'رئيس النادي',
         president_role: presidentRole.trim() || 'رئيس النادي',
         crest_url: crestUrl,
+        stadium_image_url: stadiumImageUrl,
         bio: bio.trim()
       });
       if (out?.club) {
@@ -292,10 +302,25 @@ export function ClubEditorView({
       value_growth: valueGrowth.trim() || '+5.0%',
       rank_zone: rankZone,
       crest_url: crestUrl,
+      stadium_image_url: stadiumImageUrl,
       bio: bio.trim(),
       rank_order: activeCount + 1
     });
     if (out?.club) {
+      if (pendingAlbumUrls.length > 0) {
+        await Promise.all(
+          pendingAlbumUrls.map((mediaUrl) =>
+            apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
+              kind: 'media',
+              club_id: out.club.id,
+              media_type: 'photo',
+              media_url: mediaUrl,
+              title: null
+            })
+          )
+        );
+        setPendingAlbumUrls([]);
+      }
       onSaved(out.club, false, stayInPlayers);
       notify(
         stayInPlayers
@@ -475,11 +500,13 @@ export function ClubEditorView({
       kind: 'staff',
       club_id: club.id,
       name: newStaffName.trim(),
-      role: newStaffRole.trim() || 'عضو إدارة'
+      role: newStaffRole.trim() || 'عضو إدارة',
+      avatar_url: newStaffAvatarUrl
     });
     if (out?.item) {
       setStaff((prev) => [...prev, out.item]);
       setNewStaffName('');
+      setNewStaffAvatarUrl(null);
       notify('تمت إضافة عضو الإدارة');
     }
   }
@@ -668,13 +695,22 @@ export function ClubEditorView({
           }}
           className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 sm:p-5 space-y-5 text-xs"
         >
-          <MediaUploadBox
-            label="شعار النادي (اختياري)"
-            bucket="club-crests"
-            value={crestUrl}
-            onChange={setCrestUrl}
-            onError={notify}
-          />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <MediaUploadBox
+              label="شعار النادي (اختياري)"
+              bucket="club-crests"
+              value={crestUrl}
+              onChange={setCrestUrl}
+              onError={notify}
+            />
+            <MediaUploadBox
+              label="صورة النادي / الملعب (اختياري)"
+              bucket="club-media"
+              value={stadiumImageUrl}
+              onChange={setStadiumImageUrl}
+              onError={notify}
+            />
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             <div>
@@ -849,6 +885,17 @@ export function ClubEditorView({
               className="w-full rounded-xl bg-black border border-white/10 p-3 resize-none outline-none focus:border-[#94CB25]"
             />
           </div>
+
+          {!isEdit ? (
+            <PlayerPhotosPanel
+              photos={pendingAlbumUrls}
+              onChange={setPendingAlbumUrls}
+              busy={busy}
+              notify={notify}
+              title="صور ألبوم النادي (اختياري)"
+              hint="يمكنك إضافة صور إضافية للنادي من البداية ليتم حفظها في ألبوم النادي فور الإنشاء."
+            />
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/10">
             <button
@@ -1285,42 +1332,64 @@ export function ClubEditorView({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 text-xs">
           <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 space-y-3">
             <div className="font-black text-sm text-[#94CB25]">مجلس الإدارة والجهاز الفني</div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                value={newStaffName}
-                onChange={(e) => setNewStaffName(e.target.value)}
-                placeholder="الاسم"
-                className="w-full sm:flex-1 h-9 rounded-lg bg-[#050706] border border-white/10 px-3"
+            <div className="rounded-lg bg-[#050706] border border-white/[0.08] p-3 space-y-2.5">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  value={newStaffName}
+                  onChange={(e) => setNewStaffName(e.target.value)}
+                  placeholder="الاسم"
+                  className="w-full sm:flex-1 h-9 rounded-lg bg-[#080b09] border border-white/10 px-3"
+                />
+                <input
+                  value={newStaffRole}
+                  onChange={(e) => setNewStaffRole(e.target.value)}
+                  placeholder="المنصب"
+                  className="w-full sm:w-32 h-9 rounded-lg bg-[#080b09] border border-white/10 px-3"
+                />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void addExtraStaff()}
+                  className="w-full sm:w-auto px-3.5 h-9 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
+                >
+                  إضافة
+                </button>
+              </div>
+              <MediaUploadBox
+                label="صورة عضو الإدارة (اختياري)"
+                bucket="player-portraits"
+                value={newStaffAvatarUrl}
+                onChange={setNewStaffAvatarUrl}
+                onError={notify}
               />
-              <input
-                value={newStaffRole}
-                onChange={(e) => setNewStaffRole(e.target.value)}
-                placeholder="المنصب"
-                className="w-full sm:w-32 h-9 rounded-lg bg-[#050706] border border-white/10 px-3"
-              />
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void addExtraStaff()}
-                className="w-full sm:w-auto px-3.5 h-9 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
-              >
-                إضافة
-              </button>
             </div>
             <div className="space-y-1.5">
               {staff.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between rounded-lg bg-[#050706] px-3 py-2 border border-white/10"
+                  className="flex items-center justify-between gap-2.5 rounded-lg bg-[#050706] px-3 py-2 border border-white/10"
                 >
-                  <div>
-                    <span className="font-bold text-white">{s.name}</span>{' '}
-                    <span className="text-[#a1a8b0]">— {s.role}</span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {s.avatar_url ? (
+                      <img
+                        src={s.avatar_url}
+                        alt={s.name}
+                        className="w-9 h-9 rounded-full object-cover bg-black border border-white/15 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center font-black text-[#94CB25] shrink-0">
+                        {s.name.slice(0, 1)}
+                      </div>
+                    )}
+                    <div className="min-w-0 truncate">
+                      <span className="font-bold text-white">{s.name}</span>{' '}
+                      <span className="text-[#a1a8b0]">— {s.role}</span>
+                    </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => void deleteExtra('staff', s.id)}
-                    className="text-red-400 hover:text-red-300"
+                    className="text-red-400 hover:text-red-300 shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

@@ -9,12 +9,21 @@ import {
 import { invalidateAllLeagueCaches } from '@/lib/cache';
 import { createServiceSupabaseClient } from '@/lib/supabase';
 
+const optionalAvatarUrl = z
+  .string()
+  .trim()
+  .transform((v) => (v === '' ? null : v))
+  .refine((v) => v === null || /^https?:\/\/.+/i.test(v), 'رابط الصورة غير صالح')
+  .nullable()
+  .optional();
+
 const ExtraCreateSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('staff'),
     club_id: z.string().uuid(),
     name: z.string().trim().min(2, 'اسم العضو مطلوب'),
-    role: z.string().trim().min(2, 'المنصب مطلوب')
+    role: z.string().trim().min(2, 'المنصب مطلوب'),
+    avatar_url: optionalAvatarUrl
   }),
   z.object({
     kind: z.literal('achievement'),

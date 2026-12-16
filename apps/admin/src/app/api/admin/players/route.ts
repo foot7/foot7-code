@@ -12,10 +12,9 @@ import {
   ensureFreeAgentPoolClubId,
   formatPlayerRow,
   isLegacyPlayerSchemaError,
+  mergePlayerGalleryUrls,
   PLAYER_SELECT,
-  purgePlayerCaches,
-  serializeVideosIntoGallery,
-  upsertContactPhoneInGallery
+  purgePlayerCaches
 } from '@/lib/player-helpers';
 import { createServiceSupabaseClient } from '@/lib/supabase';
 
@@ -80,6 +79,15 @@ const PlayerCreateSchema = z.object({
   video_title: z.string().trim().max(120).nullable().optional(),
   video_url: optionalUrl,
   videos: z.array(PlayerVideoSchema).max(12).optional(),
+  gallery_urls: z
+    .array(
+      z
+        .string()
+        .trim()
+        .refine((v) => /^https?:\/\/.+/i.test(v), 'رابط الصورة غير صالح')
+    )
+    .max(12)
+    .optional(),
   bio: z.string().default(''),
   previous_clubs: z.array(PreviousClubSchema).optional(),
   is_featured: z.boolean().default(true)
@@ -89,21 +97,17 @@ const PlayerPatchSchema = PlayerCreateSchema.partial().extend({
   id: z.string().uuid()
 });
 
-function resolveVideoPayloadFields(
-  input: {
-    videos?: { id: string; title: string; url: string }[];
-    video_url?: string | null;
-    video_title?: string | null;
-  },
-  existingGallery: unknown = []
-) {
+function resolveVideoPayloadFields(input: {
+  videos?: { id: string; title: string; url: string }[];
+  video_url?: string | null;
+  video_title?: string | null;
+}) {
   if (input.videos !== undefined) {
     const cleanVideos = input.videos;
     return {
       videos: cleanVideos,
       video_url: cleanVideos[0]?.url ?? null,
-      video_title: cleanVideos[0]?.title ?? null,
-      gallery_urls: serializeVideosIntoGallery(cleanVideos, existingGallery)
+      video_title: cleanVideos[0]?.title ?? null
     };
   }
   if (input.video_url !== undefined) {
@@ -120,8 +124,7 @@ function resolveVideoPayloadFields(
     return {
       videos: cleanVideos,
       video_url: cleanUrl,
-      video_title: cleanVideos[0]?.title ?? null,
-      gallery_urls: serializeVideosIntoGallery(cleanVideos, existingGallery)
+      video_title: cleanVideos[0]?.title ?? null
     };
   }
   return null;
@@ -151,16 +154,17 @@ export async function POST(request: Request) {
       position_ar: parsed.data.position_ar
     });
 
-  const videoFields = resolveVideoPayloadFields(parsed.data, []) ?? {
+  const videoFields = resolveVideoPayloadFields(parsed.data) ?? {
     videos: [],
     video_url: null,
-    video_title: null,
-    gallery_urls: []
+    video_title: null
   };
-  const mergedGallery = upsertContactPhoneInGallery(
-    videoFields.gallery_urls,
-    parsed.data.contact_phone
-  );
+  const mergedGallery = mergePlayerGalleryUrls({
+    photos: parsed.data.gallery_urls ?? [],
+    videos: videoFields.videos,
+    contactPhone: parsed.data.contact_phone,
+    existingGallery: []
+  });
 
   const payload: Record<string, unknown> = {
     ...parsed.data,
@@ -255,6 +259,7 @@ export async function PATCH(request: Request) {
     fields.club_id !== undefined ||
     fields.is_free_agent !== undefined ||
     fields.contact_phone !== undefined ||
+    fields.gallery_urls !== undefined ||
     videosTouched ||
     (statsTouched && fields.match_rating === undefined)
   ) {
@@ -273,21 +278,26 @@ export async function PATCH(request: Request) {
       }
     }
 
+    let resolvedVideosForGallery: { id: string; title: string; url: string }[] | undefined;
     if (videosTouched) {
-      const videoUpdate = resolveVideoPayloadFields(fields, existing?.gallery_urls);
+      const videoUpdate = resolveVideoPayloadFields(fields);
       if (videoUpdate) {
+        resolvedVideosForGallery = videoUpdate.videos;
         Object.assign(updateFields, videoUpdate);
       }
     }
 
-    if (fields.contact_phone !== undefined) {
-      const baseGallery = Array.isArray(updateFields.gallery_urls)
-        ? updateFields.gallery_urls
-        : existing?.gallery_urls;
-      updateFields.gallery_urls = upsertContactPhoneInGallery(
-        baseGallery,
-        fields.contact_phone ?? null
-      );
+    if (
+      fields.gallery_urls !== undefined ||
+      videosTouched ||
+      fields.contact_phone !== undefined
+    ) {
+      updateFields.gallery_urls = mergePlayerGalleryUrls({
+        photos: fields.gallery_urls,
+        videos: resolvedVideosForGallery,
+        contactPhone: fields.contact_phone,
+        existingGallery: existing?.gallery_urls
+      });
     }
 
     if (statsTouched && fields.match_rating === undefined && existing) {

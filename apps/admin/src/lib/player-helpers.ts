@@ -104,35 +104,73 @@ export function extractPlayerVideos(row: Record<string, unknown>): {
   return { videos, contactPhoneFromGallery, cleanGalleryUrls };
 }
 
+/**
+ * Merges clean player gallery image URLs alongside encoded `video::` and `phone::`
+ * metadata markers inside `gallery_urls` so updating any subset never clobbers the others.
+ */
+export function mergePlayerGalleryUrls(opts: {
+  photos?: string[];
+  videos?: PlayerVideoItem[];
+  contactPhone?: string | null;
+  existingGallery?: unknown;
+}): string[] {
+  const rawExisting = Array.isArray(opts.existingGallery)
+    ? opts.existingGallery.filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+    : [];
+
+  const existingPhotos = rawExisting.filter(
+    (u) => !u.startsWith(VIDEO_GALLERY_PREFIX) && !u.startsWith(PHONE_GALLERY_PREFIX)
+  );
+  const existingVideoEntries = rawExisting.filter((u) => u.startsWith(VIDEO_GALLERY_PREFIX));
+  const existingPhoneEntries = rawExisting.filter((u) => u.startsWith(PHONE_GALLERY_PREFIX));
+
+  const photoSource = opts.photos !== undefined ? opts.photos : existingPhotos;
+  const seenPhotos = new Set<string>();
+  const finalPhotos: string[] = [];
+  for (const raw of photoSource) {
+    const clean = raw.trim();
+    if (
+      !clean ||
+      clean.startsWith(VIDEO_GALLERY_PREFIX) ||
+      clean.startsWith(PHONE_GALLERY_PREFIX) ||
+      seenPhotos.has(clean)
+    ) {
+      continue;
+    }
+    seenPhotos.add(clean);
+    finalPhotos.push(clean);
+  }
+
+  const finalVideoEntries =
+    opts.videos !== undefined
+      ? opts.videos.map(
+          (v) =>
+            `${VIDEO_GALLERY_PREFIX}${encodeURIComponent(v.title.trim() || 'فيديو مهارات')}::${v.url.trim()}`
+        )
+      : existingVideoEntries;
+
+  const finalPhoneEntries =
+    opts.contactPhone !== undefined
+      ? opts.contactPhone?.trim()
+        ? [`${PHONE_GALLERY_PREFIX}${encodeURIComponent(opts.contactPhone.trim())}`]
+        : []
+      : existingPhoneEntries;
+
+  return [...finalPhotos, ...finalVideoEntries, ...finalPhoneEntries];
+}
+
 export function serializeVideosIntoGallery(
   videos: PlayerVideoItem[],
   existingGallery: unknown
 ): string[] {
-  const preservedNonVideos = Array.isArray(existingGallery)
-    ? existingGallery.filter(
-        (u): u is string => typeof u === 'string' && !u.startsWith(VIDEO_GALLERY_PREFIX)
-      )
-    : [];
-  const encodedVideos = videos.map(
-    (v) => `${VIDEO_GALLERY_PREFIX}${encodeURIComponent(v.title.trim() || 'فيديو مهارات')}::${v.url.trim()}`
-  );
-  return [...preservedNonVideos, ...encodedVideos];
+  return mergePlayerGalleryUrls({ videos, existingGallery });
 }
 
 export function upsertContactPhoneInGallery(
   existingGallery: unknown,
   contactPhone: string | null | undefined
 ): string[] {
-  const preserved = Array.isArray(existingGallery)
-    ? existingGallery.filter(
-        (u): u is string => typeof u === 'string' && !u.startsWith(PHONE_GALLERY_PREFIX)
-      )
-    : [];
-  const cleanPhone = contactPhone?.trim();
-  if (cleanPhone) {
-    return [...preserved, `${PHONE_GALLERY_PREFIX}${encodeURIComponent(cleanPhone)}`];
-  }
-  return preserved;
+  return mergePlayerGalleryUrls({ contactPhone, existingGallery });
 }
 
 /** Calculates an objective 1.0 - 10.0 match rating from goals, assists, matches played, and role. */

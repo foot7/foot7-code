@@ -21,6 +21,7 @@ import {
   positionBadgeStyle,
   VerifiedShieldBadge
 } from './PlayerShared';
+import { PlayerPhotosPanel } from './PlayerPhotosPanel';
 import { PlayerVideosPanel } from './PlayerVideosPanel';
 
 interface PlayerProfileViewProps {
@@ -34,6 +35,7 @@ interface PlayerProfileViewProps {
   onDelete: () => void;
   onToggleFeatured: () => void;
   onAdjustStat: (field: 'goals' | 'assists' | 'matches_played', delta: number) => void;
+  onUpdatePhotos?: (photos: string[]) => Promise<void> | void;
   onUpdateVideos?: (videos: PlayerVideoItem[]) => Promise<void> | void;
   onOpenClub?: () => void;
 }
@@ -49,6 +51,7 @@ export function PlayerProfileView({
   onDelete,
   onToggleFeatured,
   onAdjustStat,
+  onUpdatePhotos,
   onUpdateVideos,
   onOpenClub
 }: PlayerProfileViewProps) {
@@ -335,6 +338,18 @@ export function PlayerProfileView({
           </div>
         </div>
       </div>
+
+      {/* Highlight Photos Gallery Section inside Player Profile */}
+      <PlayerPhotosPanel
+        photos={Array.isArray(player.gallery_urls) ? player.gallery_urls : []}
+        onChange={async (nextPhotos) => {
+          if (onUpdatePhotos) {
+            await onUpdatePhotos(nextPhotos);
+          }
+        }}
+        busy={busy}
+        notify={notify ?? (() => {})}
+      />
 
       {/* Highlight Videos Section inside Player Profile */}
       <PlayerVideosPanel

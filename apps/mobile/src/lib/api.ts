@@ -103,7 +103,7 @@ export const foot7Api = {
     fetchEdgeJson<{
       club: Club;
       players: Player[];
-      staff: { id: string; name: string; role: string }[];
+      staff: { id: string; name: string; role: string; avatar_url?: string | null }[];
       achievements: { id: string; title: string; season_year: string }[];
       media: { id: string; media_type: 'photo' | 'video'; media_url: string; title?: string }[];
     }>(`/api/v1/clubs/${encodeURIComponent(idOrSlug)}`, signal),

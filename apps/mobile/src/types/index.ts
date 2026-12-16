@@ -19,6 +19,7 @@ export interface Club {
   stadium_name: string;
   stadium_capacity: string;
   stadium_surface: string;
+  stadium_image_url?: string | null;
   president_name: string;
   president_role: string;
   bio: string;
@@ -70,6 +71,7 @@ export interface Player {
   video_title?: string | null;
   video_url?: string | null;
   videos?: PlayerVideoItem[];
+  gallery_urls?: string[];
   bio: string;
   previous_clubs: { period: string; club: string; en: string; crest: string }[];
 }
