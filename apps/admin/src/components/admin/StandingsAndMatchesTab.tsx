@@ -1,29 +1,29 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Archive,
-  Calculator,
+  Award,
+  Goal,
   Pencil,
-  Radio,
+  Plus,
   RefreshCw,
   RotateCcw,
   Sparkles,
   Trophy
 } from 'lucide-react';
 import type { Club, LeagueStats, MatchRecord, Player } from '@/lib/types';
-import { MatchesTab } from './MatchesTab';
 import type { MutateFn } from './shared';
 
 interface StandingsAndMatchesTabProps {
-  matches: MatchRecord[];
-  setMatches: React.Dispatch<React.SetStateAction<MatchRecord[]>>;
+  matches?: MatchRecord[];
+  setMatches?: React.Dispatch<React.SetStateAction<MatchRecord[]>>;
   clubs: Club[];
   setClubs: React.Dispatch<React.SetStateAction<Club[]>>;
   players: Player[];
   setPlayers: React.Dispatch<React.SetStateAction<Player[]>>;
-  stats: LeagueStats;
-  setStats: React.Dispatch<React.SetStateAction<LeagueStats>>;
+  stats?: LeagueStats;
+  setStats?: React.Dispatch<React.SetStateAction<LeagueStats>>;
   clubNameById: Map<string, string>;
   busy: boolean;
   apiMutate: MutateFn;
@@ -39,24 +39,18 @@ interface StandingsAndMatchesTabProps {
 }
 
 export function StandingsAndMatchesTab({
-  matches,
-  setMatches,
   clubs,
   setClubs,
   players,
   setPlayers,
-  stats,
-  setStats,
   clubNameById,
   busy,
   apiMutate,
   notify,
   onRecalculateRanks,
   onPurgeCache,
-  onOpenClubEditor,
-  externalMatchTarget
+  onOpenClubEditor
 }: StandingsAndMatchesTabProps) {
-  const [subTab, setSubTab] = useState<'matches' | 'standings'>('matches');
   const [showWithdrawn, setShowWithdrawn] = useState(false);
   const [qualifyCount, setQualifyCount] = useState(
     () => clubs.filter((c) => c.rank_zone === 'qualify').length || 1
@@ -64,12 +58,6 @@ export function StandingsAndMatchesTab({
   const [playoffCount, setPlayoffCount] = useState(
     () => clubs.filter((c) => c.rank_zone === 'playoff').length
   );
-
-  useEffect(() => {
-    if (externalMatchTarget) {
-      setSubTab('matches');
-    }
-  }, [externalMatchTarget]);
 
   const sortedClubs = useMemo(
     () =>
@@ -87,7 +75,25 @@ export function StandingsAndMatchesTab({
     () => clubs.filter((c) => c.slug !== '__free_agent_market__' && c.is_active === false).length,
     [clubs]
   );
-  const liveCount = useMemo(() => matches.filter((m) => m.status === 'live').length, [matches]);
+
+  const clubPlayers = useMemo(
+    () => players.filter((p) => !p.is_free_agent && Boolean(p.club_id)),
+    [players]
+  );
+  const topScorers = useMemo(
+    () =>
+      [...clubPlayers]
+        .sort((a, b) => b.goals - a.goals || b.assists - a.assists)
+        .slice(0, 8),
+    [clubPlayers]
+  );
+  const topAssists = useMemo(
+    () =>
+      [...clubPlayers]
+        .sort((a, b) => b.assists - a.assists || b.goals - a.goals)
+        .slice(0, 8),
+    [clubPlayers]
+  );
 
   async function adjustPoints(c: Club, deltaPoints: number, deltaPlayed: number, deltaWon: number) {
     const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'PATCH', {
@@ -114,45 +120,43 @@ export function StandingsAndMatchesTab({
     }
   }
 
+  async function bumpLeaderStat(player: Player, field: 'goals' | 'assists', delta: number) {
+    const nextVal = Math.max(0, player[field] + delta);
+    const out = await apiMutate<{ player: Player }>('/api/admin/players', 'PATCH', {
+      id: player.id,
+      [field]: nextVal
+    });
+    if (out?.player) {
+      setPlayers((prev) => prev.map((item) => (item.id === player.id ? { ...item, ...out.player } : item)));
+      notify(
+        field === 'goals'
+          ? `تم تحديث أهداف ${player.name_ar} إلى ${nextVal}`
+          : `تم تحديث صناعة ${player.name_ar} إلى ${nextVal}`
+      );
+    }
+  }
+
   return (
     <section className="space-y-4">
-      {/* Unified Sub-Tab Bar */}
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 flex-1 min-w-64">
-          <button
-            type="button"
-            onClick={() => setSubTab('matches')}
-            className={`flex-1 h-10 px-4 rounded-xl text-xs font-black inline-flex items-center justify-center gap-2 transition cursor-pointer ${
-              subTab === 'matches'
-                ? 'bg-[#94CB25] text-black'
-                : 'text-[#a1a8b0] hover:bg-white/5 hover:text-white'
-            }`}
-          >
-            <Radio className="w-4 h-4" />
-            <span>
-              المباريات ({matches.length}){liveCount > 0 ? ` • ${liveCount} مباشر` : ''}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab('standings')}
-            className={`flex-1 h-10 px-4 rounded-xl text-xs font-black inline-flex items-center justify-center gap-2 transition cursor-pointer ${
-              subTab === 'standings'
-                ? 'bg-[#94CB25] text-black'
-                : 'text-[#a1a8b0] hover:bg-white/5 hover:text-white'
-            }`}
-          >
+      {/* Unified Header */}
+      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-[#94CB25]/15 border border-[#94CB25]/35 flex items-center justify-center text-[#94CB25]">
             <Trophy className="w-4 h-4" />
-            <span>جدول الترتيب ({activeCount})</span>
-          </button>
+          </div>
+          <div>
+            <h2 className="text-sm font-black text-white">جدول الترتيب والإحصائيات ({activeCount} فريق)</h2>
+            <p className="text-[11px] text-[#a1a8b0]">
+              إدارة ترتيب الأندية والهدافين وصناعة اللعب المعروضة في شاشة الجدول
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           disabled={busy}
           onClick={onPurgeCache}
-          className="inline-flex items-center gap-1.5 px-3 h-10 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[11px] font-bold text-[#d1d5db] cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-[11px] font-bold text-[#d1d5db] cursor-pointer"
           title="تحديث فوري للكاش على التطبيق"
         >
           <RefreshCw className="w-3.5 h-3.5 text-[#94CB25]" />
@@ -160,106 +164,73 @@ export function StandingsAndMatchesTab({
         </button>
       </div>
 
-      {subTab === 'matches' ? (
-        <MatchesTab
-          matches={matches}
-          setMatches={setMatches}
-          clubs={clubs.filter((c) => c.slug !== '__free_agent_market__')}
-          setClubs={setClubs}
-          players={players.filter((p) => !p.is_free_agent && Boolean(p.club_id))}
-          setPlayers={setPlayers}
-          stats={stats}
-          setStats={setStats}
-          clubNameById={clubNameById}
-          busy={busy}
-          apiMutate={apiMutate}
-          notify={notify}
-          externalMatchTarget={externalMatchTarget}
-        />
-      ) : (
-        <div className="space-y-4">
-          {/* Standings Controls & Recalculation */}
-          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-black text-white flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-[#94CB25]" />
-                <span>ترتيب أندية الدوري ({sortedClubs.length})</span>
-              </span>
-              <span className="text-[#a1a8b0]">نطاقات الفرز:</span>
-              <label className="inline-flex items-center gap-1.5">
-                <span className="text-[#94CB25] font-bold">متأهل</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={20}
-                  value={qualifyCount}
-                  onChange={(e) => setQualifyCount(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-12 h-7 rounded-lg bg-black border border-white/15 text-center font-black"
-                />
-              </label>
-              <label className="inline-flex items-center gap-1.5">
-                <span className="text-amber-300 font-bold">ملحق</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={20}
-                  value={playoffCount}
-                  onChange={(e) => setPlayoffCount(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-12 h-7 rounded-lg bg-black border border-white/15 text-center font-black"
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {withdrawnCount > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setShowWithdrawn((v) => !v)}
-                  className={`px-3 h-8 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
-                    showWithdrawn
-                      ? 'bg-amber-400/15 border-amber-400/40 text-amber-300'
-                      : 'bg-black border-white/10 text-[#a1a8b0] hover:text-white'
-                  }`}
-                >
-                  {showWithdrawn
-                    ? `إخفاء المنسحبين (${withdrawnCount})`
-                    : `عرض المنسحبين (${withdrawnCount})`}
-                </button>
-              ) : null}
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  onRecalculateRanks({
-                    mode: 'from_matches',
-                    qualifyCount,
-                    playoffCount
-                  })
-                }
-                className="flex items-center gap-1.5 px-3 h-8 rounded-xl bg-[#94CB25] text-black font-black cursor-pointer"
-              >
-                <Calculator className="w-3.5 h-3.5" />
-                <span>احتساب من المباريات</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  onRecalculateRanks({
-                    mode: 'sort',
-                    qualifyCount,
-                    playoffCount
-                  })
-                }
-                className="flex items-center gap-1.5 px-3 h-8 rounded-xl bg-white/10 hover:bg-white/15 font-extrabold cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[#94CB25]" />
-                <span>فرز الترتيب</span>
-              </button>
-            </div>
+      <div className="space-y-4">
+        {/* Standings Controls & Recalculation */}
+        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-black text-white flex items-center gap-1.5">
+              <Trophy className="w-4 h-4 text-[#94CB25]" />
+              <span>ترتيب أندية الدوري ({sortedClubs.length})</span>
+            </span>
+            <span className="text-[#a1a8b0]">نطاقات الفرز:</span>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[#94CB25] font-bold">متأهل</span>
+              <input
+                type="number"
+                min={0}
+                max={20}
+                value={qualifyCount}
+                onChange={(e) => setQualifyCount(Math.max(0, Number(e.target.value) || 0))}
+                className="w-12 h-7 rounded-lg bg-black border border-white/15 text-center font-black"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-amber-300 font-bold">ملحق</span>
+              <input
+                type="number"
+                min={0}
+                max={20}
+                value={playoffCount}
+                onChange={(e) => setPlayoffCount(Math.max(0, Number(e.target.value) || 0))}
+                className="w-12 h-7 rounded-lg bg-black border border-white/15 text-center font-black"
+              />
+            </label>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {withdrawnCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setShowWithdrawn((v) => !v)}
+                className={`px-3 h-8 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                  showWithdrawn
+                    ? 'bg-amber-400/15 border-amber-400/40 text-amber-300'
+                    : 'bg-black border-white/10 text-[#a1a8b0] hover:text-white'
+                }`}
+              >
+                {showWithdrawn
+                  ? `إخفاء المنسحبين (${withdrawnCount})`
+                  : `عرض المنسحبين (${withdrawnCount})`}
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                onRecalculateRanks({
+                  mode: 'sort',
+                  qualifyCount,
+                  playoffCount
+                })
+              }
+              className="flex items-center gap-1.5 px-3.5 h-8 rounded-xl bg-[#94CB25] text-black font-black cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>فرز الترتيب تلقائياً</span>
+            </button>
+          </div>
+        </div>
 
           {/* Mobile Cards */}
           <div className="md:hidden space-y-2.5">
@@ -511,7 +482,131 @@ export function StandingsAndMatchesTab({
             </table>
           </div>
         </div>
-      )}
+
+        {/* League Top Scorers & Top Assists (Mirrored directly in Mobile Table Tab) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 text-xs">
+          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-black text-white flex items-center gap-2 text-sm">
+                <Goal className="w-4 h-4 text-[#94CB25]" />
+                <span>الهدافون ({topScorers.length})</span>
+              </h3>
+              <span className="text-[11px] text-[#a1a8b0]">لاعبو أندية الدوري فقط</span>
+            </div>
+
+            {topScorers.length === 0 ? (
+              <div className="rounded-xl bg-black/50 border border-white/[0.06] p-5 text-center text-[#a1a8b0]">
+                لا يوجد لاعبون مسجلون في أندية الدوري بعد
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {topScorers.map((p, idx) => (
+                  <div
+                    key={`scorer-${p.id}`}
+                    className="rounded-xl bg-black/65 border border-white/[0.08] px-3 py-2 flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${
+                          idx === 0 ? 'bg-[#94CB25] text-black' : 'bg-white/10 text-white'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-black text-white truncate">{p.name_ar}</div>
+                        <button
+                          type="button"
+                          onClick={() => p.club_id && onOpenClubEditor(p.club_id)}
+                          className="text-[10.5px] font-bold text-[#a1a8b0] hover:text-[#94CB25] truncate cursor-pointer"
+                        >
+                          {(p.club_id ? clubNameById.get(p.club_id) : null) || p.club_name || 'نادٍ'} •{' '}
+                          {p.pos_title}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-2 py-1 rounded-lg bg-[#94CB25]/15 text-[#94CB25] font-black tabular-nums">
+                        {p.goals} هدف
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void bumpLeaderStat(p, 'goals', 1)}
+                        className="w-7 h-7 rounded-lg bg-white/10 hover:bg-[#94CB25] hover:text-black flex items-center justify-center font-black transition cursor-pointer"
+                        title="إضافة هدف"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-black text-white flex items-center gap-2 text-sm">
+                <Award className="w-4 h-4 text-[#94CB25]" />
+                <span>صناعة اللعب ({topAssists.length})</span>
+              </h3>
+              <span className="text-[11px] text-[#a1a8b0]">لاعبو أندية الدوري فقط</span>
+            </div>
+
+            {topAssists.length === 0 ? (
+              <div className="rounded-xl bg-black/50 border border-white/[0.06] p-5 text-center text-[#a1a8b0]">
+                لا يوجد لاعبون مسجلون في أندية الدوري بعد
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {topAssists.map((p, idx) => (
+                  <div
+                    key={`assist-${p.id}`}
+                    className="rounded-xl bg-black/65 border border-white/[0.08] px-3 py-2 flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${
+                          idx === 0 ? 'bg-[#94CB25] text-black' : 'bg-white/10 text-white'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-black text-white truncate">{p.name_ar}</div>
+                        <button
+                          type="button"
+                          onClick={() => p.club_id && onOpenClubEditor(p.club_id)}
+                          className="text-[10.5px] font-bold text-[#a1a8b0] hover:text-[#94CB25] truncate cursor-pointer"
+                        >
+                          {(p.club_id ? clubNameById.get(p.club_id) : null) || p.club_name || 'نادٍ'} •{' '}
+                          {p.pos_title}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-2 py-1 rounded-lg bg-[#94CB25]/15 text-[#94CB25] font-black tabular-nums">
+                        {p.assists} تمريرة
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void bumpLeaderStat(p, 'assists', 1)}
+                        className="w-7 h-7 rounded-lg bg-white/10 hover:bg-[#94CB25] hover:text-black flex items-center justify-center font-black transition cursor-pointer"
+                        title="إضافة تمريرة حاسمة"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
     </section>
   );
 }

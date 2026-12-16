@@ -96,62 +96,24 @@ export async function fetchHomeSnapshot() {
   if (!hasSupabaseEnv()) {
     return {
       source: sourceMode(),
-      matches: DEMO_MATCHES,
+      matches: [],
       news: DEMO_NEWS
     };
   }
 
   const db = createPublicSupabaseClient();
-  const [matchesRes, liveRes, newsRes] = await Promise.all([
-    db
-      .from('matches')
-      .select(
-        '*, home_club:clubs!home_club_id(id,slug,name_ar,crest_key,crest_url), away_club:clubs!away_club_id(id,slug,name_ar,crest_key,crest_url)'
-      )
-      .eq('show_on_home', true)
-      .order('created_at', { ascending: false })
-      .limit(20),
-    db
-      .from('matches')
-      .select(
-        '*, home_club:clubs!home_club_id(id,slug,name_ar,crest_key,crest_url), away_club:clubs!away_club_id(id,slug,name_ar,crest_key,crest_url)'
-      )
-      .eq('status', 'live')
-      .limit(10),
-    db
-      .from('news')
-      .select('*, club:clubs(name_ar,crest_key)')
-      .order('published_at', { ascending: false })
-      .limit(12)
-  ]);
+  const { data, error } = await db
+    .from('news')
+    .select('*, club:clubs(name_ar,crest_key)')
+    .order('published_at', { ascending: false })
+    .limit(18);
 
-  if (matchesRes.error) throw matchesRes.error;
-  if (liveRes.error) throw liveRes.error;
-  if (newsRes.error) throw newsRes.error;
-
-  const mergedMap = new Map<string, MatchRecord>();
-  for (const row of (liveRes.data ?? []) as MatchRecord[]) {
-    mergedMap.set(row.id, row);
-  }
-  for (const row of (matchesRes.data ?? []) as MatchRecord[]) {
-    if (!mergedMap.has(row.id)) mergedMap.set(row.id, row);
-  }
-
-  const statusWeight = (s: MatchRecord['status']) =>
-    s === 'live' ? 0 : s === 'upcoming' ? 1 : s === 'postponed' ? 2 : 3;
-
-  const homeMatches = Array.from(mergedMap.values())
-    .sort((a, b) => {
-      const wDiff = statusWeight(a.status) - statusWeight(b.status);
-      if (wDiff !== 0) return wDiff;
-      return (a.round_number ?? 1) - (b.round_number ?? 1);
-    })
-    .slice(0, 12);
+  if (error) throw error;
 
   return {
     source: sourceMode(),
-    matches: homeMatches,
-    news: (newsRes.data ?? []).map((r) => stripNewsClubJoin(r as Record<string, unknown>))
+    matches: [],
+    news: (data ?? []).map((r) => stripNewsClubJoin(r as Record<string, unknown>))
   };
 }
 
@@ -162,15 +124,15 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
     );
     const groups = enrichGroupsWithCounts(DEMO_GROUPS, activeDemoClubs);
     const selectedGroup = groups.find((g) => g.slug === groupSlug) || groups[0];
-    const standings = enrichStandingsClubs(activeDemoClubs, DEMO_MATCHES);
-    const topScorers = [...DEMO_PLAYERS].sort((a, b) => b.goals - a.goals).slice(0, 6);
-    const topAssists = [...DEMO_PLAYERS].sort((a, b) => b.assists - a.assists).slice(0, 6);
+    const standings = enrichStandingsClubs(activeDemoClubs, []);
+    const topScorers = [...DEMO_PLAYERS].sort((a, b) => b.goals - a.goals).slice(0, 12);
+    const topAssists = [...DEMO_PLAYERS].sort((a, b) => b.assists - a.assists).slice(0, 8);
     return {
       source: sourceMode(),
       groups,
       activeGroupSlug: selectedGroup?.slug ?? 'group1',
       standings,
-      recentMatches: DEMO_MATCHES,
+      recentMatches: [],
       stats: DEMO_STATS,
       topScorers,
       topAssists
@@ -178,33 +140,25 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
   }
 
   const db = createPublicSupabaseClient();
-  const [groupsRes, clubsRes, statsRes, matchesRes, scorersRes, assistsRes] = await Promise.all([
+  const [groupsRes, clubsRes, statsRes, scorersRes, assistsRes] = await Promise.all([
     db.from('league_groups').select('*').order('sort_order', { ascending: true }),
     db.from('clubs').select('*').order('rank_order', { ascending: true }),
     db.from('league_stats').select('*').eq('id', 'default').maybeSingle(),
     db
-      .from('matches')
-      .select(
-        '*, home_club:clubs!home_club_id(id,slug,name_ar,crest_key,crest_url), away_club:clubs!away_club_id(id,slug,name_ar,crest_key,crest_url)'
-      )
-      .order('created_at', { ascending: false })
-      .limit(150),
-    db
       .from('players')
       .select('*, club:clubs(name_ar,slug)')
       .order('goals', { ascending: false })
-      .limit(24),
+      .limit(30),
     db
       .from('players')
       .select('*, club:clubs(name_ar,slug)')
       .order('assists', { ascending: false })
-      .limit(24)
+      .limit(30)
   ]);
 
   if (groupsRes.error) throw groupsRes.error;
   if (clubsRes.error) throw clubsRes.error;
   if (statsRes.error) throw statsRes.error;
-  if (matchesRes.error) throw matchesRes.error;
   if (scorersRes.error) throw scorersRes.error;
   if (assistsRes.error) throw assistsRes.error;
 
@@ -212,25 +166,16 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
     .filter((c) => c.is_active !== false && c.slug !== FREE_AGENT_CLUB_SLUG)
     .sort((a, b) => a.rank_order - b.rank_order);
 
-  // Reverse chronological fetch for recentMatches display, while chronological slice preserves recent form tail
-  const allMatchesNewestFirst = (matchesRes.data ?? []) as MatchRecord[];
-  const allMatchesChrono = [...allMatchesNewestFirst].reverse();
   const groups = enrichGroupsWithCounts((groupsRes.data ?? []) as LeagueGroup[], allClubs);
   const activeGroup = groups.find((g) => g.slug === groupSlug || g.id === groupSlug) || groups[0];
-  const standings = enrichStandingsClubs(allClubs, allMatchesChrono);
-
-  const statusWeight = (s: MatchRecord['status']) =>
-    s === 'live' ? 0 : s === 'upcoming' ? 1 : s === 'postponed' ? 2 : 3;
-  const recentMatches = [...allMatchesNewestFirst]
-    .sort((a, b) => statusWeight(a.status) - statusWeight(b.status))
-    .slice(0, 12);
+  const standings = enrichStandingsClubs(allClubs, []);
 
   return {
     source: sourceMode(),
     groups,
     activeGroupSlug: activeGroup?.slug ?? 'group1',
     standings,
-    recentMatches,
+    recentMatches: [],
     stats: statsRes.data ?? {
       id: 'default',
       total_goals: 0,

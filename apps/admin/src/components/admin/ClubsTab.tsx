@@ -357,12 +357,12 @@ export function ClubsTab({
 
                   <div className="grid grid-cols-3 gap-2 rounded-xl bg-black/70 border border-white/[0.07] p-2.5 text-center text-[11px]">
                     <div>
-                      <div className="text-[#6c737c] text-[10px] font-bold">اللاعبون</div>
-                      <div className="font-black text-[#94CB25] tabular-nums">{squadCount}</div>
+                      <div className="text-[#6c737c] text-[10px] font-bold">القائمة</div>
+                      <div className="font-black text-[#94CB25] tabular-nums">{squadCount} / 20</div>
                     </div>
                     <div>
-                      <div className="text-[#6c737c] text-[10px] font-bold">المباريات</div>
-                      <div className="font-black text-white tabular-nums">{c.played}</div>
+                      <div className="text-[#6c737c] text-[10px] font-bold">النقاط</div>
+                      <div className="font-black text-white tabular-nums">{c.points}</div>
                     </div>
                     <div>
                       <div className="text-[#6c737c] text-[10px] font-bold">القيمة</div>
@@ -379,7 +379,7 @@ export function ClubsTab({
                       className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-[#94CB25] text-black font-black hover:brightness-110 transition cursor-pointer"
                     >
                       <Users className="w-3.5 h-3.5" />
-                      <span>لاعبو النادي ({squadCount})</span>
+                      <span>لاعبو النادي ({squadCount}/20)</span>
                     </button>
 
                     <button

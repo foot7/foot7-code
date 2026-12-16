@@ -5,6 +5,7 @@ import type { Player, PlayerVideoItem } from './types';
 
 export const FREE_AGENT_CLUB_SLUG = '__free_agent_market__';
 export const FREE_AGENT_LABEL_AR = 'لاعب حر • سوق الانتقالات';
+export const MAX_CLUB_SQUAD_SIZE = 20;
 export const PLAYER_SELECT = '*, club:clubs(name_ar,slug)';
 
 const VIDEO_GALLERY_PREFIX = 'video::';
@@ -220,6 +221,44 @@ export async function ensureFreeAgentPoolClubId(db: SupabaseClient): Promise<str
 
   if (retry?.id) return String(retry.id);
   throw new Error(error?.message || 'تعذر تجهيز سجل سوق الانتقالات');
+}
+
+export async function ensureClubSquadCapacity(
+  db: SupabaseClient,
+  clubId: string,
+  incomingIds: string[] = [],
+  addingCount = 1
+): Promise<{ ok: true; currentCount: number } | { ok: false; currentCount: number; message: string }> {
+  const { data: rows, error } = await db
+    .from('players')
+    .select('id')
+    .eq('club_id', clubId);
+
+  if (error) {
+    return { ok: true, currentCount: 0 };
+  }
+
+  const excluded = new Set(incomingIds);
+  const existingRows = (rows ?? []) as { id: string }[];
+  const currentCount = existingRows.length;
+  const newAdditions =
+    incomingIds.length > 0
+      ? incomingIds.filter((pid) => !existingRows.some((r) => r.id === pid)).length
+      : addingCount;
+
+  const afterCount = existingRows.filter((r) => !excluded.has(r.id)).length +
+    (incomingIds.length > 0 ? existingRows.filter((r) => excluded.has(r.id)).length : 0) +
+    newAdditions;
+
+  if (newAdditions > 0 && afterCount > MAX_CLUB_SQUAD_SIZE) {
+    return {
+      ok: false,
+      currentCount,
+      message: `الحد الأقصى لقائمة الفريق هو ${MAX_CLUB_SQUAD_SIZE} لاعباً فقط (حالياً ${currentCount} / ${MAX_CLUB_SQUAD_SIZE})`
+    };
+  }
+
+  return { ok: true, currentCount };
 }
 
 export async function purgePlayerCaches(

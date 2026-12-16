@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
-  CalendarDays,
   Check,
   Image as ImageIcon,
   Pencil,
@@ -36,7 +35,8 @@ import {
 import { ConfirmModal, MediaUploadBox } from './UiHelpers';
 import type { MutateFn } from './shared';
 
-export type ClubEditorSection = 'info' | 'players' | 'matches' | 'album' | 'mgmt';
+export type ClubEditorSection = 'info' | 'players' | 'album' | 'mgmt';
+const MAX_CLUB_SQUAD_SIZE = 20;
 
 interface ClubEditorViewProps {
   club: Club | null;
@@ -62,7 +62,6 @@ export function ClubEditorView({
   clubs,
   players,
   setPlayers,
-  matches,
   busy,
   apiMutate,
   notify,
@@ -70,8 +69,7 @@ export function ClubEditorView({
   onSaved,
   onToggleActive,
   onRequestDeleteClub,
-  onOpenPlayerEditor,
-  onOpenMatch
+  onOpenPlayerEditor
 }: ClubEditorViewProps) {
   const isEdit = Boolean(club);
   const [section, setSection] = useState<ClubEditorSection>(initialSection);
@@ -191,6 +189,7 @@ export function ClubEditorView({
         : [],
     [club, players]
   );
+  const isSquadFull = clubPlayers.length >= MAX_CLUB_SQUAD_SIZE;
 
   const marketPlayers = useMemo(
     () =>
@@ -219,14 +218,6 @@ export function ClubEditorView({
           c.slug !== '__free_agent_market__'
       ),
     [clubs, club?.id]
-  );
-
-  const clubMatches = useMemo(
-    () =>
-      club
-        ? matches.filter((m) => m.home_club_id === club.id || m.away_club_id === club.id)
-        : [],
-    [club, matches]
   );
 
   const squadGoals = useMemo(
@@ -318,6 +309,10 @@ export function ClubEditorView({
   async function handleQuickAddPlayer(e: React.FormEvent) {
     e.preventDefault();
     if (!club || !quickPlayerName.trim()) return;
+    if (isSquadFull) {
+      notify(`وصل ${club.name_ar} للحد الأقصى (${MAX_CLUB_SQUAD_SIZE} لاعباً)`);
+      return;
+    }
     const meta = POSITION_DEFAULTS[quickPlayerPos];
     const rating = computePlayerRating10({
       goals: 0,
@@ -351,6 +346,14 @@ export function ClubEditorView({
   }
 
   async function transferPlayerToClub(targetPlayer: Player, destClub: Club) {
+    const destCount = players.filter(
+      (p) => p.club_id === destClub.id && !p.is_free_agent && p.id !== targetPlayer.id
+    ).length;
+    if (destCount >= MAX_CLUB_SQUAD_SIZE) {
+      notify(`الحد الأقصى لقائمة ${destClub.name_ar} هو ${MAX_CLUB_SQUAD_SIZE} لاعباً فقط`);
+      return;
+    }
+
     const prevClub = clubs.find((c) => c.id === targetPlayer.club_id);
     const destUsed = new Set(
       players
@@ -540,8 +543,8 @@ export function ClubEditorView({
             </h2>
             <p className="text-[11px] text-[#a1a8b0] truncate">
               {isEdit
-                ? `${city} • المركز #${club?.rank_order} • ${club?.points} نقطة • ${clubPlayers.length} لاعب`
-                : 'إنشاء فريق جديد وربطه مباشرة بقائمة اللاعبين والمباريات'}
+                ? `${city} • المركز #${club?.rank_order} • ${club?.points} نقطة • ${clubPlayers.length} / 20 لاعب`
+                : 'إنشاء فريق جديد وربطه مباشرة بقائمة اللاعبين والجدول'}
             </p>
           </div>
         </div>
@@ -579,13 +582,13 @@ export function ClubEditorView({
         ) : null}
       </div>
 
-      {/* Live Club-to-Squad-to-Matches Summary Metrics (Edit mode) */}
+      {/* Live Club-to-Squad-to-Standings Summary Metrics (Edit mode) */}
       {isEdit && club ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
           <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
             <div className="text-[#a1a8b0] text-[11px] font-bold">قائمة اللاعبين</div>
             <div className="text-lg font-black text-white mt-0.5 tabular-nums">
-              {clubPlayers.length} <span className="text-[11px] text-[#94CB25]">لاعب</span>
+              {clubPlayers.length} <span className="text-[11px] text-[#94CB25]">/ 20 لاعب</span>
             </div>
           </div>
           <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
@@ -601,10 +604,10 @@ export function ClubEditorView({
             </div>
           </div>
           <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
-            <div className="text-[#a1a8b0] text-[11px] font-bold">مباريات النادي</div>
+            <div className="text-[#a1a8b0] text-[11px] font-bold">المركز والنقاط</div>
             <div className="text-lg font-black text-white mt-0.5 tabular-nums">
-              {clubMatches.length}{' '}
-              <span className="text-[11px] text-[#a1a8b0]">({club.points} نقطة)</span>
+              #{club.rank_order}{' '}
+              <span className="text-[11px] text-[#94CB25]">({club.points} ن)</span>
             </div>
           </div>
         </div>
@@ -615,8 +618,7 @@ export function ClubEditorView({
         <div className="flex flex-wrap gap-1.5 bg-[#0b0d0b] p-1.5 rounded-2xl border border-white/10 text-xs">
           {[
             { k: 'info' as const, l: 'البيانات والترتيب' },
-            { k: 'players' as const, l: `اللاعبون والانتقالات (${clubPlayers.length})` },
-            { k: 'matches' as const, l: `المباريات (${clubMatches.length})` },
+            { k: 'players' as const, l: `اللاعبون والانتقالات (${clubPlayers.length}/20)` },
             { k: 'album' as const, l: `الألبوم (${media.length})` },
             { k: 'mgmt' as const, l: `الإدارة والبطولات (${staff.length + achievements.length})` }
           ].map((t) => (
@@ -885,24 +887,33 @@ export function ClubEditorView({
               <div>
                 <h3 className="text-sm font-black text-white flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#94CB25]" />
-                  <span>قائمة لاعبي {club.name_ar} ({clubPlayers.length})</span>
+                  <span>
+                    قائمة لاعبي {club.name_ar} ({clubPlayers.length} / 20)
+                  </span>
                 </h3>
                 <p className="text-[11px] text-[#a1a8b0]">
-                  إضافة لاعب سريع أو بصفحة كاملة، ونقل اللاعبين بين الأندية مع تحديث التقييم والسجل
+                  حد أقصى 20 لاعباً للفريق — لاعبو النادي يظهرون داخل ملف النادي فقط وليس في صفحة الانتقالات
                 </p>
               </div>
 
               {onOpenPlayerEditor ? (
                 <button
                   type="button"
+                  disabled={busy || isSquadFull}
                   onClick={() => onOpenPlayerEditor({ mode: 'create', clubId: club.id })}
-                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#94CB25] text-black font-black hover:brightness-110 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#94CB25] text-black disabled:opacity-40 font-black hover:brightness-110 transition cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>فتح صفحة إضافة لاعب كامل</span>
                 </button>
               ) : null}
             </div>
+
+            {isSquadFull ? (
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 text-amber-300 font-bold">
+                وصل {club.name_ar} للحد الأقصى للقائمة (20 / 20 لاعب). انقل لاعباً أو حوّله إلى الانتقالات لإضافة لاعب جديد.
+              </div>
+            ) : null}
 
             {/* Quick Inline Add */}
             <form
@@ -915,15 +926,17 @@ export function ClubEditorView({
                   value={quickPlayerName}
                   onChange={(e) => setQuickPlayerName(e.target.value)}
                   placeholder="اسم اللاعب *"
-                  className="col-span-2 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-3"
+                  disabled={isSquadFull}
+                  className="col-span-2 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-3 disabled:opacity-45"
                   required
                 />
                 <select
                   value={quickPlayerPos}
+                  disabled={isSquadFull}
                   onChange={(e) =>
                     setQuickPlayerPos(e.target.value as Player['position_ar'])
                   }
-                  className="h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2"
+                  className="h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2 disabled:opacity-45"
                 >
                   <option value="هجوم">هجوم</option>
                   <option value="وسط">وسط</option>
@@ -934,16 +947,18 @@ export function ClubEditorView({
                   type="number"
                   min={1}
                   max={99}
+                  disabled={isSquadFull}
                   value={quickPlayerShirt}
                   onChange={(e) => setQuickPlayerShirt(e.target.value)}
                   placeholder="القميص"
-                  className="h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2 text-center"
+                  className="h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2 text-center disabled:opacity-45"
                 />
                 <input
                   value={quickPlayerValue}
+                  disabled={isSquadFull}
                   onChange={(e) => setQuickPlayerValue(e.target.value)}
                   placeholder="القيمة (5,000 ج.م)"
-                  className="h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5"
+                  className="h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 disabled:opacity-45"
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -963,8 +978,8 @@ export function ClubEditorView({
                 </div>
                 <button
                   type="submit"
-                  disabled={busy}
-                  className="inline-flex items-center gap-1 px-4 h-8 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
+                  disabled={busy || isSquadFull}
+                  className="inline-flex items-center gap-1 px-4 h-8 rounded-lg bg-[#94CB25] text-black disabled:opacity-40 font-black cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>إضافة سريعة</span>
@@ -981,8 +996,9 @@ export function ClubEditorView({
                 </span>
                 <select
                   value={signMarketId}
+                  disabled={isSquadFull}
                   onChange={(e) => setSignMarketId(e.target.value)}
-                  className="flex-1 min-w-48 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 outline-none focus:border-[#94CB25]"
+                  className="flex-1 min-w-48 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 outline-none focus:border-[#94CB25] disabled:opacity-45"
                 >
                   <option value="">اختر لاعباً مشتركاً متاحاً للتعاقد...</option>
                   {marketPlayers.map((mp) => (
@@ -993,7 +1009,7 @@ export function ClubEditorView({
                 </select>
                 <button
                   type="button"
-                  disabled={busy || !signMarketId}
+                  disabled={busy || isSquadFull || !signMarketId}
                   onClick={() => {
                     const target = marketPlayers.find((p) => p.id === signMarketId);
                     if (target) void transferPlayerToClub(target, club);
@@ -1014,8 +1030,9 @@ export function ClubEditorView({
                 </span>
                 <select
                   value={pullPlayerId}
+                  disabled={isSquadFull}
                   onChange={(e) => setPullPlayerId(e.target.value)}
-                  className="flex-1 min-w-48 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 outline-none focus:border-[#94CB25]"
+                  className="flex-1 min-w-48 h-9 rounded-lg bg-[#0b0d0b] border border-white/10 px-2.5 outline-none focus:border-[#94CB25] disabled:opacity-45"
                 >
                   <option value="">اختر لاعباً لنقله...</option>
                   {otherPlayers.map((op) => (
@@ -1027,7 +1044,7 @@ export function ClubEditorView({
                 </select>
                 <button
                   type="button"
-                  disabled={busy || !pullPlayerId}
+                  disabled={busy || isSquadFull || !pullPlayerId}
                   onClick={() => {
                     const target = otherPlayers.find((p) => p.id === pullPlayerId);
                     if (target) void transferPlayerToClub(target, club);
@@ -1150,66 +1167,6 @@ export function ClubEditorView({
                       ) : null
                     }
                   />
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ) : null}
-
-      {/* Section: Club Matches Integration */}
-      {isEdit && club && section === 'matches' ? (
-        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 sm:p-5 space-y-3 text-xs">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-white flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-[#94CB25]" />
-              <span>مباريات {club.name_ar} ({clubMatches.length})</span>
-            </h3>
-          </div>
-
-          {clubMatches.length === 0 ? (
-            <div className="rounded-xl bg-black/50 border border-white/[0.08] p-6 text-center text-[#a1a8b0]">
-              لا توجد مباريات مسجلة لهذا النادي حتى الآن
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {clubMatches.map((m) => {
-                const homeName =
-                  m.home_club?.name_ar || clubNameLookup.get(m.home_club_id) || 'فريق';
-                const awayName =
-                  m.away_club?.name_ar || clubNameLookup.get(m.away_club_id) || 'فريق';
-                return (
-                  <div
-                    key={m.id}
-                    className="rounded-xl bg-black/70 border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2.5"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="font-black text-white">
-                        {homeName}{' '}
-                        <span className="text-[#94CB25] mx-1.5">
-                          {m.status === 'upcoming'
-                            ? m.kickoff_time
-                            : `${m.home_score} : ${m.away_score}`}
-                        </span>{' '}
-                        {awayName}
-                      </div>
-                      <div className="text-[11px] text-[#a1a8b0]">
-                        {m.match_day}
-                        {m.match_date ? ` • ${m.match_date}` : ''} • {m.stadium_name}
-                      </div>
-                    </div>
-
-                    {onOpenMatch ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenMatch(m.id)}
-                        className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-white/10 hover:bg-[#94CB25] hover:text-black font-black transition cursor-pointer"
-                      >
-                        <span>إدارة المباراة</span>
-                        <ArrowLeft className="w-3 h-3" />
-                      </button>
-                    ) : null}
-                  </div>
                 );
               })}
             </div>

@@ -8,6 +8,7 @@ import {
 } from '@/lib/admin-guard';
 import {
   computePlayerRating10,
+  ensureClubSquadCapacity,
   ensureFreeAgentPoolClubId,
   formatPlayerRow,
   isLegacyPlayerSchemaError,
@@ -167,6 +168,13 @@ export async function POST(request: Request) {
   };
 
   const db = createServiceSupabaseClient();
+  if (!isFreeAgent && parsed.data.club_id) {
+    const cap = await ensureClubSquadCapacity(db, parsed.data.club_id, [], 1);
+    if (!cap.ok) {
+      return NextResponse.json({ error: cap.message }, { status: 400 });
+    }
+  }
+
   let { data, error } = await db
     .from('players')
     .insert(payload)
@@ -250,6 +258,13 @@ export async function PATCH(request: Request) {
       .maybeSingle();
 
     prevClubId = (existing?.club_id as string | null | undefined) ?? null;
+
+    if (signingToClub && fields.club_id && prevClubId !== fields.club_id) {
+      const cap = await ensureClubSquadCapacity(db, fields.club_id, [id], 1);
+      if (!cap.ok) {
+        return NextResponse.json({ error: cap.message }, { status: 400 });
+      }
+    }
 
     if (videosTouched) {
       const videoUpdate = resolveVideoPayloadFields(fields, existing?.gallery_urls);

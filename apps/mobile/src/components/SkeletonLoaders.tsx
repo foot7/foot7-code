@@ -75,36 +75,11 @@ export function HomeSkeleton() {
       ]}
     >
       <View style={styles.headRow}>
-        <SkelBox opacity={opacity} width={110} height={16} radius={6} />
-        <SkelBox opacity={opacity} width={54} height={14} radius={6} />
-      </View>
-
-      <View style={styles.hRow}>
-        {[0, 1].map((i) => (
-          <View key={i} style={[styles.card, { width: 226, gap: 12 }]}>
-            <View style={styles.between}>
-              <SkelBox opacity={opacity} width={90} height={11} />
-              <SkelBox opacity={opacity} width={38} height={16} radius={99} />
-            </View>
-            <View style={styles.between}>
-              <SkelBox opacity={opacity} width={36} height={36} radius={18} />
-              <SkelBox opacity={opacity} width={44} height={20} />
-              <SkelBox opacity={opacity} width={36} height={36} radius={18} />
-            </View>
-            <View style={styles.between}>
-              <SkelBox opacity={opacity} width={78} height={10} />
-              <SkelBox opacity={opacity} width={44} height={12} radius={99} />
-            </View>
-          </View>
-        ))}
-      </View>
-
-      <View style={[styles.headRow, { marginTop: 18 }]}>
         <SkelBox opacity={opacity} width={96} height={16} radius={6} />
         <SkelBox opacity={opacity} width={48} height={14} radius={6} />
       </View>
 
-      {[0, 1].map((i) => (
+      {[0, 1, 2].map((i) => (
         <View key={i} style={[styles.card, { marginBottom: 12, padding: 0, overflow: 'hidden' }]}>
           <View style={{ padding: 12, gap: 10 }}>
             <View style={styles.between}>

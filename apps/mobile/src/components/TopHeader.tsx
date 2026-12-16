@@ -3,20 +3,16 @@ import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { BUNDLED_ASSETS } from '../lib/media';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
-import { CalendarIcon, ChevronBackIcon } from './SvgIcons';
+import { ChevronBackIcon } from './SvgIcons';
 
 interface TopHeaderProps {
   showBack?: boolean;
-  isMatches?: boolean;
   onBack?: () => void;
-  onOpenMatches: () => void;
 }
 
 export const TopHeader = React.memo(function TopHeader({
   showBack,
-  isMatches,
-  onBack,
-  onOpenMatches
+  onBack
 }: TopHeaderProps) {
   const { gutter, scale, contentWidth, isTablet } = useResponsive();
 
@@ -51,18 +47,7 @@ export const TopHeader = React.memo(function TopHeader({
           />
         </View>
 
-        <View style={styles.slot}>
-          <TouchableOpacity
-            activeOpacity={0.75}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={[styles.iconBtn, isMatches && styles.iconBtnActive]}
-            onPress={onOpenMatches}
-            accessibilityLabel="المباريات"
-          >
-            <CalendarIcon size={17} color={isMatches ? COLORS.lime : '#FFFFFF'} />
-            <View style={styles.liveDot} />
-          </TouchableOpacity>
-        </View>
+        <View style={styles.slot} />
       </View>
     </View>
   );
@@ -70,7 +55,7 @@ export const TopHeader = React.memo(function TopHeader({
 
 const styles = StyleSheet.create({
   outer: {
-    backgroundColor: COLORS.bgApp,
+    backgroundColor: 'rgba(0, 0, 0, 0.92)',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderSubtle
   },
@@ -99,18 +84,5 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center'
-  },
-  iconBtnActive: {
-    borderColor: COLORS.limeBorder,
-    backgroundColor: COLORS.limeSoft
-  },
-  liveDot: {
-    position: 'absolute',
-    top: 7,
-    end: 7,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: COLORS.lime
   }
 });

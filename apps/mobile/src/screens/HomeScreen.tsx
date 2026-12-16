@@ -15,7 +15,6 @@ import {
   buildRefreshControl,
   EmptyState,
   ErrorRetryState,
-  MatchSummaryCard,
   SectionTitle
 } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
@@ -23,7 +22,7 @@ import { writeCachedQuery } from '../lib/cacheSnapshot';
 import { resolveMediaAsset } from '../lib/media';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
-import type { MatchRecord, NewsArticle } from '../types';
+import type { NewsArticle } from '../types';
 
 const NewsFeedCard = React.memo(function NewsFeedCard({
   article,
@@ -78,17 +77,13 @@ const keyById = (item: { id: string }) => item.id;
 const NewsSeparator = () => <View style={{ height: 10 }} />;
 
 export function HomeScreen({
-  onOpenMatches,
   onOpenLeague,
-  onOpenMatch,
   onOpenNews
 }: {
-  onOpenMatches: () => void;
   onOpenLeague: () => void;
-  onOpenMatch?: (match: MatchRecord) => void;
   onOpenNews?: (article: NewsArticle) => void;
 }) {
-  const { gutter, scale, contentWidth, isTablet, isCompact } = useResponsive();
+  const { gutter, scale, contentWidth, isTablet } = useResponsive();
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['home'],
@@ -106,29 +101,9 @@ export function HomeScreen({
     },
     [onOpenNews]
   );
-  const handleOpenMatch = useCallback(
-    (item: MatchRecord) => {
-      if (onOpenMatch) onOpenMatch(item);
-      else onOpenMatches();
-    },
-    [onOpenMatch, onOpenMatches]
-  );
 
-  const cardWidth = isCompact ? 214 : 236;
-  const mediaHeight = scale(172);
-  const matches = data?.matches ?? [];
+  const mediaHeight = scale(182);
   const news = data?.news ?? [];
-
-  const renderMatchItem = useCallback<ListRenderItem<MatchRecord>>(
-    ({ item }) => (
-      <MatchSummaryCard
-        match={item}
-        width={cardWidth}
-        onPress={() => handleOpenMatch(item)}
-      />
-    ),
-    [cardWidth, handleOpenMatch]
-  );
 
   const renderNewsItem = useCallback<ListRenderItem<NewsArticle>>(
     ({ item }) => (
@@ -146,22 +121,10 @@ export function HomeScreen({
   const listHeader = useMemo(
     () => (
       <View>
-        <SectionTitle title="مباريات الجولات" actionLabel="عرض الكل" onAction={onOpenMatches} />
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={matches}
-          keyExtractor={keyById}
-          contentContainerStyle={{ paddingHorizontal: gutter, gap: 10 }}
-          renderItem={renderMatchItem}
-          initialNumToRender={3}
-          windowSize={3}
-          ListEmptyComponent={<EmptyState message="لا توجد مباريات مضافة حالياً" />}
-        />
         <SectionTitle title="آخر الأخبار" actionLabel="الجدول" onAction={onOpenLeague} />
       </View>
     ),
-    [matches, gutter, renderMatchItem, onOpenMatches, onOpenLeague]
+    [onOpenLeague]
   );
 
   if (isLoading && !data) {

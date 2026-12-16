@@ -150,15 +150,10 @@
     return `<span class="verified-dot" style="width:${size}px;height:${size}px;">${icons.check(Math.max(8, size - 5))}</span>`;
   }
 
-  function topBarHtml({ showBack = false, backTarget = 'back', isMatches = false }) {
+  function topBarHtml({ showBack = false, backTarget = 'back' }) {
     const startSlot = showBack
       ? `<button type="button" class="circle-icon-btn" data-back="${backTarget}" aria-label="رجوع">${icons.chevronRight(17)}</button>`
       : `<span></span>`;
-
-    const endSlot = `<button type="button" class="header-matches-btn ${isMatches ? 'active' : ''}" data-go="matches" aria-label="المباريات" title="المباريات">
-      ${icons.calendar(16)}
-      <span class="header-live-dot" aria-hidden="true"></span>
-    </button>`;
 
     return `
       <header class="top-bar">
@@ -168,7 +163,7 @@
             <img src="${DATA.assets.logoMarkDark}" alt="FOOT7 League" class="foot7-mark-img" />
           </div>
         </div>
-        <div class="top-bar-slot">${endSlot}</div>
+        <div class="top-bar-slot"><span></span></div>
       </header>
     `;
   }
@@ -178,7 +173,7 @@
       { key: 'home', label: 'الرئيسية', icon: icons.home(18) },
       { key: 'league', label: 'الجدول', icon: icons.trophy(18) },
       { key: 'clubs', label: 'الأندية', icon: icons.shield(18) },
-      { key: 'players', label: 'اللاعبون', icon: icons.users(18) },
+      { key: 'players', label: 'الانتقالات', icon: icons.users(18) },
       { key: 'account', label: 'الحساب', icon: icons.user(18) }
     ];
     return `
@@ -287,38 +282,8 @@
         ${topBarHtml({ showBack: false })}
 
         <div class="section-head">
-          <h3><span class="section-accent-bar"></span>مباريات الجولات</h3>
-          <button type="button" class="link-all" data-go="matches">عرض الكل ${icons.chevronLeft(13)}</button>
-        </div>
-
-        <div class="matches-strip">
-          ${DATA.homeMatchesStrip.map((m) => `
-            <div class="compact-match-card" data-open-match="${m.id}">
-              <div class="compact-match-top">
-                <span>${m.group}</span>
-                ${m.live ? `<span class="live-pill-mini">مباشر</span>` : ''}
-              </div>
-              <div class="compact-match-row">
-                <div class="compact-match-team">
-                  ${DATA.crestSvg(m.homeCrest, 32)}
-                  <span>${m.home}</span>
-                </div>
-                <span class="compact-match-score">${m.scoreText}</span>
-                <div class="compact-match-team">
-                  ${DATA.crestSvg(m.awayCrest, 32)}
-                  <span>${m.away}</span>
-                </div>
-              </div>
-              <div class="compact-match-foot">
-                <span class="status-lime">${m.time}</span>
-                <span style="color:var(--text-muted);">${m.stadium}</span>
-              </div>
-            </div>`).join('')}
-        </div>
-
-        <div class="section-head">
           <h3><span class="section-accent-bar"></span>آخر الأخبار</h3>
-          <button type="button" class="link-all" data-go="league">الترتيب ${icons.chevronLeft(13)}</button>
+          <button type="button" class="link-all" data-go="league">الجدول ${icons.chevronLeft(13)}</button>
         </div>
 
         <div class="feed-list">
@@ -354,20 +319,21 @@
   // 4. League Page
   function renderLeague() {
     const rows = DATA.standings[state.leagueGroup] || DATA.standings.group1;
-    const topScorers = [...DATA.players].sort((a, b) => b.goals - a.goals).slice(0, 5);
-    const topAssists = [...DATA.players].sort((a, b) => b.assists - a.assists).slice(0, 4);
-    const st = DATA.leagueStats;
+    const topScorers = [...DATA.players].sort((a, b) => b.goals - a.goals).slice(0, 6);
+    const topAssists = [...DATA.players].sort((a, b) => b.assists - a.assists).slice(0, 6);
 
     let bodyHtml = '';
-    if (state.leagueSubTab === 'scorers') {
+    if (state.leagueSubTab === 'scorers' || state.leagueSubTab === 'assists') {
+      const isAssists = state.leagueSubTab === 'assists';
+      const list = isAssists ? topAssists : topScorers;
       bodyHtml = `
         <div class="section-head">
-          <h3><span class="section-accent-bar"></span>هدافين الدوري</h3>
+          <h3><span class="section-accent-bar"></span>${isAssists ? 'صناعة اللعب' : 'هدافين الدوري'}</h3>
           <button type="button" class="link-all" data-league-tab="overview">العودة للجدول ${icons.chevronLeft(13)}</button>
         </div>
         <div class="clubs-list">
-          ${topScorers.map((p, i) => `
-            <div class="club-row-card" data-open-player="${p.id}">
+          ${list.map((p, i) => `
+            <div class="club-row-card" data-open-club="${p.clubId || 'agamy'}">
               <div class="club-row-main">
                 <span class="rank-badge-num ${i === 0 ? 'first' : ''}" style="position:static;">${i + 1}</span>
                 <div class="person-avatar-44">${imgWithFallback(DATA.assets[p.cardImg], p.name)}</div>
@@ -378,8 +344,8 @@
               </div>
               <div class="club-row-value">
                 <div>
-                  <strong style="direction:rtl;">${p.goals} هدف</strong>
-                  <small>${p.assists} تمريرة</small>
+                  <strong style="direction:rtl;">${isAssists ? `${p.assists} تمريرة` : `${p.goals} هدف`}</strong>
+                  <small>${p.club}</small>
                 </div>
                 ${icons.chevronLeft(15)}
               </div>
@@ -388,20 +354,6 @@
       `;
     } else {
       bodyHtml = `
-        <div class="section-head">
-          <h3><span class="section-accent-bar"></span>المجموعات</h3>
-        </div>
-        <div class="groups-strip">
-          ${DATA.leagueGroups.map((g) => `
-            <button type="button" class="group-tile ${state.leagueGroup === g.id ? 'active' : ''}" data-group="${g.id}">
-              <div>
-                <strong>${g.title}</strong>
-                <span>${g.teamsCount}</span>
-              </div>
-              <span class="group-tile-icon">${icons.users(18)}</span>
-            </button>`).join('')}
-        </div>
-
         <div class="section-head">
           <h3><span class="section-accent-bar"></span>جدول الترتيب</h3>
         </div>
@@ -443,60 +395,12 @@
         </div>
 
         <div class="section-head">
-          <h3><span class="section-accent-bar"></span>نتائج المباريات</h3>
-          <button type="button" class="link-all" data-go="matches">عرض الكل ${icons.chevronLeft(13)}</button>
-        </div>
-        <div class="matches-strip">
-          ${DATA.homeMatchesStrip.map((m) => `
-            <div class="compact-match-card" data-open-match="${m.id}">
-              <div class="compact-match-top">
-                <span>${m.group}</span>
-                <span class="status-lime">${m.statusBadge}</span>
-              </div>
-              <div class="compact-match-row">
-                <div class="compact-match-team">${DATA.crestSvg(m.homeCrest, 28)}<span>${m.home}</span></div>
-                <span class="compact-match-score">${m.scoreText}</span>
-                <div class="compact-match-team">${DATA.crestSvg(m.awayCrest, 28)}<span>${m.away}</span></div>
-              </div>
-            </div>`).join('')}
-        </div>
-
-        <div class="section-head">
-          <h3><span class="section-accent-bar"></span>الإحصائيات</h3>
-        </div>
-        <div class="league-stats-4">
-          <div class="league-stat-tile">
-            <div class="stat-icon-circle">${icons.soccerBall(17)}</div>
-            <strong>${st.totalGoals}</strong>
-            <span>إجمالي الأهداف</span>
-          </div>
-          <div class="league-stat-tile">
-            <div class="stat-icon-circle">${icons.stats(17)}</div>
-            <strong>${st.avgGoals}</strong>
-            <span>متوسط الأهداف</span>
-          </div>
-          <div class="league-stat-tile">
-            <div class="stat-icon-circle">${icons.shield(17)}</div>
-            <strong>${st.cleanSheets}</strong>
-            <span>شباك نظيفة</span>
-          </div>
-          <div class="league-stat-tile">
-            <div class="stat-icon-circle">${icons.trophy(16)}</div>
-            <strong>${st.totalCards}</strong>
-            <div class="cards-breakdown">
-              <span><i class="card-chip-y"></i>${st.yellowCards}</span>
-              <span><i class="card-chip-r"></i>${st.redCards}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="section-head">
-          <h3><span class="section-accent-bar"></span>هدافين الدوري</h3>
+          <h3><span class="section-accent-bar"></span>الهدافون</h3>
           <button type="button" class="link-all" data-league-tab="scorers">عرض الكل ${icons.chevronLeft(13)}</button>
         </div>
         <div class="rank-strip">
           ${topScorers.slice(0, 4).map((p, idx) => `
-            <button type="button" class="rank-portrait-card" data-open-player="${p.id}">
+            <button type="button" class="rank-portrait-card" data-open-club="${p.clubId || 'agamy'}">
               <span class="rank-badge-num ${idx === 0 ? 'first' : ''}">${idx + 1}</span>
               <div class="rank-avatar-box">${imgWithFallback(DATA.assets[p.cardImg], p.name)}</div>
               <h4>${p.name}</h4>
@@ -508,11 +412,11 @@
 
         <div class="section-head">
           <h3><span class="section-accent-bar"></span>صناعة اللعب</h3>
-          <button type="button" class="link-all" data-go="players">عرض الكل ${icons.chevronLeft(13)}</button>
+          <button type="button" class="link-all" data-league-tab="assists">عرض الكل ${icons.chevronLeft(13)}</button>
         </div>
         <div class="rank-strip">
-          ${topAssists.map((p, idx) => `
-            <button type="button" class="rank-portrait-card" data-open-player="${p.id}">
+          ${topAssists.slice(0, 4).map((p, idx) => `
+            <button type="button" class="rank-portrait-card" data-open-club="${p.clubId || 'agamy'}">
               <span class="rank-badge-num ${idx === 0 ? 'first' : ''}">${idx + 1}</span>
               <div class="rank-avatar-box">${imgWithFallback(DATA.assets[p.cardImg], p.name)}</div>
               <h4>${p.name}</h4>
@@ -738,7 +642,7 @@
       const totalSquad = clubPlayers.length + rosterRows.length;
       tabContent = `
         <div class="section-head">
-          <h3><span class="section-accent-bar"></span>لاعبو ${club.name} (${totalSquad})</h3>
+          <h3><span class="section-accent-bar"></span>قائمة ${club.name} (${Math.min(20, totalSquad)} / 20)</h3>
         </div>
         <div class="clubs-list">
           ${clubPlayers.map((p) => `
@@ -1230,7 +1134,6 @@
       case 'onb3': html = renderOnboarding(state.screen); break;
       case 'home': html = renderHome(); break;
       case 'league': html = renderLeague(); break;
-      case 'matches': html = renderMatches(); break;
       case 'clubs': html = renderClubs(); break;
       case 'club-about': html = renderClubProfile('about'); break;
       case 'club-players': html = renderClubProfile('players'); break;

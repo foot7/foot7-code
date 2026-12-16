@@ -226,7 +226,6 @@ export default function AdminDashboardClient({
     (c) => c.is_active !== false && c.slug !== '__free_agent_market__'
   ).length;
   const freeAgentsCount = players.filter((p) => p.is_free_agent === true || !p.club_id).length;
-  const liveCount = matches.filter((m) => m.status === 'live').length;
 
   const tabs: {
     key: AdminMainTab;
@@ -254,8 +253,8 @@ export default function AdminDashboardClient({
     },
     {
       key: 'standings_matches',
-      label: 'الترتيب والمباريات',
-      badge: liveCount > 0 ? `${liveCount} مباشر` : matches.length,
+      label: 'الجدول والترتيب',
+      badge: leagueClubsCount,
       icon: <Trophy className="w-4 h-4" />
     }
   ];

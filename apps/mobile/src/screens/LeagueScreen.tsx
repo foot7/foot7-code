@@ -15,7 +15,6 @@ import {
   buildRefreshControl,
   EmptyState,
   ErrorRetryState,
-  MatchSummaryCard,
   SectionTitle
 } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
@@ -23,7 +22,7 @@ import { writeCachedQuery } from '../lib/cacheSnapshot';
 import { resolvePlayerPortrait } from '../lib/media';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
-import type { MatchRecord, Player } from '../types';
+import type { Player } from '../types';
 
 const LeaderRankCard = React.memo(function LeaderRankCard({
   player,
@@ -76,17 +75,9 @@ const LeaderRankCard = React.memo(function LeaderRankCard({
 const ScorerSeparator = () => <View style={{ height: 8 }} />;
 
 export function LeagueScreen({
-  onOpenClub,
-  onOpenPlayer,
-  onOpenMatches,
-  onOpenMatch,
-  onOpenPlayers
+  onOpenClub
 }: {
   onOpenClub: (id: string) => void;
-  onOpenPlayer: (id: string) => void;
-  onOpenMatches: () => void;
-  onOpenMatch?: (match: MatchRecord) => void;
-  onOpenPlayers: () => void;
 }) {
   const { gutter, cardGap, twoColWidth, contentWidth, isTablet, isCompact } = useResponsive();
   const [leadersModal, setLeadersModal] = useState<'scorers' | 'assists' | null>(null);
@@ -149,7 +140,9 @@ export function LeagueScreen({
             <TouchableOpacity
               activeOpacity={0.85}
               style={styles.rowCard}
-              onPress={() => onOpenPlayer(p.id)}
+              onPress={() => {
+                if (p.club_id) onOpenClub(p.club_id);
+              }}
             >
               <View style={styles.inlineRow}>
                 <Text style={[styles.rankCircle, idx === 0 && styles.rankCircleFirst]}>
@@ -178,19 +171,6 @@ export function LeagueScreen({
   }
 
   const standings = data?.standings ?? [];
-  const recentMatches = data?.recentMatches ?? [];
-
-  const statTiles = [
-    { val: data?.stats?.total_goals ?? 0, label: 'إجمالي الأهداف', accent: COLORS.lime },
-    { val: data?.stats?.avg_goals ?? 0, label: 'متوسط الأهداف', accent: COLORS.textMain },
-    { val: data?.stats?.clean_sheets ?? 0, label: 'شباك نظيفة', accent: COLORS.lime },
-    {
-      val: (data?.stats?.yellow_cards ?? 0) + (data?.stats?.red_cards ?? 0),
-      label: 'إجمالي البطاقات',
-      accent: '#FBBF24'
-    }
-  ];
-
   const rankCardWidth = isCompact ? 108 : 118;
 
   return (
@@ -313,45 +293,6 @@ export function LeagueScreen({
         ) : null}
       </View>
 
-      <SectionTitle title="المباريات" actionLabel="عرض الكل" onAction={onOpenMatches} />
-      {recentMatches.length === 0 ? (
-        <View style={[styles.emptyCard, { marginHorizontal: gutter }]}>
-          <Text style={styles.mutedSmall}>لا توجد مباريات مسجلة بعد</Text>
-        </View>
-      ) : (
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={recentMatches}
-          keyExtractor={(m) => m.id}
-          contentContainerStyle={{ paddingHorizontal: gutter, gap: cardGap }}
-          renderItem={({ item }) => (
-            <MatchSummaryCard
-              match={item}
-              width={isCompact ? 210 : 230}
-              onPress={() => (onOpenMatch ? onOpenMatch(item) : onOpenMatches())}
-            />
-          )}
-        />
-      )}
-
-      <SectionTitle title="ملخص الأرقام" />
-      <View style={[styles.compactSummaryBar, { marginHorizontal: gutter }]}>
-        {statTiles.map((s, i) => (
-          <View
-            key={s.label}
-            style={[styles.summaryCol, i > 0 && styles.summaryColDivider]}
-          >
-            <Text style={[styles.summaryVal, styles.tabularNum, { color: s.accent }]}>
-              {s.val}
-            </Text>
-            <Text style={styles.summaryLabel} numberOfLines={1}>
-              {s.label}
-            </Text>
-          </View>
-        ))}
-      </View>
-
       <SectionTitle
         title="الهدافون"
         actionLabel="عرض الكل"
@@ -375,7 +316,9 @@ export function LeagueScreen({
             value={item.goals}
             unitLabel="هدف"
             cardWidth={rankCardWidth}
-            onPress={onOpenPlayer}
+            onPress={() => {
+              if (item.club_id) onOpenClub(item.club_id);
+            }}
           />
         )}
       />
@@ -403,7 +346,9 @@ export function LeagueScreen({
             value={item.assists}
             unitLabel="تمريرة حاسمة"
             cardWidth={rankCardWidth}
-            onPress={onOpenPlayer}
+            onPress={() => {
+              if (item.club_id) onOpenClub(item.club_id);
+            }}
           />
         )}
       />
@@ -524,22 +469,6 @@ const styles = StyleSheet.create({
   th: { fontSize: 10.5, fontWeight: '800', color: COLORS.textMuted, textAlign: 'center' },
   thPts: { color: COLORS.lime, fontWeight: '900' },
   td: { fontSize: 11.5, fontWeight: '800', color: COLORS.textMain, textAlign: 'center' },
-
-  compactSummaryBar: {
-    flexDirection: 'row',
-    backgroundColor: '#070a08',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.09)',
-    borderRadius: 16,
-    paddingVertical: 11
-  },
-  summaryCol: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4 },
-  summaryColDivider: {
-    borderStartWidth: 1,
-    borderStartColor: 'rgba(255,255,255,0.07)'
-  },
-  summaryVal: { fontSize: 17, fontWeight: '900' },
-  summaryLabel: { fontSize: 9.5, fontWeight: '700', color: COLORS.textSecondary },
   portraitRankCard: {
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,

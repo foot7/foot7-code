@@ -30,13 +30,11 @@ import { FanAuthScreen } from './src/screens/FanAuthScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { OnboardingScreen, SplashScreen } from './src/screens/IntroScreens';
 import { LeagueScreen } from './src/screens/LeagueScreen';
-import { MatchDetailScreen } from './src/screens/MatchDetailScreen';
-import { MatchesScreen } from './src/screens/MatchesScreen';
 import { NewsDetailScreen } from './src/screens/NewsDetailScreen';
 import { PlayerDetailScreen } from './src/screens/PlayerDetailScreen';
 import { PlayersScreen } from './src/screens/PlayersScreen';
 import { COLORS } from './src/theme/colors';
-import type { FanSession, MatchRecord, NewsArticle } from './src/types';
+import type { FanSession, NewsArticle } from './src/types';
 
 I18nManager.allowRTL(true);
 if (!I18nManager.isRTL) {
@@ -59,8 +57,6 @@ type Route =
   | { name: 'onboarding' }
   | { name: 'auth' }
   | { name: 'tab'; tab: MainTabKey }
-  | { name: 'matches' }
-  | { name: 'match'; match: MatchRecord }
   | { name: 'news'; article: NewsArticle }
   | { name: 'club'; clubId: string }
   | { name: 'player'; playerId: string };
@@ -124,14 +120,10 @@ export default function App() {
     setStack((prev) => {
       const top = prev[prev.length - 1];
       if (top && top.name === route.name) {
-        if (route.name === 'matches') return prev;
         if (route.name === 'club' && top.name === 'club' && top.clubId === route.clubId) {
           return prev;
         }
         if (route.name === 'player' && top.name === 'player' && top.playerId === route.playerId) {
-          return prev;
-        }
-        if (route.name === 'match' && top.name === 'match' && top.match.id === route.match.id) {
           return prev;
         }
         if (route.name === 'news' && top.name === 'news' && top.article.id === route.article.id) {
@@ -289,13 +281,12 @@ export default function App() {
     };
   }, [sessionUserId]);
 
-  // Global realtime sync across Home, League, Matches, Clubs, Players, and Detail screens
+  // Global realtime sync across Home, League, Clubs, Transfers, and Detail screens
   const isAuthed = Boolean(sessionUserId);
 
   const invalidateAllLeagueData = useCallback(() => {
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ['home'] }),
-      queryClient.invalidateQueries({ queryKey: ['matches'] }),
       queryClient.invalidateQueries({ queryKey: ['league'] }),
       queryClient.invalidateQueries({ queryKey: ['clubs'] }),
       queryClient.invalidateQueries({ queryKey: ['club'] }),
@@ -308,53 +299,7 @@ export default function App() {
     const client = mobileRealtimeClient;
     if (!isAuthed || !client) return;
 
-    const patchLiveMatchPayload = (payload: Record<string, unknown> | undefined) => {
-      if (!payload || typeof payload.matchId !== 'string') return;
-      const patchMatch = (m: MatchRecord): MatchRecord =>
-        m.id === payload.matchId
-          ? {
-              ...m,
-              status:
-                payload.status === 'live' ||
-                payload.status === 'upcoming' ||
-                payload.status === 'finished' ||
-                payload.status === 'postponed'
-                  ? payload.status
-                  : m.status,
-              home_score:
-                typeof payload.homeScore === 'number' ? payload.homeScore : m.home_score,
-              away_score:
-                typeof payload.awayScore === 'number' ? payload.awayScore : m.away_score,
-              current_minute:
-                typeof payload.currentMinute === 'string' || payload.currentMinute === null
-                  ? payload.currentMinute
-                  : m.current_minute,
-              scorers: Array.isArray(payload.scorers)
-                ? (payload.scorers as string[])
-                : m.scorers
-            }
-          : m;
-
-      queryClient.setQueriesData<{ matches?: MatchRecord[] }>(
-        { queryKey: ['matches'] },
-        (old) =>
-          old && Array.isArray(old.matches)
-            ? { ...old, matches: old.matches.map(patchMatch) }
-            : old
-      );
-      queryClient.setQueryData<{ matches?: MatchRecord[] } & Record<string, unknown>>(
-        ['home'],
-        (old) =>
-          old && Array.isArray(old.matches)
-            ? { ...old, matches: old.matches.map(patchMatch) }
-            : old
-      );
-    };
-
-    const handleBroadcastSync = (
-      eventName: 'match_update' | 'league_sync',
-      msg: Record<string, unknown>
-    ) => {
+    const handleBroadcastSync = (msg: Record<string, unknown>) => {
       const payload =
         msg?.payload && typeof msg.payload === 'object'
           ? (msg.payload as Record<string, unknown>)
@@ -364,20 +309,13 @@ export default function App() {
       } else {
         setRealtimeSyncVersion(Date.now());
       }
-      if (eventName === 'match_update') {
-        patchLiveMatchPayload(payload);
-      }
       invalidateAllLeagueData();
     };
 
     const channel = client
       .channel('foot7:live-matches')
-      .on('broadcast', { event: 'match_update' }, (msg) =>
-        handleBroadcastSync('match_update', msg)
-      )
-      .on('broadcast', { event: 'league_sync' }, (msg) =>
-        handleBroadcastSync('league_sync', msg)
-      )
+      .on('broadcast', { event: 'match_update' }, handleBroadcastSync)
+      .on('broadcast', { event: 'league_sync' }, handleBroadcastSync)
       .subscribe();
 
     const appSub = AppState.addEventListener('change', (nextState) => {
@@ -426,15 +364,13 @@ export default function App() {
     return () => sub.remove();
   }, [session, stack.length, current, goBack, switchTab]);
 
-  const activeBottomTab: MainTabKey | 'matches' =
+  const activeBottomTab: MainTabKey =
     current.name === 'tab'
       ? current.tab
       : current.name === 'club'
       ? 'clubs'
       : current.name === 'player'
       ? 'players'
-      : current.name === 'matches' || current.name === 'match'
-      ? 'matches'
       : 'home';
 
   const isTabRoute = current.name === 'tab';
@@ -469,20 +405,13 @@ export default function App() {
             <FanAuthScreen onAuthenticated={handleAuthenticated} />
           ) : (
             <View style={styles.root}>
-              <TopHeader
-                showBack={!isTabRoute}
-                isMatches={current.name === 'matches' || current.name === 'match'}
-                onBack={goBack}
-                onOpenMatches={() => pushRoute({ name: 'matches' })}
-              />
+              <TopHeader showBack={!isTabRoute} onBack={goBack} />
 
               <View style={styles.content}>
                 {visitedTabs.includes('home') ? (
                   <AnimatedTabPane active={isTabRoute && current.tab === 'home'}>
                     <HomeScreen
-                      onOpenMatches={() => pushRoute({ name: 'matches' })}
                       onOpenLeague={() => switchTab('league')}
-                      onOpenMatch={(match) => pushRoute({ name: 'match', match })}
                       onOpenNews={(article) => pushRoute({ name: 'news', article })}
                     />
                   </AnimatedTabPane>
@@ -492,10 +421,6 @@ export default function App() {
                   <AnimatedTabPane active={isTabRoute && current.tab === 'league'}>
                     <LeagueScreen
                       onOpenClub={(clubId) => pushRoute({ name: 'club', clubId })}
-                      onOpenPlayer={(playerId) => pushRoute({ name: 'player', playerId })}
-                      onOpenMatches={() => pushRoute({ name: 'matches' })}
-                      onOpenMatch={(match) => pushRoute({ name: 'match', match })}
-                      onOpenPlayers={() => switchTab('players')}
                     />
                   </AnimatedTabPane>
                 ) : null}
@@ -524,18 +449,6 @@ export default function App() {
                       }}
                     />
                   </AnimatedTabPane>
-                ) : null}
-
-                {current.name === 'matches' ? (
-                  <View style={styles.tabPane}>
-                    <MatchesScreen onOpenMatch={(match) => pushRoute({ name: 'match', match })} />
-                  </View>
-                ) : null}
-
-                {current.name === 'match' ? (
-                  <View style={styles.tabPane}>
-                    <MatchDetailScreen initialMatch={current.match} />
-                  </View>
                 ) : null}
 
                 {current.name === 'news' ? (

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { dbErrorResponse, parseJsonBody, requireAdminOrResponse } from '@/lib/admin-guard';
 import {
   computePlayerRating10,
+  ensureClubSquadCapacity,
   ensureFreeAgentPoolClubId,
   formatPlayerRow,
   isLegacyPlayerSchemaError,
@@ -122,6 +123,11 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (!targetClub?.id) {
       return NextResponse.json({ error: 'النادي المستهدف غير موجود' }, { status: 404 });
+    }
+
+    const cap = await ensureClubSquadCapacity(db, targetClubId, playerIds);
+    if (!cap.ok) {
+      return NextResponse.json({ error: cap.message }, { status: 400 });
     }
 
     let { data, error } = await db

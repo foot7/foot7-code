@@ -13,7 +13,7 @@ import {
 export type MainTabKey = 'home' | 'league' | 'clubs' | 'players' | 'account';
 
 interface BottomTabsProps {
-  activeTab: MainTabKey | 'matches';
+  activeTab: MainTabKey;
   onSelect: (tab: MainTabKey) => void;
 }
 
@@ -195,10 +195,10 @@ const styles = StyleSheet.create({
   },
   dockBar: {
     flexDirection: 'row',
-    backgroundColor: '#0b0e0c',
+    backgroundColor: '#050705',
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     paddingHorizontal: 8,
     paddingVertical: 9,
     shadowColor: '#000000',

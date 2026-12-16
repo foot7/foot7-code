@@ -285,6 +285,39 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
           </>
         ) : null}
 
+        {Array.isArray(p.previous_clubs) && p.previous_clubs.length > 0 ? (
+          <>
+            <Text style={styles.sectionHeader}>الأندية السابقة</Text>
+            <View style={styles.boxCard}>
+              {p.previous_clubs.map((pc, idx) => (
+                <View
+                  key={`${pc.club}-${pc.period}-${idx}`}
+                  style={[styles.prevClubRow, idx > 0 && styles.prevClubDivider]}
+                >
+                  <View style={styles.prevClubCrest}>
+                    <Text style={styles.prevClubBadge}>
+                      {(pc.crest || pc.en || pc.club || 'F7').slice(0, 2).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.boldWhite} numberOfLines={1}>
+                      {pc.club}
+                    </Text>
+                    {pc.en ? (
+                      <Text style={styles.mutedTiny} numberOfLines={1}>
+                        {pc.en}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {pc.period ? (
+                    <Text style={styles.prevClubPeriod}>{pc.period}</Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+
         {p.bio?.trim() ? (
           <>
             <Text style={styles.sectionHeader}>نبذة عن اللاعب</Text>
@@ -326,7 +359,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 13,
     borderRadius: 10,
-    backgroundColor: COLORS.goldTop
+    backgroundColor: '#b8861d'
   },
   goldVal: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
   goldLabel: { fontSize: 9.5, fontWeight: '700', color: 'rgba(255,255,255,0.88)' },
@@ -473,5 +506,41 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: COLORS.textSecondary,
     textAlign: 'right'
+  },
+  prevClubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 4
+  },
+  prevClubDivider: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
+    paddingTop: 10
+  },
+  prevClubCrest: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: COLORS.limeSoft,
+    borderWidth: 1,
+    borderColor: COLORS.limeBorder,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  prevClubBadge: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.lime
+  },
+  prevClubPeriod: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    overflow: 'hidden'
   }
 });

@@ -164,7 +164,7 @@ export function ClubDetailScreen({
       {subTab === 'players' ? (
         <View style={[styles.listPad, { paddingHorizontal: gutter }]}>
           <Text style={styles.sectionHeader}>
-            لاعبو {club.name_ar} ({players.length})
+            قائمة {club.name_ar} ({players.length} / 20)
           </Text>
           {players.length === 0 ? (
             <EmptyState message="لا يوجد لاعبون مسجلون لهذا النادي حالياً" />
