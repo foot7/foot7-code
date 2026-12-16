@@ -14,7 +14,8 @@ import {
   isLegacyPlayerSchemaError,
   PLAYER_SELECT,
   purgePlayerCaches,
-  serializeVideosIntoGallery
+  serializeVideosIntoGallery,
+  upsertContactPhoneInGallery
 } from '@/lib/player-helpers';
 import { createServiceSupabaseClient } from '@/lib/supabase';
 
@@ -156,10 +157,15 @@ export async function POST(request: Request) {
     video_title: null,
     gallery_urls: []
   };
+  const mergedGallery = upsertContactPhoneInGallery(
+    videoFields.gallery_urls,
+    parsed.data.contact_phone
+  );
 
   const payload: Record<string, unknown> = {
     ...parsed.data,
     ...videoFields,
+    gallery_urls: mergedGallery,
     club_id: isFreeAgent ? null : parsed.data.club_id,
     is_free_agent: isFreeAgent,
     match_rating: computedRating,
@@ -248,6 +254,7 @@ export async function PATCH(request: Request) {
   if (
     fields.club_id !== undefined ||
     fields.is_free_agent !== undefined ||
+    fields.contact_phone !== undefined ||
     videosTouched ||
     (statsTouched && fields.match_rating === undefined)
   ) {
@@ -271,6 +278,16 @@ export async function PATCH(request: Request) {
       if (videoUpdate) {
         Object.assign(updateFields, videoUpdate);
       }
+    }
+
+    if (fields.contact_phone !== undefined) {
+      const baseGallery = Array.isArray(updateFields.gallery_urls)
+        ? updateFields.gallery_urls
+        : existing?.gallery_urls;
+      updateFields.gallery_urls = upsertContactPhoneInGallery(
+        baseGallery,
+        fields.contact_phone ?? null
+      );
     }
 
     if (statsTouched && fields.match_rating === undefined && existing) {

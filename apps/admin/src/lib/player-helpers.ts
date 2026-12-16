@@ -9,6 +9,7 @@ export const MAX_CLUB_SQUAD_SIZE = 20;
 export const PLAYER_SELECT = '*, club:clubs(name_ar,slug)';
 
 const VIDEO_GALLERY_PREFIX = 'video::';
+const PHONE_GALLERY_PREFIX = 'phone::';
 
 export function isFreeAgentClub(club: { slug?: string | null }): boolean {
   return club.slug === FREE_AGENT_CLUB_SLUG;
@@ -29,11 +30,13 @@ export function isFreeAgentPlayerRow(row: Record<string, unknown>): boolean {
  */
 export function extractPlayerVideos(row: Record<string, unknown>): {
   videos: PlayerVideoItem[];
+  contactPhoneFromGallery: string | null;
   cleanGalleryUrls: string[];
 } {
   const videos: PlayerVideoItem[] = [];
   const seenUrls = new Set<string>();
   const cleanGalleryUrls: string[] = [];
+  let contactPhoneFromGallery: string | null = null;
 
   const pushVideo = (id: string, title: string, url: string) => {
     const cleanUrl = url.trim();
@@ -77,6 +80,13 @@ export function extractPlayerVideos(row: Record<string, unknown>): {
           }
           pushVideo(`vg-${videos.length + 1}`, decodedTitle, rawUrl);
         }
+      } else if (typeof item === 'string' && item.startsWith(PHONE_GALLERY_PREFIX)) {
+        const rawPhone = item.slice(PHONE_GALLERY_PREFIX.length);
+        try {
+          contactPhoneFromGallery = decodeURIComponent(rawPhone).trim() || null;
+        } catch {
+          contactPhoneFromGallery = rawPhone.trim() || null;
+        }
       } else if (typeof item === 'string' && item.trim()) {
         cleanGalleryUrls.push(item);
       }
@@ -91,14 +101,14 @@ export function extractPlayerVideos(row: Record<string, unknown>): {
     );
   }
 
-  return { videos, cleanGalleryUrls };
+  return { videos, contactPhoneFromGallery, cleanGalleryUrls };
 }
 
 export function serializeVideosIntoGallery(
   videos: PlayerVideoItem[],
   existingGallery: unknown
 ): string[] {
-  const cleanImages = Array.isArray(existingGallery)
+  const preservedNonVideos = Array.isArray(existingGallery)
     ? existingGallery.filter(
         (u): u is string => typeof u === 'string' && !u.startsWith(VIDEO_GALLERY_PREFIX)
       )
@@ -106,7 +116,23 @@ export function serializeVideosIntoGallery(
   const encodedVideos = videos.map(
     (v) => `${VIDEO_GALLERY_PREFIX}${encodeURIComponent(v.title.trim() || 'فيديو مهارات')}::${v.url.trim()}`
   );
-  return [...cleanImages, ...encodedVideos];
+  return [...preservedNonVideos, ...encodedVideos];
+}
+
+export function upsertContactPhoneInGallery(
+  existingGallery: unknown,
+  contactPhone: string | null | undefined
+): string[] {
+  const preserved = Array.isArray(existingGallery)
+    ? existingGallery.filter(
+        (u): u is string => typeof u === 'string' && !u.startsWith(PHONE_GALLERY_PREFIX)
+      )
+    : [];
+  const cleanPhone = contactPhone?.trim();
+  if (cleanPhone) {
+    return [...preserved, `${PHONE_GALLERY_PREFIX}${encodeURIComponent(cleanPhone)}`];
+  }
+  return preserved;
 }
 
 /** Calculates an objective 1.0 - 10.0 match rating from goals, assists, matches played, and role. */
@@ -145,13 +171,18 @@ export function formatPlayerRow(row: Record<string, unknown>): Player {
   const { club, ...rest } = row;
   const clubObj = club as { name_ar?: string; slug?: string } | null | undefined;
   const isFreeAgent = isFreeAgentPlayerRow(row);
-  const { videos, cleanGalleryUrls } = extractPlayerVideos(row);
+  const { videos, contactPhoneFromGallery, cleanGalleryUrls } = extractPlayerVideos(row);
+  const colPhone =
+    typeof rest.contact_phone === 'string' && rest.contact_phone.trim()
+      ? rest.contact_phone.trim()
+      : null;
 
   return {
     ...(rest as unknown as Player),
     club_id: isFreeAgent ? null : ((rest.club_id as string | null | undefined) ?? null),
     is_free_agent: isFreeAgent,
     club_name: isFreeAgent ? FREE_AGENT_LABEL_AR : clubObj?.name_ar ?? '',
+    contact_phone: colPhone ?? contactPhoneFromGallery,
     video_title: videos[0]?.title ?? ((rest.video_title as string | null | undefined) ?? null),
     video_url: videos[0]?.url ?? ((rest.video_url as string | null | undefined) ?? null),
     videos,
