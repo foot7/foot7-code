@@ -333,28 +333,28 @@ export function PlayerEditorView({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-3.5">
       {/* Top Page Bar */}
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-extrabold text-white transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-extrabold text-white transition cursor-pointer shrink-0"
           >
-            <ArrowRight className="w-4 h-4 text-[#94CB25]" />
+            <ArrowRight className="w-3.5 h-3.5 text-[#94CB25]" />
             <span>{backLabel}</span>
           </button>
 
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-black text-white truncate">
+            <h2 className="text-sm font-black text-white truncate">
               {isEdit
                 ? `تعديل اللاعب: ${player?.name_ar}`
                 : isFreeAgent
                 ? 'إضافة لاعب مشترك — سوق الانتقالات'
-                : 'صفحة إضافة لاعب جديد للنادي'}
+                : 'إضافة لاعب جديد للنادي'}
             </h2>
-            <p className="text-[11px] text-[#a1a8b0] truncate">
+            <p className="text-[11px] text-[#6c737c] truncate">
               التقييم المباشر: <span className="text-[#94CB25] font-black">{matchRating.toFixed(1)} / 10</span>
               {isFreeAgent
                 ? ' • سوق الانتقالات (لاعب حر للتسويق)'
@@ -370,7 +370,7 @@ export function PlayerEditorView({
             <button
               type="button"
               onClick={() => onOpenClub(selectedClub.id)}
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-extrabold text-[#d1d5db] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/[0.08] text-xs font-extrabold text-[#d1d5db] transition cursor-pointer"
             >
               <Shield className="w-3.5 h-3.5 text-[#94CB25]" />
               <span>صفحة النادي</span>
@@ -381,16 +381,16 @@ export function PlayerEditorView({
           <button
             type="submit"
             disabled={busy || (!isFreeAgent && !clubId)}
-            className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 h-8 rounded-lg bg-[#94CB25] text-black text-xs font-black hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
           >
-            <Check className="w-4 h-4" />
+            <Check className="w-3.5 h-3.5" />
             <span>{isEdit ? 'حفظ التعديلات' : 'إضافة اللاعب'}</span>
           </button>
         </div>
       </div>
 
       {/* Classification: Transfers Market vs Club Roster */}
-      <div className="rounded-2xl bg-[#0b0d0b] border border-[#94CB25]/35 p-4 sm:p-5 space-y-4">
+      <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-[#94CB25]" />
@@ -623,7 +623,7 @@ export function PlayerEditorView({
       {/* Main Responsive Two-Column Editor Body */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left/Main Column: Player Identity & Details */}
-        <div className="lg:col-span-7 rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 sm:p-5 space-y-4 text-xs">
+        <div className="lg:col-span-7 rounded-lg bg-[#080b09] border border-white/[0.08] p-4 sm:p-5 space-y-4 text-xs">
           <h3 className="text-sm font-black text-white">الهوية والبيانات الأساسية</h3>
 
           <MediaUploadBox

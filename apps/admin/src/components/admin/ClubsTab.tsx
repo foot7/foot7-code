@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
+  LayoutGrid,
+  List,
   Pencil,
   Plus,
   RotateCcw,
@@ -60,6 +62,7 @@ export function ClubsTab({
 }: ClubsTabProps) {
   const [search, setSearch] = useState('');
   const [showWithdrawn, setShowWithdrawn] = useState(false);
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [activeView, setActiveView] = useState<ClubViewState>(null);
   const [deleteTarget, setDeleteTarget] = useState<Club | null>(null);
   const handledTargetTsRef = useRef<number>(0);
@@ -235,28 +238,27 @@ export function ClubsTab({
   }
 
   return (
-    <section className="space-y-4">
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-[#94CB25]" />
-            <h2 className="text-base font-black text-white">
-              أندية الدوري ولاعبوها ({filtered.length})
-            </h2>
-          </div>
-          <p className="text-xs text-[#a1a8b0]">
-            إدارة الأندية المشاركة في الدوري وإضافة وإزالة لاعبي كل نادٍ من داخل صفحة النادي.
+    <section className="space-y-3.5">
+      {/* Compact System Header + Unified Toolbar */}
+      <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-sm font-black text-white flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[#94CB25]" />
+            <span>أندية الدوري وقوائم اللاعبين ({filtered.length})</span>
+          </h1>
+          <p className="text-[11px] text-[#6c737c] mt-0.5">
+            إدارة الأندية المشاركة وقوائم الـ 20 لاعباً الخاصة بكل نادٍ
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           <div className="relative flex-1 sm:w-52">
-            <Search className="w-3.5 h-3.5 text-[#6c737c] absolute right-3 top-3" />
+            <Search className="w-3.5 h-3.5 text-[#6c737c] absolute right-2.5 top-2.5" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="بحث باسم النادي أو المحافظة..."
-              className="w-full h-9 pr-8 pl-3 rounded-xl bg-black border border-white/10 text-xs outline-none focus:border-[#94CB25]"
+              className="w-full h-8 pr-8 pl-3 rounded-lg bg-[#050706] border border-white/[0.08] text-xs outline-none focus:border-[#94CB25]"
             />
           </div>
 
@@ -264,10 +266,10 @@ export function ClubsTab({
             <button
               type="button"
               onClick={() => setShowWithdrawn((v) => !v)}
-              className={`px-3 h-9 rounded-xl border text-xs font-bold transition cursor-pointer ${
+              className={`px-2.5 h-8 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
                 showWithdrawn
                   ? 'bg-amber-400/15 border-amber-400/40 text-amber-300'
-                  : 'bg-black border-white/10 text-[#a1a8b0] hover:text-white'
+                  : 'bg-[#050706] border-white/[0.08] text-[#a1a8b0] hover:text-white'
               }`}
             >
               {showWithdrawn
@@ -276,150 +278,320 @@ export function ClubsTab({
             </button>
           ) : null}
 
+          <div className="flex items-center bg-[#050706] border border-white/[0.08] rounded-lg p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              title="عرض جدول النظام"
+              className={`h-7 px-2 rounded-md inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer ${
+                viewMode === 'table'
+                  ? 'bg-white/10 text-white'
+                  : 'text-[#6c737c] hover:text-white'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">جدول</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              title="عرض شبكة البطاقات"
+              className={`h-7 px-2 rounded-md inline-flex items-center gap-1 text-[11px] font-bold cursor-pointer ${
+                viewMode === 'grid'
+                  ? 'bg-white/10 text-white'
+                  : 'text-[#6c737c] hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">بطاقات</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => setActiveView({ mode: 'create' })}
-            className="flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-lg bg-[#94CB25] text-black text-xs font-black hover:brightness-110 transition cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             <span>إضافة نادٍ</span>
           </button>
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-10 text-center space-y-3">
+        <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-10 text-center space-y-2.5 text-xs">
           <p className="text-sm font-black text-white">لا توجد أندية مطابقة حالياً</p>
-          <p className="text-xs text-[#a1a8b0]">
-            يمكنك إضافة الأندية وتكوين قوائم اللاعبين الخاصة بكل نادٍ بسهولة.
+          <p className="text-[#6c737c]">
+            يمكنك إضافة الأندية وتكوين قوائم اللاعبين الخاصة بكل نادٍ (بحد أقصى 20 لاعباً).
           </p>
           <button
             type="button"
             onClick={() => setActiveView({ mode: 'create' })}
-            className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             <span>إضافة أول نادٍ</span>
           </button>
         </div>
+      ) : viewMode === 'table' ? (
+        <div className="rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-right min-w-[740px]">
+              <thead className="bg-[#0b0f0c] text-[#a1a8b0] border-b border-white/[0.08]">
+                <tr>
+                  <th className="py-2.5 px-3 w-12 text-center font-extrabold">#</th>
+                  <th className="py-2.5 px-3 font-extrabold">النادي</th>
+                  <th className="py-2.5 px-3 font-extrabold">المحافظة والملعب</th>
+                  <th className="py-2.5 px-3 font-extrabold w-40">قائمة الفريق</th>
+                  <th className="py-2.5 px-3 text-center font-extrabold">النقاط</th>
+                  <th className="py-2.5 px-3 text-center font-extrabold">الحالة</th>
+                  <th className="py-2.5 px-3 text-left font-extrabold">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {filtered.map((c) => {
+                  const isWithdrawn = c.is_active === false;
+                  const squadCount = playersCountByClub.get(c.id) ?? 0;
+                  const squadPct = Math.min(100, Math.round((squadCount / 20) * 100));
+                  return (
+                    <tr
+                      key={`tbl-${c.id}`}
+                      className={`hover:bg-white/[0.025] transition ${
+                        isWithdrawn ? 'opacity-60' : ''
+                      }`}
+                    >
+                      <td className="py-2.5 px-3 text-center font-black text-[#94CB25] tabular-nums">
+                        {isWithdrawn ? '—' : c.rank_order}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveView({ mode: 'edit', clubId: c.id, section: 'players' })
+                          }
+                          className="flex items-center gap-2.5 text-right hover:text-[#94CB25] transition cursor-pointer"
+                        >
+                          {c.crest_url ? (
+                            <img
+                              src={c.crest_url}
+                              alt={c.name_ar}
+                              className="w-8 h-8 rounded-md object-cover bg-black border border-white/10 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-md bg-[#111512] border border-white/10 flex items-center justify-center text-[#94CB25] shrink-0">
+                              <Shield className="w-4 h-4" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="font-black text-white truncate">{c.name_ar}</div>
+                            <div className="text-[10.5px] text-[#6c737c] truncate">{c.name_en}</div>
+                          </div>
+                        </button>
+                      </td>
+                      <td className="py-2.5 px-3 text-[#a1a8b0]">
+                        {c.city} • {c.stadium_name}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
+                            <span className={squadCount >= 20 ? 'text-amber-300' : 'text-[#94CB25]'}>
+                              {squadCount} / 20
+                            </span>
+                            <span className="text-[#6c737c]">{squadPct}%</span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-white/[0.07] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                squadCount >= 20 ? 'bg-amber-400' : 'bg-[#94CB25]'
+                              }`}
+                              style={{ width: `${squadPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span className="inline-flex min-w-8 h-6 px-2 rounded bg-white/[0.06] items-center justify-center font-black text-white tabular-nums">
+                          {c.points} ن
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                            isWithdrawn
+                              ? 'bg-red-500/15 text-red-300'
+                              : 'bg-[#94CB25]/12 text-[#94CB25]'
+                          }`}
+                        >
+                          {isWithdrawn ? 'منسحب' : 'نشط'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveView({ mode: 'edit', clubId: c.id, section: 'players' })
+                            }
+                            className="h-7 px-2.5 rounded-md bg-[#94CB25] text-black font-black inline-flex items-center gap-1 cursor-pointer hover:brightness-110"
+                          >
+                            <Users className="w-3 h-3" />
+                            <span>اللاعبون</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveView({ mode: 'edit', clubId: c.id, section: 'info' })
+                            }
+                            className="h-7 px-2.5 rounded-md bg-white/[0.06] hover:bg-white/12 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+                            title="تعديل النادي"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>تعديل</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void toggleClubActive(c)}
+                            className="w-7 h-7 rounded-md bg-white/[0.04] hover:bg-amber-400/15 text-amber-300 flex items-center justify-center cursor-pointer"
+                            title={isWithdrawn ? 'استعادة للدوري' : 'أرشفة كفريق منسحب'}
+                          >
+                            {isWithdrawn ? (
+                              <RotateCcw className="w-3 h-3" />
+                            ) : (
+                              <Archive className="w-3 h-3" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setDeleteTarget(c)}
+                            className="w-7 h-7 rounded-md bg-red-500/10 hover:bg-red-500/20 text-red-400 flex items-center justify-center cursor-pointer"
+                            title="حذف النادي"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {filtered.map((c) => {
             const isWithdrawn = c.is_active === false;
             const squadCount = playersCountByClub.get(c.id) ?? 0;
             return (
               <div
                 key={c.id}
-                className={`group rounded-[20px] bg-gradient-to-b from-[#0b120d] via-[#080b09] to-[#050706] border border-white/[0.13] hover:border-[#94CB25]/55 overflow-hidden flex flex-col justify-between transition shadow-[0_12px_30px_rgba(0,0,0,0.5)] ${
+                className={`rounded-lg bg-[#080b09] border border-white/[0.08] hover:border-[#94CB25]/45 p-3.5 space-y-3 transition ${
                   isWithdrawn ? 'opacity-60' : ''
                 }`}
               >
-                <div className="p-4 space-y-3.5">
-                  <div className="flex items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {c.crest_url ? (
-                        <img
-                          src={c.crest_url}
-                          alt={c.name_ar}
-                          className="w-14 h-14 rounded-2xl object-cover bg-black border-2 border-[#94CB25]/45 shadow-[0_0_14px_rgba(148,203,37,0.18)] shrink-0"
-                        />
-                      ) : (
-                        <div className="w-14 h-14 rounded-2xl bg-[#111811] border-2 border-[#94CB25]/35 flex items-center justify-center text-[#94CB25] shadow-[0_0_14px_rgba(148,203,37,0.12)] shrink-0">
-                          <Shield className="w-6 h-6" />
-                        </div>
-                      )}
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-black text-[15px] text-white truncate">
-                            {c.name_ar}
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {c.crest_url ? (
+                      <img
+                        src={c.crest_url}
+                        alt={c.name_ar}
+                        className="w-11 h-11 rounded-lg object-cover bg-black border border-white/10 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-lg bg-[#111512] border border-white/10 flex items-center justify-center text-[#94CB25] shrink-0">
+                        <Shield className="w-5 h-5" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-black text-sm text-white truncate">{c.name_ar}</span>
+                        {isWithdrawn ? (
+                          <span className="px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 text-[10px] font-bold">
+                            منسحب
                           </span>
-                          {isWithdrawn ? (
-                            <span className="px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 text-[10px] font-bold">
-                              منسحب
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="text-[11px] font-bold text-[#a1a8b0] truncate">
-                          {c.city} • {c.stadium_name}
-                        </div>
+                        ) : null}
+                      </div>
+                      <div className="text-[11px] text-[#6c737c] truncate">
+                        {c.city} • {c.stadium_name}
                       </div>
                     </div>
-
-                    <div className="w-11 h-11 rounded-full border-2 border-[#94CB25]/70 bg-black/70 flex flex-col items-center justify-center shrink-0">
-                      <span className="text-xs font-black text-white leading-none tabular-nums">
-                        {isWithdrawn ? '—' : `#${c.rank_order}`}
-                      </span>
-                      <span className="text-[9px] font-bold text-[#94CB25] mt-0.5 tabular-nums">
-                        {c.points} ن
-                      </span>
-                    </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-black/70 border border-white/[0.07] p-2.5 text-center text-[11px]">
-                    <div>
-                      <div className="text-[#6c737c] text-[10px] font-bold">القائمة</div>
-                      <div className="font-black text-[#94CB25] tabular-nums">{squadCount} / 20</div>
+                  <div className="px-2 py-1 rounded bg-[#050706] border border-white/[0.08] text-center shrink-0">
+                    <div className="text-xs font-black text-white tabular-nums">
+                      {isWithdrawn ? '—' : `#${c.rank_order}`}
                     </div>
-                    <div>
-                      <div className="text-[#6c737c] text-[10px] font-bold">النقاط</div>
-                      <div className="font-black text-white tabular-nums">{c.points}</div>
+                    <div className="text-[10px] font-bold text-[#94CB25] tabular-nums">
+                      {c.points} ن
                     </div>
-                    <div>
-                      <div className="text-[#6c737c] text-[10px] font-bold">القيمة</div>
-                      <div className="font-black text-white truncate">{c.market_value}</div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/[0.08] text-xs">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveView({ mode: 'edit', clubId: c.id, section: 'players' })
-                      }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-[#94CB25] text-black font-black hover:brightness-110 transition cursor-pointer"
-                    >
-                      <Users className="w-3.5 h-3.5" />
-                      <span>لاعبو النادي ({squadCount}/20)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveView({ mode: 'edit', clubId: c.id, section: 'info' })
-                      }
-                      className="inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-white/[0.07] hover:bg-white/15 font-extrabold text-white transition cursor-pointer"
-                      title="تعديل بيانات النادي"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      <span>تعديل</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void toggleClubActive(c)}
-                      className="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-amber-400/15 text-amber-300 flex items-center justify-center cursor-pointer"
-                      title={isWithdrawn ? 'استعادة للدوري' : 'أرشفة كفريق منسحب'}
-                    >
-                      {isWithdrawn ? (
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      ) : (
-                        <Archive className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setDeleteTarget(c)}
-                      className="w-9 h-9 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 flex items-center justify-center cursor-pointer"
-                      title="حذف النادي"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
                   </div>
                 </div>
-                <div className="h-[2.5px] w-3/5 mx-auto rounded-t-full bg-[#94CB25]/75 group-hover:bg-[#94CB25] shadow-[0_0_12px_rgba(148,203,37,0.7)] transition" />
+
+                <div className="grid grid-cols-3 gap-2 rounded-md bg-[#050706] border border-white/[0.06] p-2 text-center text-[11px]">
+                  <div>
+                    <div className="text-[#6c737c] text-[10px] font-bold">القائمة</div>
+                    <div className="font-black text-[#94CB25] tabular-nums">{squadCount} / 20</div>
+                  </div>
+                  <div>
+                    <div className="text-[#6c737c] text-[10px] font-bold">النقاط</div>
+                    <div className="font-black text-white tabular-nums">{c.points}</div>
+                  </div>
+                  <div>
+                    <div className="text-[#6c737c] text-[10px] font-bold">القيمة</div>
+                    <div className="font-black text-white truncate">{c.market_value}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-1 border-t border-white/[0.06] text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveView({ mode: 'edit', clubId: c.id, section: 'players' })
+                    }
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md bg-[#94CB25] text-black font-black hover:brightness-110 transition cursor-pointer"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>لاعبو النادي ({squadCount}/20)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveView({ mode: 'edit', clubId: c.id, section: 'info' })
+                    }
+                    className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md bg-white/[0.06] hover:bg-white/12 font-bold text-white transition cursor-pointer"
+                    title="تعديل بيانات النادي"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>تعديل</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void toggleClubActive(c)}
+                    className="w-8 h-8 rounded-md bg-white/[0.04] hover:bg-amber-400/15 text-amber-300 flex items-center justify-center cursor-pointer"
+                    title={isWithdrawn ? 'استعادة للدوري' : 'أرشفة كفريق منسحب'}
+                  >
+                    {isWithdrawn ? (
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    ) : (
+                      <Archive className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setDeleteTarget(c)}
+                    className="w-8 h-8 rounded-md bg-red-500/10 hover:bg-red-500/20 text-red-400 flex items-center justify-center cursor-pointer"
+                    title="حذف النادي"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             );
           })}

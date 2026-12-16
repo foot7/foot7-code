@@ -138,15 +138,13 @@ export function StandingsAndMatchesTab({
 
   return (
     <section className="space-y-4">
-      {/* Unified Header */}
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
+      {/* Compact System Header */}
+      <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-3.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#94CB25]/15 border border-[#94CB25]/35 flex items-center justify-center text-[#94CB25]">
-            <Trophy className="w-4 h-4" />
-          </div>
+          <Trophy className="w-4 h-4 text-[#94CB25] shrink-0" />
           <div>
-            <h2 className="text-sm font-black text-white">جدول الترتيب والإحصائيات ({activeCount} فريق)</h2>
-            <p className="text-[11px] text-[#a1a8b0]">
+            <h1 className="text-sm font-black text-white">جدول الترتيب والإحصائيات ({activeCount} فريق)</h1>
+            <p className="text-[11px] text-[#6c737c] mt-0.5">
               إدارة ترتيب الأندية والهدافين وصناعة اللعب المعروضة في شاشة الجدول
             </p>
           </div>
@@ -156,7 +154,7 @@ export function StandingsAndMatchesTab({
           type="button"
           disabled={busy}
           onClick={onPurgeCache}
-          className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-[11px] font-bold text-[#d1d5db] cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] font-bold text-[#d1d5db] cursor-pointer"
           title="تحديث فوري للكاش على التطبيق"
         >
           <RefreshCw className="w-3.5 h-3.5 text-[#94CB25]" />
@@ -166,13 +164,13 @@ export function StandingsAndMatchesTab({
 
       <div className="space-y-4">
         {/* Standings Controls & Recalculation */}
-        <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-black text-white flex items-center gap-1.5">
               <Trophy className="w-4 h-4 text-[#94CB25]" />
               <span>ترتيب أندية الدوري ({sortedClubs.length})</span>
             </span>
-            <span className="text-[#a1a8b0]">نطاقات الفرز:</span>
+            <span className="text-[#6c737c]">نطاقات الفرز:</span>
             <label className="inline-flex items-center gap-1.5">
               <span className="text-[#94CB25] font-bold">متأهل</span>
               <input
@@ -181,7 +179,7 @@ export function StandingsAndMatchesTab({
                 max={20}
                 value={qualifyCount}
                 onChange={(e) => setQualifyCount(Math.max(0, Number(e.target.value) || 0))}
-                className="w-12 h-7 rounded-lg bg-black border border-white/15 text-center font-black"
+                className="w-12 h-7 rounded-md bg-[#050706] border border-white/15 text-center font-black"
               />
             </label>
             <label className="inline-flex items-center gap-1.5">
@@ -192,7 +190,7 @@ export function StandingsAndMatchesTab({
                 max={20}
                 value={playoffCount}
                 onChange={(e) => setPlayoffCount(Math.max(0, Number(e.target.value) || 0))}
-                className="w-12 h-7 rounded-lg bg-black border border-white/15 text-center font-black"
+                className="w-12 h-7 rounded-md bg-[#050706] border border-white/15 text-center font-black"
               />
             </label>
           </div>
@@ -202,10 +200,10 @@ export function StandingsAndMatchesTab({
               <button
                 type="button"
                 onClick={() => setShowWithdrawn((v) => !v)}
-                className={`px-3 h-8 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                className={`px-3 h-8 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
                   showWithdrawn
                     ? 'bg-amber-400/15 border-amber-400/40 text-amber-300'
-                    : 'bg-black border-white/10 text-[#a1a8b0] hover:text-white'
+                    : 'bg-[#050706] border-white/[0.08] text-[#a1a8b0] hover:text-white'
                 }`}
               >
                 {showWithdrawn
@@ -224,7 +222,7 @@ export function StandingsAndMatchesTab({
                   playoffCount
                 })
               }
-              className="flex items-center gap-1.5 px-3.5 h-8 rounded-xl bg-[#94CB25] text-black font-black cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 h-8 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>فرز الترتيب تلقائياً</span>
@@ -241,20 +239,20 @@ export function StandingsAndMatchesTab({
               return (
                 <div
                   key={`st-mob-${c.id}`}
-                  className={`rounded-2xl bg-[#0b0d0b] border border-white/10 p-3.5 space-y-2.5 ${
+                  className={`rounded-lg bg-[#080b09] border border-white/[0.08] p-3 space-y-2.5 ${
                     isWithdrawn ? 'opacity-60' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-xs font-black text-[#94CB25] shrink-0">
+                      <span className="w-7 h-7 rounded-md bg-white/[0.06] flex items-center justify-center text-xs font-black text-[#94CB25] shrink-0">
                         {isWithdrawn ? '—' : c.rank_order}
                       </span>
                       {c.crest_url ? (
                         <img
                           src={c.crest_url}
                           alt={c.name_ar}
-                          className="w-8 h-8 rounded-lg object-cover bg-black shrink-0"
+                          className="w-8 h-8 rounded-md object-cover bg-black shrink-0"
                         />
                       ) : null}
                       <div className="min-w-0">
@@ -275,13 +273,13 @@ export function StandingsAndMatchesTab({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => adjustPoints(c, 3, 1, 1)}
-                        className="px-2.5 py-1 rounded-lg bg-[#94CB25] text-black font-black text-[11px]"
+                        className="px-2.5 py-1 rounded-md bg-[#94CB25] text-black font-black text-[11px]"
                       >
                         +3 ف
                       </button>
@@ -289,7 +287,7 @@ export function StandingsAndMatchesTab({
                         type="button"
                         disabled={busy}
                         onClick={() => adjustPoints(c, 1, 1, 0)}
-                        className="px-2.5 py-1 rounded-lg bg-white/10 font-bold text-[11px]"
+                        className="px-2.5 py-1 rounded-md bg-white/10 font-bold text-[11px]"
                       >
                         +1 ت
                       </button>
@@ -297,7 +295,7 @@ export function StandingsAndMatchesTab({
                         type="button"
                         disabled={busy}
                         onClick={() => adjustPoints(c, 0, 1, 0)}
-                        className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-bold text-[11px] text-[#a1a8b0]"
+                        className="px-2.5 py-1 rounded-md bg-white/5 border border-white/10 font-bold text-[11px] text-[#a1a8b0]"
                       >
                         +0 خ
                       </button>
@@ -305,7 +303,7 @@ export function StandingsAndMatchesTab({
                     <button
                       type="button"
                       onClick={() => onOpenClubEditor(c.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-xs font-bold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 text-xs font-bold"
                     >
                       <Pencil className="w-3 h-3" />
                       <span>إدارة</span>
@@ -316,10 +314,10 @@ export function StandingsAndMatchesTab({
             })}
           </div>
 
-          {/* Desktop Standings Table (Simplified & High-Clarity) */}
-          <div className="hidden md:block rounded-[20px] bg-gradient-to-b from-[#0b120d] to-[#070a08] border border-white/[0.11] overflow-x-auto shadow-lg">
+          {/* Desktop Standings Table (System Table Style) */}
+          <div className="hidden md:block rounded-lg bg-[#080b09] border border-white/[0.08] overflow-x-auto">
             <table className="w-full text-xs text-right min-w-[640px]">
-              <thead className="bg-[#0e1510] text-[#a1a8b0] border-b border-white/[0.08]">
+              <thead className="bg-[#0b0f0c] text-[#a1a8b0] border-b border-white/[0.08]">
                 <tr>
                   <th className="p-3.5 w-12 text-center">#</th>
                   <th className="p-3.5">النادي</th>
@@ -483,32 +481,32 @@ export function StandingsAndMatchesTab({
           </div>
         </div>
 
-        {/* League Top Scorers & Top Assists (Mirrored directly in Mobile Table Tab) */}
+        {/* League Top Scorers & Top Assists System Panels */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 text-xs">
-          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-black text-white flex items-center gap-2 text-sm">
+          <div className="rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
+            <div className="px-4 py-3 bg-[#0b0f0c] border-b border-white/[0.08] flex items-center justify-between">
+              <h3 className="font-black text-white flex items-center gap-2 text-xs">
                 <Goal className="w-4 h-4 text-[#94CB25]" />
                 <span>الهدافون ({topScorers.length})</span>
               </h3>
-              <span className="text-[11px] text-[#a1a8b0]">لاعبو أندية الدوري فقط</span>
+              <span className="text-[11px] text-[#6c737c]">لاعبو أندية الدوري فقط</span>
             </div>
 
             {topScorers.length === 0 ? (
-              <div className="rounded-xl bg-black/50 border border-white/[0.06] p-5 text-center text-[#a1a8b0]">
+              <div className="p-6 text-center text-[#6c737c]">
                 لا يوجد لاعبون مسجلون في أندية الدوري بعد
               </div>
             ) : (
-              <div className="space-y-1.5">
+              <div className="divide-y divide-white/[0.06]">
                 {topScorers.map((p, idx) => (
                   <div
                     key={`scorer-${p.id}`}
-                    className="rounded-xl bg-black/65 border border-white/[0.08] px-3 py-2 flex items-center justify-between gap-2"
+                    className="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-white/[0.025] transition"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${
-                          idx === 0 ? 'bg-[#94CB25] text-black' : 'bg-white/10 text-white'
+                        className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 tabular-nums ${
+                          idx === 0 ? 'bg-[#94CB25] text-black' : 'bg-white/[0.07] text-white'
                         }`}
                       >
                         {idx + 1}
@@ -518,7 +516,7 @@ export function StandingsAndMatchesTab({
                         <button
                           type="button"
                           onClick={() => p.club_id && onOpenClubEditor(p.club_id)}
-                          className="text-[10.5px] font-bold text-[#a1a8b0] hover:text-[#94CB25] truncate cursor-pointer"
+                          className="text-[10.5px] font-bold text-[#6c737c] hover:text-[#94CB25] truncate cursor-pointer"
                         >
                           {(p.club_id ? clubNameById.get(p.club_id) : null) || p.club_name || 'نادٍ'} •{' '}
                           {p.pos_title}
@@ -527,14 +525,14 @@ export function StandingsAndMatchesTab({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="px-2 py-1 rounded-lg bg-[#94CB25]/15 text-[#94CB25] font-black tabular-nums">
+                      <span className="px-2 py-0.5 rounded bg-[#94CB25]/12 border border-[#94CB25]/30 text-[#94CB25] font-black tabular-nums">
                         {p.goals} هدف
                       </span>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void bumpLeaderStat(p, 'goals', 1)}
-                        className="w-7 h-7 rounded-lg bg-white/10 hover:bg-[#94CB25] hover:text-black flex items-center justify-center font-black transition cursor-pointer"
+                        className="w-7 h-7 rounded-md bg-white/[0.06] hover:bg-[#94CB25] hover:text-black flex items-center justify-center font-black transition cursor-pointer"
                         title="إضافة هدف"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -546,30 +544,30 @@ export function StandingsAndMatchesTab({
             )}
           </div>
 
-          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-black text-white flex items-center gap-2 text-sm">
+          <div className="rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
+            <div className="px-4 py-3 bg-[#0b0f0c] border-b border-white/[0.08] flex items-center justify-between">
+              <h3 className="font-black text-white flex items-center gap-2 text-xs">
                 <Award className="w-4 h-4 text-[#94CB25]" />
                 <span>صناعة اللعب ({topAssists.length})</span>
               </h3>
-              <span className="text-[11px] text-[#a1a8b0]">لاعبو أندية الدوري فقط</span>
+              <span className="text-[11px] text-[#6c737c]">لاعبو أندية الدوري فقط</span>
             </div>
 
             {topAssists.length === 0 ? (
-              <div className="rounded-xl bg-black/50 border border-white/[0.06] p-5 text-center text-[#a1a8b0]">
+              <div className="p-6 text-center text-[#6c737c]">
                 لا يوجد لاعبون مسجلون في أندية الدوري بعد
               </div>
             ) : (
-              <div className="space-y-1.5">
+              <div className="divide-y divide-white/[0.06]">
                 {topAssists.map((p, idx) => (
                   <div
                     key={`assist-${p.id}`}
-                    className="rounded-xl bg-black/65 border border-white/[0.08] px-3 py-2 flex items-center justify-between gap-2"
+                    className="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-white/[0.025] transition"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${
-                          idx === 0 ? 'bg-[#94CB25] text-black' : 'bg-white/10 text-white'
+                        className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 tabular-nums ${
+                          idx === 0 ? 'bg-[#94CB25] text-black' : 'bg-white/[0.07] text-white'
                         }`}
                       >
                         {idx + 1}
@@ -579,7 +577,7 @@ export function StandingsAndMatchesTab({
                         <button
                           type="button"
                           onClick={() => p.club_id && onOpenClubEditor(p.club_id)}
-                          className="text-[10.5px] font-bold text-[#a1a8b0] hover:text-[#94CB25] truncate cursor-pointer"
+                          className="text-[10.5px] font-bold text-[#6c737c] hover:text-[#94CB25] truncate cursor-pointer"
                         >
                           {(p.club_id ? clubNameById.get(p.club_id) : null) || p.club_name || 'نادٍ'} •{' '}
                           {p.pos_title}
@@ -588,14 +586,14 @@ export function StandingsAndMatchesTab({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="px-2 py-1 rounded-lg bg-[#94CB25]/15 text-[#94CB25] font-black tabular-nums">
+                      <span className="px-2 py-0.5 rounded bg-[#94CB25]/12 border border-[#94CB25]/30 text-[#94CB25] font-black tabular-nums">
                         {p.assists} تمريرة
                       </span>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void bumpLeaderStat(p, 'assists', 1)}
-                        className="w-7 h-7 rounded-lg bg-white/10 hover:bg-[#94CB25] hover:text-black flex items-center justify-center font-black transition cursor-pointer"
+                        className="w-7 h-7 rounded-md bg-white/[0.06] hover:bg-[#94CB25] hover:text-black flex items-center justify-center font-black transition cursor-pointer"
                         title="إضافة تمريرة حاسمة"
                       >
                         <Plus className="w-3.5 h-3.5" />

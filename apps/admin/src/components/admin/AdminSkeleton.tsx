@@ -1,51 +1,44 @@
 export function AdminSkeleton() {
   return (
-    <div className="min-h-screen bg-[#030504] text-white flex flex-col overflow-x-clip" dir="rtl">
-      <header className="bg-[#080b09] border-b border-white/[0.08]">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="h-6 w-28 rounded-md bg-white/10 animate-pulse" />
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-white/5 animate-pulse" />
-              <div className="w-16 h-9 rounded-xl bg-red-500/10 animate-pulse" />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {[0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className={`h-10 rounded-xl animate-pulse ${
-                  i === 0 ? 'bg-[#94CB25]/25' : 'bg-white/5'
-                }`}
-              />
-            ))}
-          </div>
+    <div className="min-h-screen bg-[#050706] text-white flex overflow-x-clip" dir="rtl">
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col border-l border-white/[0.08] bg-[#080b09]">
+        <div className="h-14 px-4 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="h-5 w-24 rounded bg-white/10 animate-pulse" />
+          <div className="h-4 w-12 rounded bg-[#94CB25]/20 animate-pulse" />
         </div>
-      </header>
-
-      <main className="flex-1 w-full max-w-6xl mx-auto p-3 sm:p-6 space-y-4">
-        <div className="h-20 rounded-2xl bg-[#080b09] border border-white/[0.08] animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+        <div className="p-3 space-y-2 flex-1">
           {[0, 1, 2, 3].map((i) => (
             <div
               key={i}
-              className="rounded-[20px] bg-[#080b09] border border-white/10 overflow-hidden animate-pulse"
-            >
-              <div className="h-48 bg-white/[0.04]" />
-              <div className="p-3.5 space-y-2.5">
-                <div className="h-4 w-32 rounded bg-white/10" />
-                <div className="h-3 w-24 rounded bg-white/5" />
-                <div className="flex items-center justify-between pt-1">
-                  <div className="h-4 w-20 rounded bg-[#94CB25]/25" />
-                  <div className="w-9 h-9 rounded-full border-2 border-[#94CB25]/40" />
-                </div>
-              </div>
-              <div className="h-[2.5px] w-3/5 mx-auto bg-[#94CB25]/35" />
-            </div>
+              className={`h-9 rounded-lg animate-pulse ${
+                i === 0 ? 'bg-[#94CB25]/20' : 'bg-white/[0.04]'
+              }`}
+            />
           ))}
         </div>
-      </main>
+        <div className="p-3 border-t border-white/[0.08]">
+          <div className="h-16 rounded-lg bg-white/[0.04] animate-pulse" />
+        </div>
+      </aside>
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="h-14 border-b border-white/[0.08] bg-[#080b09] px-4 lg:px-6 flex items-center justify-between">
+          <div className="h-4 w-44 rounded bg-white/10 animate-pulse" />
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-24 rounded-lg bg-white/[0.05] animate-pulse" />
+            <div className="h-8 w-8 rounded-lg bg-white/[0.05] animate-pulse" />
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 lg:p-6 max-w-[1400px] w-full mx-auto space-y-4">
+          <div className="h-14 rounded-lg bg-[#080b09] border border-white/[0.08] animate-pulse" />
+          <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 space-y-3">
+            {[0, 1, 2, 3, 4].map((r) => (
+              <div key={r} className="h-10 rounded bg-white/[0.03] animate-pulse" />
+            ))}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

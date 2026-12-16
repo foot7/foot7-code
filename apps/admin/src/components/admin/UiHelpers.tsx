@@ -23,7 +23,7 @@ export function ConfirmModal({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-2xl bg-[#0b0d0b] border border-red-500/30 p-5 space-y-4 shadow-2xl">
+      <div className="w-full max-w-sm rounded-lg bg-[#080b09] border border-red-500/35 p-5 space-y-4 shadow-2xl">
         <div className="flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl bg-red-500/15 text-red-400 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-5 h-5" />

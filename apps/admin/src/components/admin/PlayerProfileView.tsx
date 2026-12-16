@@ -135,8 +135,8 @@ export function PlayerProfileView({
         </div>
       </div>
 
-      {/* Hero Profile Card */}
-      <div className="rounded-[20px] bg-gradient-to-b from-[#0b130e] via-[#080b09] to-[#050706] border border-white/[0.13] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+      {/* Hero Profile Panel */}
+      <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <PlayerAvatar player={player} size="lg" />
           <div className="space-y-1.5 min-w-0">
@@ -222,7 +222,7 @@ export function PlayerProfileView({
       </div>
 
       {/* Stats & Quick Adjustment */}
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-5 space-y-4">
+      <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-black text-white">الأرقام والتقييم</h3>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#a1a8b0]">

@@ -512,16 +512,16 @@ export function ClubEditorView({
   const isWithdrawn = club?.is_active === false;
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-3.5">
       {/* Top Page Bar */}
-      <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-extrabold text-white transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-extrabold text-white transition cursor-pointer shrink-0"
           >
-            <ArrowRight className="w-4 h-4 text-[#94CB25]" />
+            <ArrowRight className="w-3.5 h-3.5 text-[#94CB25]" />
             <span>العودة للأندية</span>
           </button>
 
@@ -529,19 +529,19 @@ export function ClubEditorView({
             <img
               src={crestUrl}
               alt={nameAr || 'شعار النادي'}
-              className="w-10 h-10 rounded-xl object-cover border border-white/15 bg-black shrink-0"
+              className="w-9 h-9 rounded-lg object-cover border border-white/10 bg-black shrink-0"
             />
           ) : (
-            <div className="w-10 h-10 rounded-xl bg-[#121612] border border-[#94CB25]/25 flex items-center justify-center text-[#94CB25] shrink-0">
-              <Shield className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-[#0f1310] border border-[#94CB25]/25 flex items-center justify-center text-[#94CB25] shrink-0">
+              <Shield className="w-4 h-4" />
             </div>
           )}
 
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-black text-white truncate">
-              {isEdit ? `صفحة النادي: ${club?.name_ar}` : 'صفحة إضافة نادٍ جديد'}
+            <h2 className="text-sm font-black text-white truncate">
+              {isEdit ? `ملف النادي: ${club?.name_ar}` : 'إضافة نادٍ جديد'}
             </h2>
-            <p className="text-[11px] text-[#a1a8b0] truncate">
+            <p className="text-[11px] text-[#6c737c] truncate">
               {isEdit
                 ? `${city} • المركز #${club?.rank_order} • ${club?.points} نقطة • ${clubPlayers.length} / 20 لاعب`
                 : 'إنشاء فريق جديد وربطه مباشرة بقائمة اللاعبين والجدول'}
@@ -556,7 +556,7 @@ export function ClubEditorView({
                 type="button"
                 disabled={busy}
                 onClick={() => onToggleActive(club)}
-                className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border text-xs font-extrabold transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg border text-xs font-extrabold transition cursor-pointer ${
                   isWithdrawn
                     ? 'bg-[#94CB25]/15 border-[#94CB25]/40 text-[#94CB25]'
                     : 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
@@ -572,39 +572,39 @@ export function ClubEditorView({
                 type="button"
                 disabled={busy}
                 onClick={() => onRequestDeleteClub(club)}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-red-500/10 border border-red-500/25 text-red-400 hover:bg-red-500/20 transition cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-red-500/10 border border-red-500/25 text-red-400 hover:bg-red-500/20 transition cursor-pointer"
                 title="حذف النادي"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             ) : null}
           </div>
         ) : null}
       </div>
 
-      {/* Live Club-to-Squad-to-Standings Summary Metrics (Edit mode) */}
+      {/* Unified Club Telemetry Strip (Edit mode) */}
       {isEdit && club ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-          <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
-            <div className="text-[#a1a8b0] text-[11px] font-bold">قائمة اللاعبين</div>
+        <div className="rounded-lg bg-[#080b09] border border-white/[0.08] grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-white/[0.07] text-xs">
+          <div className="px-3.5 py-2.5">
+            <div className="text-[#6c737c] text-[10.5px] font-bold">قائمة اللاعبين</div>
             <div className="text-lg font-black text-white mt-0.5 tabular-nums">
               {clubPlayers.length} <span className="text-[11px] text-[#94CB25]">/ 20 لاعب</span>
             </div>
           </div>
-          <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
-            <div className="text-[#a1a8b0] text-[11px] font-bold">أهداف لاعبي النادي</div>
+          <div className="px-3.5 py-2.5">
+            <div className="text-[#6c737c] text-[10.5px] font-bold">أهداف لاعبي النادي</div>
             <div className="text-lg font-black text-[#94CB25] mt-0.5 tabular-nums">
               {squadGoals}
             </div>
           </div>
-          <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
-            <div className="text-[#a1a8b0] text-[11px] font-bold">متوسط تقييم الفريق</div>
+          <div className="px-3.5 py-2.5">
+            <div className="text-[#6c737c] text-[10.5px] font-bold">متوسط تقييم الفريق</div>
             <div className="text-lg font-black text-white mt-0.5 tabular-nums">
               {avgSquadRating ? `${avgSquadRating} / 10` : '—'}
             </div>
           </div>
-          <div className="rounded-xl bg-[#0b0d0b] border border-white/10 p-3">
-            <div className="text-[#a1a8b0] text-[11px] font-bold">المركز والنقاط</div>
+          <div className="px-3.5 py-2.5">
+            <div className="text-[#6c737c] text-[10.5px] font-bold">المركز والنقاط</div>
             <div className="text-lg font-black text-white mt-0.5 tabular-nums">
               #{club.rank_order}{' '}
               <span className="text-[11px] text-[#94CB25]">({club.points} ن)</span>
@@ -615,7 +615,7 @@ export function ClubEditorView({
 
       {/* Section Tabs (Edit Mode) */}
       {isEdit ? (
-        <div className="flex flex-wrap gap-1.5 bg-[#0b0d0b] p-1.5 rounded-2xl border border-white/10 text-xs">
+        <div className="flex flex-wrap gap-1 bg-[#080b09] p-1 rounded-lg border border-white/[0.08] text-xs">
           {[
             { k: 'info' as const, l: 'البيانات والترتيب' },
             { k: 'players' as const, l: `اللاعبون والانتقالات (${clubPlayers.length}/20)` },
@@ -626,10 +626,10 @@ export function ClubEditorView({
               key={t.k}
               type="button"
               onClick={() => setSection(t.k)}
-              className={`flex-1 min-w-[120px] h-9 px-3 rounded-xl font-extrabold transition cursor-pointer ${
+              className={`flex-1 min-w-[120px] h-8 px-3 rounded-md font-extrabold transition cursor-pointer ${
                 section === t.k
                   ? 'bg-[#94CB25] text-black'
-                  : 'text-[#a1a8b0] hover:text-white hover:bg-white/5'
+                  : 'text-[#a1a8b0] hover:text-white hover:bg-white/[0.04]'
               }`}
             >
               {t.l}
@@ -645,7 +645,7 @@ export function ClubEditorView({
             e.preventDefault();
             void submitClubForm(false);
           }}
-          className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 sm:p-5 space-y-5 text-xs"
+          className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 sm:p-5 space-y-5 text-xs"
         >
           <MediaUploadBox
             label="شعار النادي (اختياري)"
@@ -880,9 +880,9 @@ export function ClubEditorView({
 
       {/* Section: Club Squad & Player Transfers */}
       {isEdit && club && section === 'players' ? (
-        <div className="space-y-4 text-xs">
+        <div className="space-y-3.5 text-xs">
           {/* Full Page Integration + Quick Add + Pull Player */}
-          <div className="rounded-2xl bg-[#0b0d0b] border border-white/10 p-4 space-y-4">
+          <div className="rounded-lg bg-[#080b09] border border-white/[0.08] p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-black text-white flex items-center gap-2">
