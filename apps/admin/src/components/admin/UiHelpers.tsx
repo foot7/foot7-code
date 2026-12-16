@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { AlertTriangle, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { AlertTriangle, ImagePlus, Loader2, Minus, Plus, Trash2, X } from 'lucide-react';
 
 export function ConfirmModal({
   open,
@@ -158,6 +158,73 @@ export function MediaUploadBox({
           </button>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** Shared compact +/- stepper used for deducting and adding points, goal diff, goals, and assists. */
+export function QuickStatStepper({
+  valueLabel,
+  onDecrement,
+  onIncrement,
+  disableDecrement = false,
+  disabled = false,
+  decTitle,
+  incTitle,
+  highlight = true,
+  size = 'md',
+  valueDir
+}: {
+  valueLabel: ReactNode;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  disableDecrement?: boolean;
+  disabled?: boolean;
+  decTitle: string;
+  incTitle: string;
+  highlight?: boolean;
+  size?: 'sm' | 'md';
+  valueDir?: 'ltr' | 'rtl';
+}) {
+  const btnCls = size === 'sm' ? 'w-6 h-6 rounded' : 'w-7 h-7 rounded-md';
+  const iconCls = size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5';
+  const valCls =
+    size === 'sm' ? 'min-w-6 h-6 px-1.5 text-[10.5px] rounded' : 'min-w-10 h-7 px-2 text-[11px] rounded-md';
+
+  return (
+    <div className="inline-flex items-center gap-1 shrink-0">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onIncrement}
+        title={incTitle}
+        aria-label={incTitle}
+        className={`${btnCls} bg-[#94CB25]/12 hover:bg-[#94CB25] text-[#94CB25] hover:text-black border border-[#94CB25]/30 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center transition cursor-pointer`}
+      >
+        <Plus className={iconCls} />
+      </button>
+
+      <span
+        dir={valueDir}
+        className={`${valCls} border flex items-center justify-center font-black tabular-nums ${
+          highlight
+            ? 'bg-[#94CB25]/12 border-[#94CB25]/30 text-[#94CB25]'
+            : 'bg-white/[0.05] border-white/[0.08] text-white'
+        }`}
+      >
+        {valueLabel}
+      </span>
+
+      <button
+        type="button"
+        disabled={disabled || disableDecrement}
+        onClick={onDecrement}
+        title={decTitle}
+        aria-label={decTitle}
+        className={`${btnCls} bg-red-500/[0.08] hover:bg-red-500/25 text-red-300 border border-red-500/25 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center transition cursor-pointer`}
+      >
+        <Minus className={iconCls} />
+      </button>
     </div>
   );
 }

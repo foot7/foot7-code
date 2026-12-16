@@ -32,7 +32,7 @@ import {
   findNextAvailableShirt,
   POSITION_DEFAULTS
 } from './PlayerShared';
-import { ConfirmModal, MediaUploadBox } from './UiHelpers';
+import { ConfirmModal, MediaUploadBox, QuickStatStepper } from './UiHelpers';
 import type { MutateFn } from './shared';
 
 export type ClubEditorSection = 'info' | 'players' | 'album' | 'mgmt';
@@ -431,6 +431,28 @@ export function ClubEditorView({
     });
     if (out?.player) {
       setPlayers?.((prev) => prev.map((p) => (p.id === targetPlayer.id ? { ...p, ...out.player } : p)));
+    }
+  }
+
+  async function adjustSquadPlayerStat(
+    targetPlayer: Player,
+    field: 'goals' | 'assists',
+    delta: number
+  ) {
+    const nextVal = Math.max(0, targetPlayer[field] + delta);
+    const out = await apiMutate<{ player: Player }>('/api/admin/players', 'PATCH', {
+      id: targetPlayer.id,
+      [field]: nextVal
+    });
+    if (out?.player) {
+      setPlayers?.((prev) =>
+        prev.map((p) => (p.id === targetPlayer.id ? { ...p, ...out.player } : p))
+      );
+      notify(
+        field === 'goals'
+          ? `تم تحديث أهداف ${targetPlayer.name_ar} إلى ${nextVal}`
+          : `تم تحديث صناعة ${targetPlayer.name_ar} إلى ${nextVal}`
+      );
     }
   }
 
@@ -1077,6 +1099,38 @@ export function ClubEditorView({
                         : undefined
                     }
                     onToggleFeatured={() => void toggleClubPlayerFeatured(p)}
+                    extraMeta={
+                      <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+                        <div className="rounded-lg bg-black/55 border border-white/[0.07] px-2 py-1 flex items-center justify-between gap-1">
+                          <span className="font-bold text-[#a1a8b0]">أهداف</span>
+                          <QuickStatStepper
+                            size="sm"
+                            valueLabel={p.goals}
+                            onDecrement={() => void adjustSquadPlayerStat(p, 'goals', -1)}
+                            onIncrement={() => void adjustSquadPlayerStat(p, 'goals', 1)}
+                            disableDecrement={p.goals <= 0}
+                            disabled={busy}
+                            decTitle="خصم هدف"
+                            incTitle="إضافة هدف"
+                            highlight
+                          />
+                        </div>
+                        <div className="rounded-lg bg-black/55 border border-white/[0.07] px-2 py-1 flex items-center justify-between gap-1">
+                          <span className="font-bold text-[#a1a8b0]">أسيست</span>
+                          <QuickStatStepper
+                            size="sm"
+                            valueLabel={p.assists}
+                            onDecrement={() => void adjustSquadPlayerStat(p, 'assists', -1)}
+                            onIncrement={() => void adjustSquadPlayerStat(p, 'assists', 1)}
+                            disableDecrement={p.assists <= 0}
+                            disabled={busy}
+                            decTitle="خصم تمريرة"
+                            incTitle="إضافة تمريرة"
+                            highlight={false}
+                          />
+                        </div>
+                      </div>
+                    }
                     actions={
                       <>
                         {onOpenPlayerEditor ? (

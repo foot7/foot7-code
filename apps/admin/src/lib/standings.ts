@@ -14,12 +14,12 @@ const ARABIC_RANKS = [
   'العاشر'
 ];
 
-function parseGoalDiff(val: string): number {
+export function parseGoalDiff(val: string): number {
   const num = Number(String(val).replace(/[^\d-]/g, ''));
   return Number.isFinite(num) ? num : 0;
 }
 
-function formatGoalDiff(diff: number): string {
+export function formatGoalDiff(diff: number): string {
   if (diff > 0) return `+${diff}`;
   return String(diff);
 }

@@ -6,13 +6,14 @@ import {
   Award,
   Goal,
   Pencil,
-  Plus,
   RefreshCw,
   RotateCcw,
   Sparkles,
   Trophy
 } from 'lucide-react';
+import { formatGoalDiff, parseGoalDiff } from '@/lib/standings';
 import type { Club, LeagueStats, MatchRecord, Player } from '@/lib/types';
+import { QuickStatStepper } from './UiHelpers';
 import type { MutateFn } from './shared';
 
 interface StandingsAndMatchesTabProps {
@@ -96,15 +97,28 @@ export function StandingsAndMatchesTab({
   );
 
   async function adjustPoints(c: Club, deltaPoints: number, deltaPlayed: number, deltaWon: number) {
+    const nextPoints = Math.max(0, c.points + deltaPoints);
     const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'PATCH', {
       id: c.id,
-      points: Math.max(0, c.points + deltaPoints),
+      points: nextPoints,
       played: Math.max(0, c.played + deltaPlayed),
       won: Math.max(0, c.won + deltaWon)
     });
     if (out?.club) {
       setClubs((prev) => prev.map((item) => (item.id === c.id ? out.club : item)));
-      notify(`تم تحديث رصيد ${c.name_ar} وتفريغ كاش الترتيب`);
+      notify(`تم تحديث رصيد ${c.name_ar} (${nextPoints} ن) وتفريغ كاش الترتيب`);
+    }
+  }
+
+  async function adjustGoalDiff(c: Club, delta: number) {
+    const nextDiff = formatGoalDiff(parseGoalDiff(c.goal_diff) + delta);
+    const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'PATCH', {
+      id: c.id,
+      goal_diff: nextDiff
+    });
+    if (out?.club) {
+      setClubs((prev) => prev.map((item) => (item.id === c.id ? out.club : item)));
+      notify(`تم تحديث فارق أهداف ${c.name_ar} إلى ${nextDiff}`);
     }
   }
 
@@ -273,13 +287,42 @@ export function StandingsAndMatchesTab({
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div className="rounded-md bg-[#050706] border border-white/[0.06] p-2 flex flex-col items-center gap-1.5">
+                      <span className="text-[10px] font-bold text-[#a1a8b0]">النقاط</span>
+                      <QuickStatStepper
+                        valueLabel={c.points}
+                        onDecrement={() => void adjustPoints(c, -1, 0, 0)}
+                        onIncrement={() => void adjustPoints(c, 1, 0, 0)}
+                        disableDecrement={c.points <= 0}
+                        disabled={busy}
+                        decTitle="خصم نقطة"
+                        incTitle="إضافة نقطة"
+                        highlight
+                      />
+                    </div>
+                    <div className="rounded-md bg-[#050706] border border-white/[0.06] p-2 flex flex-col items-center gap-1.5">
+                      <span className="text-[10px] font-bold text-[#a1a8b0]">فارق الأهداف (+/-)</span>
+                      <QuickStatStepper
+                        valueLabel={c.goal_diff}
+                        valueDir="ltr"
+                        onDecrement={() => void adjustGoalDiff(c, -1)}
+                        onIncrement={() => void adjustGoalDiff(c, 1)}
+                        disabled={busy}
+                        decTitle="خصم هدف من الفارق"
+                        incTitle="إضافة هدف للفارق"
+                        highlight={false}
+                      />
+                    </div>
+                  </div>
+
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => adjustPoints(c, 3, 1, 1)}
-                        className="h-8 px-3 rounded-md bg-[#94CB25] text-black font-black text-[11px] cursor-pointer"
+                        className="h-8 px-2.5 rounded-md bg-[#94CB25] text-black font-black text-[11px] cursor-pointer"
                       >
                         +3 ف
                       </button>
@@ -287,7 +330,7 @@ export function StandingsAndMatchesTab({
                         type="button"
                         disabled={busy}
                         onClick={() => adjustPoints(c, 1, 1, 0)}
-                        className="h-8 px-3 rounded-md bg-white/10 font-bold text-[11px] cursor-pointer"
+                        className="h-8 px-2.5 rounded-md bg-white/10 font-bold text-[11px] cursor-pointer"
                       >
                         +1 ت
                       </button>
@@ -295,9 +338,18 @@ export function StandingsAndMatchesTab({
                         type="button"
                         disabled={busy}
                         onClick={() => adjustPoints(c, 0, 1, 0)}
-                        className="h-8 px-3 rounded-md bg-white/5 border border-white/10 font-bold text-[11px] text-[#a1a8b0] cursor-pointer"
+                        className="h-8 px-2.5 rounded-md bg-white/5 border border-white/10 font-bold text-[11px] text-[#a1a8b0] cursor-pointer"
                       >
                         +0 خ
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || c.points <= 0}
+                        onClick={() => adjustPoints(c, -3, 0, 0)}
+                        title="خصم 3 نقاط"
+                        className="h-8 px-2.5 rounded-md bg-red-500/12 border border-red-500/25 font-black text-[11px] text-red-300 disabled:opacity-30 cursor-pointer"
+                      >
+                        -3 ن
                       </button>
                     </div>
                     <button
@@ -390,8 +442,19 @@ export function StandingsAndMatchesTab({
                         <td className="p-3.5 text-center font-bold text-[#d1d5db] tabular-nums">
                           {c.played}
                         </td>
-                        <td className="p-3.5 text-center font-black text-[#94CB25]" dir="ltr">
-                          {c.goal_diff}
+                        <td className="p-3.5 text-center">
+                          <div className="flex justify-center">
+                            <QuickStatStepper
+                              valueLabel={c.goal_diff}
+                              valueDir="ltr"
+                              onDecrement={() => void adjustGoalDiff(c, -1)}
+                              onIncrement={() => void adjustGoalDiff(c, 1)}
+                              disabled={busy}
+                              decTitle="خصم هدف من الفارق"
+                              incTitle="إضافة هدف للفارق"
+                              highlight={false}
+                            />
+                          </div>
                         </td>
                         <td className="p-3.5 text-center">
                           <span
@@ -411,66 +474,80 @@ export function StandingsAndMatchesTab({
                           </span>
                         </td>
                         <td className="p-3.5 text-center">
-                          <span
-                            className={`inline-flex min-w-9 h-7 px-2.5 rounded-lg items-center justify-center font-black tabular-nums ${
-                              isLeader
-                                ? 'bg-[#94CB25]/20 border border-[#94CB25]/50 text-[#94CB25]'
-                                : 'bg-white/[0.06] text-white'
-                            }`}
-                          >
-                            {c.points}
-                          </span>
+                          <div className="flex justify-center">
+                            <QuickStatStepper
+                              valueLabel={c.points}
+                              onDecrement={() => void adjustPoints(c, -1, 0, 0)}
+                              onIncrement={() => void adjustPoints(c, 1, 0, 0)}
+                              disableDecrement={c.points <= 0}
+                              disabled={busy}
+                              decTitle="خصم نقطة"
+                              incTitle="إضافة نقطة"
+                              highlight={isLeader}
+                            />
+                          </div>
                         </td>
-                        <td className="p-3.5 flex items-center gap-1">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => adjustPoints(c, 3, 1, 1)}
-                            className="px-2 py-1 rounded-lg bg-[#94CB25] text-black font-black text-[11px] cursor-pointer"
-                          >
-                            +3 ف
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => adjustPoints(c, 1, 1, 0)}
-                            className="px-2 py-1 rounded-lg bg-white/10 font-bold text-[11px] cursor-pointer"
-                          >
-                            +1 ت
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => adjustPoints(c, 0, 1, 0)}
-                            className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 font-bold text-[11px] text-[#a1a8b0] cursor-pointer"
-                          >
-                            +0 خ
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => toggleClubActive(c)}
-                            className={`p-1.5 rounded-lg cursor-pointer ${
-                              isWithdrawn
-                                ? 'bg-[#94CB25]/15 text-[#94CB25]'
-                                : 'bg-white/5 text-amber-300 hover:bg-amber-400/15'
-                            }`}
-                            title={isWithdrawn ? 'استعادة للدوري' : 'أرشفة كفريق منسحب'}
-                          >
-                            {isWithdrawn ? (
-                              <RotateCcw className="w-3.5 h-3.5" />
-                            ) : (
-                              <Archive className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onOpenClubEditor(c.id)}
-                            className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-[#94CB25] hover:text-black cursor-pointer"
-                            title="تعديل النادي ولاعبيه"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
+                        <td className="p-3.5">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => adjustPoints(c, 3, 1, 1)}
+                              className="px-2 py-1 rounded-lg bg-[#94CB25] text-black font-black text-[11px] cursor-pointer"
+                            >
+                              +3 ف
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => adjustPoints(c, 1, 1, 0)}
+                              className="px-2 py-1 rounded-lg bg-white/10 font-bold text-[11px] cursor-pointer"
+                            >
+                              +1 ت
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => adjustPoints(c, 0, 1, 0)}
+                              className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 font-bold text-[11px] text-[#a1a8b0] cursor-pointer"
+                            >
+                              +0 خ
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy || c.points <= 0}
+                              onClick={() => adjustPoints(c, -3, 0, 0)}
+                              className="px-2 py-1 rounded-lg bg-red-500/12 border border-red-500/25 font-black text-[11px] text-red-300 hover:bg-red-500/20 disabled:opacity-30 cursor-pointer"
+                              title="خصم 3 نقاط"
+                            >
+                              -3 ن
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => toggleClubActive(c)}
+                              className={`p-1.5 rounded-lg cursor-pointer ${
+                                isWithdrawn
+                                  ? 'bg-[#94CB25]/15 text-[#94CB25]'
+                                  : 'bg-white/5 text-amber-300 hover:bg-amber-400/15'
+                              }`}
+                              title={isWithdrawn ? 'استعادة للدوري' : 'أرشفة كفريق منسحب'}
+                            >
+                              {isWithdrawn ? (
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              ) : (
+                                <Archive className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onOpenClubEditor(c.id)}
+                              className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-[#94CB25] hover:text-black cursor-pointer"
+                              title="تعديل النادي ولاعبيه"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -524,20 +601,16 @@ export function StandingsAndMatchesTab({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="px-2 py-0.5 rounded bg-[#94CB25]/12 border border-[#94CB25]/30 text-[#94CB25] font-black tabular-nums">
-                        {p.goals} هدف
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void bumpLeaderStat(p, 'goals', 1)}
-                        className="w-7 h-7 rounded-md bg-white/[0.06] hover:bg-[#94CB25] hover:text-black flex items-center justify-center font-black transition cursor-pointer"
-                        title="إضافة هدف"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <QuickStatStepper
+                      valueLabel={`${p.goals} هدف`}
+                      onDecrement={() => void bumpLeaderStat(p, 'goals', -1)}
+                      onIncrement={() => void bumpLeaderStat(p, 'goals', 1)}
+                      disableDecrement={p.goals <= 0}
+                      disabled={busy}
+                      decTitle={`خصم هدف من ${p.name_ar}`}
+                      incTitle={`إضافة هدف إلى ${p.name_ar}`}
+                      highlight
+                    />
                   </div>
                 ))}
               </div>
@@ -585,20 +658,16 @@ export function StandingsAndMatchesTab({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="px-2 py-0.5 rounded bg-[#94CB25]/12 border border-[#94CB25]/30 text-[#94CB25] font-black tabular-nums">
-                        {p.assists} تمريرة
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void bumpLeaderStat(p, 'assists', 1)}
-                        className="w-7 h-7 rounded-md bg-white/[0.06] hover:bg-[#94CB25] hover:text-black flex items-center justify-center font-black transition cursor-pointer"
-                        title="إضافة تمريرة حاسمة"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <QuickStatStepper
+                      valueLabel={`${p.assists} تمريرة`}
+                      onDecrement={() => void bumpLeaderStat(p, 'assists', -1)}
+                      onIncrement={() => void bumpLeaderStat(p, 'assists', 1)}
+                      disableDecrement={p.assists <= 0}
+                      disabled={busy}
+                      decTitle={`خصم تمريرة من ${p.name_ar}`}
+                      incTitle={`إضافة تمريرة إلى ${p.name_ar}`}
+                      highlight
+                    />
                   </div>
                 ))}
               </div>
