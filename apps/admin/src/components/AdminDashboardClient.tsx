@@ -522,7 +522,7 @@ export default function AdminDashboardClient({
         </header>
 
         {/* Mobile Quick Module Switcher (under header on small screens) */}
-        <div className="lg:hidden border-b border-white/[0.08] bg-[#070908] px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="lg:hidden border-b border-white/[0.08] bg-[#070908] px-3 py-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
@@ -530,16 +530,16 @@ export default function AdminDashboardClient({
                 key={`mob-${tab.key}`}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`h-8 px-3 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition cursor-pointer ${
+                className={`h-8 px-2.5 rounded-lg text-[11px] font-extrabold flex items-center justify-between gap-1 border transition cursor-pointer ${
                   isActive
                     ? 'bg-[#94CB25] text-black border-[#94CB25]'
                     : 'bg-[#0b0e0c] text-[#a1a8b0] border-white/[0.08]'
                 }`}
               >
-                <span>{tab.label}</span>
+                <span className="truncate">{tab.label}</span>
                 {tab.badge !== undefined ? (
                   <span
-                    className={`px-1 rounded text-[9.5px] font-black tabular-nums ${
+                    className={`px-1 rounded text-[9.5px] font-black tabular-nums shrink-0 ${
                       isActive ? 'bg-black/15 text-black' : 'bg-white/10 text-[#94CB25]'
                     }`}
                   >
