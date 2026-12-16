@@ -36,6 +36,7 @@ export function NewsTab({
   const [showCreate, setShowCreate] = useState(subPage === 'create');
   const [newsTitle, setNewsTitle] = useState('');
   const [newsExcerpt, setNewsExcerpt] = useState('');
+  const [newsFullBody, setNewsFullBody] = useState('');
   const [newsClubId, setNewsClubId] = useState('');
   const [newsBadge, setNewsBadge] = useState('مميز');
   const [newsTag, setNewsTag] = useState('#FOOT7_League');
@@ -67,13 +68,14 @@ export function NewsTab({
       tag: newsTag.trim() || '#FOOT7_League',
       title: newsTitle.trim(),
       excerpt: newsExcerpt.trim(),
-      full_body: newsExcerpt.trim(),
+      full_body: newsFullBody.trim() || newsExcerpt.trim(),
       image_url: newsImageUrl
     });
     if (out?.article) {
       setNews((prev) => [out.article, ...prev]);
       setNewsTitle('');
       setNewsExcerpt('');
+      setNewsFullBody('');
       setNewsImageUrl(null);
       setShowCreate(false);
       onSubPageChange?.('list');
@@ -86,6 +88,7 @@ export function NewsTab({
     if (!editing) return;
     const out = await apiMutate<{ article: NewsArticle }>('/api/admin/news', 'PATCH', {
       id: editing.id,
+      club_id: editing.club_id || null,
       badge: editing.badge,
       tag: editing.tag,
       title: editing.title,
@@ -200,10 +203,17 @@ export function NewsTab({
           <textarea
             value={newsExcerpt}
             onChange={(e) => setNewsExcerpt(e.target.value)}
-            placeholder="نص الخبر ومحتواه..."
-            rows={3}
+            placeholder="ملخص الخبر (يظهر في القائمة) *"
+            rows={2}
             className="w-full rounded-lg bg-[#050706] border border-white/[0.08] p-3 outline-none focus:border-[#94CB25]"
             required
+          />
+          <textarea
+            value={newsFullBody}
+            onChange={(e) => setNewsFullBody(e.target.value)}
+            placeholder="التفاصيل الكاملة للخبر داخل صفحة الخبر (اختياري)..."
+            rows={3}
+            className="w-full rounded-lg bg-[#050706] border border-white/[0.08] p-3 outline-none focus:border-[#94CB25]"
           />
           <MediaUploadBox
             label="صورة غلاف الخبر (اختياري)"
@@ -385,7 +395,19 @@ export function NewsTab({
               onChange={(url) => setEditing({ ...editing, image_url: url })}
               onError={notify}
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select
+                value={editing.club_id ?? ''}
+                onChange={(e) => setEditing({ ...editing, club_id: e.target.value || null })}
+                className="h-9 rounded-xl bg-black border border-white/10 px-3 text-xs outline-none focus:border-[#94CB25]"
+              >
+                <option value="">عام — أخبار الدوري</option>
+                {clubs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name_ar}
+                  </option>
+                ))}
+              </select>
               <input
                 value={editing.badge}
                 onChange={(e) => setEditing({ ...editing, badge: e.target.value })}

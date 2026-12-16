@@ -66,7 +66,11 @@ const NewsFeedCard = React.memo(function NewsFeedCard({
       />
 
       <View style={styles.feedFooter}>
-        <Text style={styles.mutedSmall}>{article.views_label}</Text>
+        <Text style={styles.mutedSmall}>
+          {article.views_label && article.views_label !== '1.0 ألف'
+            ? article.views_label
+            : article.time_label}
+        </Text>
         <Text style={styles.limeSmall}>التفاصيل</Text>
       </View>
     </TouchableOpacity>

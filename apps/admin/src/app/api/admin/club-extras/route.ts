@@ -40,6 +40,13 @@ const ExtraCreateSchema = z.discriminatedUnion('kind', [
   })
 ]);
 
+const StaffPatchSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(2, 'اسم العضو مطلوب').optional(),
+  role: z.string().trim().min(2, 'المنصب مطلوب').optional(),
+  avatar_url: optionalAvatarUrl
+});
+
 const TABLE_BY_KIND = {
   staff: 'club_staff',
   achievement: 'club_achievements',
@@ -95,6 +102,33 @@ export async function POST(request: Request) {
   if (clubRow.data?.slug) keys.push(`snap:club:${clubRow.data.slug}`);
   await invalidateAllLeagueCaches(keys, ['clubs']);
   return NextResponse.json({ item: data }, { status: 201 });
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireAdminOrResponse();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const parsed = await parseJsonBody(request, StaffPatchSchema);
+  if (parsed.errorResponse) return parsed.errorResponse;
+
+  const { id, ...fields } = parsed.data;
+  const db = createServiceSupabaseClient();
+  const { data, error } = await db
+    .from('club_staff')
+    .update(fields)
+    .eq('id', id)
+    .select('*')
+    .single();
+  if (error || !data) return dbErrorResponse(error, 'تعذر تعديل عضو الإدارة');
+
+  const keys: string[] = [];
+  if (data.club_id) {
+    keys.push(`snap:club:${data.club_id}`);
+    const clubRow = await db.from('clubs').select('slug').eq('id', data.club_id).maybeSingle();
+    if (clubRow.data?.slug) keys.push(`snap:club:${clubRow.data.slug}`);
+  }
+  await invalidateAllLeagueCaches(keys, ['clubs']);
+  return NextResponse.json({ item: data });
 }
 
 export async function DELETE(request: Request) {

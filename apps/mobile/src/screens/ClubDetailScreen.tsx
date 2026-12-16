@@ -12,7 +12,7 @@ import { ClubDetailSkeleton } from '../components/SkeletonLoaders';
 import { CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
 import { buildRefreshControl, EmptyState, ErrorRetryState } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
-import { BUNDLED_ASSETS, resolveMediaAsset, resolvePlayerPortrait } from '../lib/media';
+import { resolveMediaAsset, resolvePlayerPortrait } from '../lib/media';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
 
@@ -57,15 +57,7 @@ export function ClubDetailScreen({
     ])
   );
   const remotePhotos = rawPhotoUrls.map((url) => resolveMediaAsset(undefined, url, 'heroPitch'));
-  const albumImgs =
-    remotePhotos.length > 0
-      ? remotePhotos
-      : [
-          BUNDLED_ASSETS.heroPitch,
-          BUNDLED_ASSETS.newsPitch,
-          BUNDLED_ASSETS.newsAction,
-          BUNDLED_ASSETS.onb1
-        ];
+  const albumImgs = remotePhotos;
   const safeAlbumIdx = Math.min(albumIdx, Math.max(0, albumImgs.length - 1));
   const crestSize = scale(74);
 
@@ -147,24 +139,32 @@ export function ClubDetailScreen({
           </View>
 
           <Text style={styles.sectionHeader}>ألبوم صور النادي</Text>
-          <View style={styles.albumRow}>
-            {albumImgs.map((src, idx) => (
-              <TouchableOpacity
-                key={idx}
-                activeOpacity={0.85}
-                style={[styles.albumThumb, idx === safeAlbumIdx && styles.albumThumbActive]}
-                onPress={() => setAlbumIdx(idx)}
-              >
-                <Image source={src} style={styles.fullImg} resizeMode="cover" fadeDuration={100} />
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Image
-            source={albumImgs[safeAlbumIdx]}
-            style={[styles.albumPreview, { height: scale(165) }]}
-            resizeMode="cover"
-            fadeDuration={120}
-          />
+          {albumImgs.length === 0 ? (
+            <EmptyState message="لا توجد صور مضافة لهذا النادي بعد" />
+          ) : (
+            <>
+              {albumImgs.length > 1 ? (
+                <View style={styles.albumRow}>
+                  {albumImgs.map((src, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      activeOpacity={0.85}
+                      style={[styles.albumThumb, idx === safeAlbumIdx && styles.albumThumbActive]}
+                      onPress={() => setAlbumIdx(idx)}
+                    >
+                      <Image source={src} style={styles.fullImg} resizeMode="cover" fadeDuration={100} />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : null}
+              <Image
+                source={albumImgs[safeAlbumIdx]}
+                style={[styles.albumPreview, { height: scale(165) }]}
+                resizeMode="cover"
+                fadeDuration={120}
+              />
+            </>
+          )}
         </View>
       ) : null}
 

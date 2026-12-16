@@ -3,28 +3,19 @@
 import { useMemo, useState } from 'react';
 import {
   Archive,
-  Award,
-  Goal,
   Pencil,
   RefreshCw,
   RotateCcw,
   Sparkles,
   Trophy
 } from 'lucide-react';
-import type { Club, LeagueStats, MatchRecord, Player } from '@/lib/types';
+import type { Club } from '@/lib/types';
 import { QuickStatStepper } from './UiHelpers';
 import type { MutateFn } from './shared';
 
 interface StandingsAndMatchesTabProps {
-  matches?: MatchRecord[];
-  setMatches?: React.Dispatch<React.SetStateAction<MatchRecord[]>>;
   clubs: Club[];
   setClubs: React.Dispatch<React.SetStateAction<Club[]>>;
-  players: Player[];
-  setPlayers: React.Dispatch<React.SetStateAction<Player[]>>;
-  stats?: LeagueStats;
-  setStats?: React.Dispatch<React.SetStateAction<LeagueStats>>;
-  clubNameById: Map<string, string>;
   busy: boolean;
   apiMutate: MutateFn;
   notify: (msg: string) => void;
@@ -35,15 +26,15 @@ interface StandingsAndMatchesTabProps {
   }) => void;
   onPurgeCache: () => void;
   onOpenClubEditor: (clubId: string) => void;
-  externalMatchTarget?: { matchId: string; ts: number } | null;
 }
 
+/**
+ * Dedicated module for Icon #6 ("ترتيب المجموعة"):
+ * Manages standings order, qualification/playoff zones, match results, and points (+/-).
+ */
 export function StandingsAndMatchesTab({
   clubs,
   setClubs,
-  players,
-  setPlayers,
-  clubNameById,
   busy,
   apiMutate,
   notify,
@@ -76,25 +67,6 @@ export function StandingsAndMatchesTab({
     [clubs]
   );
 
-  const clubPlayers = useMemo(
-    () => players.filter((p) => !p.is_free_agent && Boolean(p.club_id)),
-    [players]
-  );
-  const topScorers = useMemo(
-    () =>
-      [...clubPlayers]
-        .sort((a, b) => b.goals - a.goals || b.assists - a.assists)
-        .slice(0, 8),
-    [clubPlayers]
-  );
-  const topAssists = useMemo(
-    () =>
-      [...clubPlayers]
-        .sort((a, b) => b.assists - a.assists || b.goals - a.goals)
-        .slice(0, 8),
-    [clubPlayers]
-  );
-
   async function adjustPoints(c: Club, deltaPoints: number, deltaPlayed: number, deltaWon: number) {
     const nextPoints = Math.max(0, c.points + deltaPoints);
     const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'PATCH', {
@@ -121,22 +93,6 @@ export function StandingsAndMatchesTab({
     }
   }
 
-  async function bumpLeaderStat(player: Player, field: 'goals' | 'assists', delta: number) {
-    const nextVal = Math.max(0, player[field] + delta);
-    const out = await apiMutate<{ player: Player }>('/api/admin/players', 'PATCH', {
-      id: player.id,
-      [field]: nextVal
-    });
-    if (out?.player) {
-      setPlayers((prev) => prev.map((item) => (item.id === player.id ? { ...item, ...out.player } : item)));
-      notify(
-        field === 'goals'
-          ? `تم تحديث أهداف ${player.name_ar} إلى ${nextVal}`
-          : `تم تحديث صناعة ${player.name_ar} إلى ${nextVal}`
-      );
-    }
-  }
-
   return (
     <section className="space-y-4">
       {/* Compact System Header */}
@@ -144,9 +100,9 @@ export function StandingsAndMatchesTab({
         <div className="flex items-center gap-2.5">
           <Trophy className="w-4 h-4 text-[#94CB25] shrink-0" />
           <div>
-            <h1 className="text-sm font-black text-white">جدول الترتيب والإحصائيات ({activeCount} فريق)</h1>
+            <h1 className="text-sm font-black text-white">ترتيب المجموعة ({activeCount} فريق)</h1>
             <p className="text-[11px] text-[#6c737c] mt-0.5">
-              إدارة ترتيب الأندية والهدافين وصناعة اللعب المعروضة في شاشة الجدول
+              إدارة جدول الترتيب ونقاط الأندية ونطاقات التأهل المعروضة في التطبيق
             </p>
           </div>
         </div>
@@ -497,7 +453,7 @@ export function StandingsAndMatchesTab({
                               type="button"
                               onClick={() => onOpenClubEditor(c.id)}
                               className="p-1.5 rounded-lg bg-white/10 text-white hover:bg-[#94CB25] hover:text-black cursor-pointer"
-                              title="تعديل النادي ولاعبيه"
+                              title="تعديل النادي"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -509,123 +465,6 @@ export function StandingsAndMatchesTab({
                 )}
               </tbody>
             </table>
-          </div>
-        </div>
-
-        {/* League Top Scorers & Top Assists System Panels */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 text-xs">
-          <div className="rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
-            <div className="px-4 py-3 bg-[#0b0f0c] border-b border-white/[0.08] flex items-center justify-between">
-              <h3 className="font-black text-white flex items-center gap-2 text-xs">
-                <Goal className="w-4 h-4 text-[#94CB25]" />
-                <span>الهدافون ({topScorers.length})</span>
-              </h3>
-              <span className="text-[11px] text-[#6c737c]">لاعبو أندية الدوري فقط</span>
-            </div>
-
-            {topScorers.length === 0 ? (
-              <div className="p-6 text-center text-[#6c737c]">
-                لا يوجد لاعبون مسجلون في أندية الدوري بعد
-              </div>
-            ) : (
-              <div className="divide-y divide-white/[0.06]">
-                {topScorers.map((p, idx) => (
-                  <div
-                    key={`scorer-${p.id}`}
-                    className="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-white/[0.025] transition"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 tabular-nums ${
-                          idx === 0 ? 'bg-[#94CB25] text-black' : 'bg-white/[0.07] text-white'
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-black text-white truncate">{p.name_ar}</div>
-                        <button
-                          type="button"
-                          onClick={() => p.club_id && onOpenClubEditor(p.club_id)}
-                          className="text-[10.5px] font-bold text-[#6c737c] hover:text-[#94CB25] truncate cursor-pointer"
-                        >
-                          {(p.club_id ? clubNameById.get(p.club_id) : null) || p.club_name || 'نادٍ'} •{' '}
-                          {p.pos_title}
-                        </button>
-                      </div>
-                    </div>
-
-                    <QuickStatStepper
-                      valueLabel={`${p.goals} هدف`}
-                      onDecrement={() => void bumpLeaderStat(p, 'goals', -1)}
-                      onIncrement={() => void bumpLeaderStat(p, 'goals', 1)}
-                      disableDecrement={p.goals <= 0}
-                      disabled={busy}
-                      decTitle={`خصم هدف من ${p.name_ar}`}
-                      incTitle={`إضافة هدف إلى ${p.name_ar}`}
-                      highlight
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-lg bg-[#080b09] border border-white/[0.08] overflow-hidden">
-            <div className="px-4 py-3 bg-[#0b0f0c] border-b border-white/[0.08] flex items-center justify-between">
-              <h3 className="font-black text-white flex items-center gap-2 text-xs">
-                <Award className="w-4 h-4 text-[#94CB25]" />
-                <span>صناعة اللعب ({topAssists.length})</span>
-              </h3>
-              <span className="text-[11px] text-[#6c737c]">لاعبو أندية الدوري فقط</span>
-            </div>
-
-            {topAssists.length === 0 ? (
-              <div className="p-6 text-center text-[#6c737c]">
-                لا يوجد لاعبون مسجلون في أندية الدوري بعد
-              </div>
-            ) : (
-              <div className="divide-y divide-white/[0.06]">
-                {topAssists.map((p, idx) => (
-                  <div
-                    key={`assist-${p.id}`}
-                    className="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-white/[0.025] transition"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 tabular-nums ${
-                          idx === 0 ? 'bg-[#94CB25] text-black' : 'bg-white/[0.07] text-white'
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-black text-white truncate">{p.name_ar}</div>
-                        <button
-                          type="button"
-                          onClick={() => p.club_id && onOpenClubEditor(p.club_id)}
-                          className="text-[10.5px] font-bold text-[#6c737c] hover:text-[#94CB25] truncate cursor-pointer"
-                        >
-                          {(p.club_id ? clubNameById.get(p.club_id) : null) || p.club_name || 'نادٍ'} •{' '}
-                          {p.pos_title}
-                        </button>
-                      </div>
-                    </div>
-
-                    <QuickStatStepper
-                      valueLabel={`${p.assists} تمريرة`}
-                      onDecrement={() => void bumpLeaderStat(p, 'assists', -1)}
-                      onIncrement={() => void bumpLeaderStat(p, 'assists', 1)}
-                      disableDecrement={p.assists <= 0}
-                      disabled={busy}
-                      decTitle={`خصم تمريرة من ${p.name_ar}`}
-                      incTitle={`إضافة تمريرة إلى ${p.name_ar}`}
-                      highlight
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </div>
     </section>

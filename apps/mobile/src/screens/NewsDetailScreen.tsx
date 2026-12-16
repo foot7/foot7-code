@@ -121,7 +121,7 @@ export function NewsDetailScreen({
 
         <View style={styles.tagsRow}>
           {article.tag ? <Text style={styles.tagText}>{article.tag}</Text> : null}
-          {article.views_label ? (
+          {article.views_label && article.views_label !== '1.0 ألف' ? (
             <Text style={styles.metaText}>{article.views_label}</Text>
           ) : null}
         </View>

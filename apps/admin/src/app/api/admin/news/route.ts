@@ -19,7 +19,9 @@ const NewsCreateSchema = z.object({
   full_body: z.string().trim().min(2),
   tag: z.string().default('#FOOT7_League'),
   image_key: z.string().default('newsPitch'),
-  image_url: z.string().url().nullable().optional()
+  image_url: z.string().url().nullable().optional(),
+  views_label: z.string().default(''),
+  time_label: z.string().optional()
 });
 
 const NewsPatchSchema = NewsCreateSchema.partial().extend({
@@ -33,8 +35,16 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, NewsCreateSchema);
   if (parsed.errorResponse) return parsed.errorResponse;
 
+  const nowLabel =
+    parsed.data.time_label?.trim() ||
+    new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
+
   const db = createServiceSupabaseClient();
-  const { data, error } = await db.from('news').insert(parsed.data).select('*').single();
+  const { data, error } = await db
+    .from('news')
+    .insert({ ...parsed.data, views_label: parsed.data.views_label ?? '', time_label: nowLabel })
+    .select('*')
+    .single();
   if (error || !data) return dbErrorResponse(error);
 
   await invalidateAllLeagueCaches(['snap:home'], ['news', 'home']);
