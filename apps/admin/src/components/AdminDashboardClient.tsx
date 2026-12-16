@@ -10,6 +10,7 @@ import {
   Database,
   Goal,
   LogOut,
+  Menu,
   Newspaper,
   RefreshCw,
   Shield,
@@ -82,6 +83,7 @@ export default function AdminDashboardClient({
 
   const [toast, setToast] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [clubNavTarget, setClubNavTarget] = useState<ClubNavTarget | null>(null);
   const [clubPlayersTarget, setClubPlayersTarget] = useState<{ clubId: string; ts: number } | null>(
     null
@@ -228,7 +230,6 @@ export default function AdminDashboardClient({
   const tabs: {
     key: AdminMainTab;
     label: string;
-    shortLabel: string;
     subtitle: string;
     badge?: string | number;
     icon: React.ReactNode;
@@ -236,115 +237,274 @@ export default function AdminDashboardClient({
     {
       key: 'news',
       label: 'الرئيسية',
-      shortLabel: 'الرئيسية',
       subtitle: 'الأخبار والتغطية',
       badge: news.length,
-      icon: <Newspaper className="w-3.5 h-3.5" />
+      icon: <Newspaper className="w-4 h-4" />
     },
     {
       key: 'transfers',
       label: 'انتقالات لاعبين',
-      shortLabel: 'الانتقالات',
       subtitle: 'سوق الانتقالات وإدارتهم',
       badge: freeAgentsCount,
-      icon: <ArrowLeftRight className="w-3.5 h-3.5" />
+      icon: <ArrowLeftRight className="w-4 h-4" />
     },
     {
       key: 'clubs',
       label: 'إضافة نادي',
-      shortLabel: 'إضافة نادي',
       subtitle: 'إضافة النادي وقائمة النوادي',
       badge: leagueClubsCount,
-      icon: <Shield className="w-3.5 h-3.5" />
+      icon: <Shield className="w-4 h-4" />
     },
     {
       key: 'club_players',
       label: 'إضافة لاعب نادي',
-      shortLabel: 'لاعب نادي',
       subtitle: 'قائمة الـ 20 لاعب وإضافة لاعب',
       badge: clubPlayersCount,
-      icon: <Users className="w-3.5 h-3.5" />
+      icon: <Users className="w-4 h-4" />
     },
     {
       key: 'staff',
       label: 'إضافة إداريين',
-      shortLabel: 'إداريين',
       subtitle: 'إداريو الأندية بصورهم وبياناتهم',
-      icon: <UserCheck className="w-3.5 h-3.5" />
+      icon: <UserCheck className="w-4 h-4" />
     },
     {
       key: 'standings',
       label: 'ترتيب المجموعة',
-      shortLabel: 'الترتيب',
       subtitle: 'إدارة الترتيب والنقاط',
-      icon: <Trophy className="w-3.5 h-3.5" />
+      icon: <Trophy className="w-4 h-4" />
     },
     {
       key: 'top_scorers',
       label: 'هدافين الدوري',
-      shortLabel: 'الهدافون',
       subtitle: 'إدارة هدافي الدوري',
-      icon: <Goal className="w-3.5 h-3.5" />
+      icon: <Goal className="w-4 h-4" />
     },
     {
       key: 'top_assists',
       label: 'أفضل صانع ألعاب',
-      shortLabel: 'صانع ألعاب',
       subtitle: 'إدارة صناعة اللعب',
-      icon: <Award className="w-3.5 h-3.5" />
+      icon: <Award className="w-4 h-4" />
     }
   ];
 
   const activeMeta = tabs.find((t) => t.key === activeTab) ?? tabs[0];
 
-  return (
-    <div className="min-h-screen bg-[#050706] text-white flex flex-col overflow-x-clip">
-      {/* Top-Nav System Bar + 8-Icon Desktop Sub-Navigation */}
-      <header className="sticky top-0 z-30 bg-[#080b09]/92 backdrop-blur-md border-b border-white/[0.08]">
-        {/* Primary System Bar */}
-        <div className="w-full max-w-[1400px] mx-auto h-14 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <img
-                src="/logo-dark-mark.png"
-                alt="FOOT7 Control"
-                className="h-4 sm:h-5 w-auto object-contain shrink-0"
-              />
-              <span className="px-1.5 py-0.5 rounded bg-[#94CB25]/15 border border-[#94CB25]/35 text-[9px] sm:text-[9.5px] font-black tracking-wider text-[#94CB25] uppercase">
-                System
+  const renderSidebarInner = (onPicked?: () => void) => (
+    <div className="flex flex-col h-full">
+      {/* Brand Block */}
+      <div className="h-14 px-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <img
+            src="/logo-dark-mark.png"
+            alt="FOOT7 Control"
+            className="h-5 w-auto object-contain shrink-0"
+          />
+          <span className="px-1.5 py-0.5 rounded bg-[#94CB25]/15 border border-[#94CB25]/35 text-[9.5px] font-black tracking-wider text-[#94CB25] uppercase">
+            System
+          </span>
+        </div>
+        {onPicked ? (
+          <button
+            type="button"
+            onClick={onPicked}
+            aria-label="إغلاق القائمة الجانبية"
+            className="w-8 h-8 rounded-lg bg-white/[0.06] text-[#a1a8b0] hover:text-white flex items-center justify-center cursor-pointer lg:hidden"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        ) : null}
+      </div>
+
+      {/* 8-Module Vertical Sidebar Navigation */}
+      <div className="flex-1 px-3 py-3.5 space-y-5 overflow-y-auto">
+        <div className="space-y-1">
+          <div className="px-2.5 pb-1 text-[10px] font-extrabold text-[#6c737c] tracking-wide">
+            أقسام لوحة التحكم
+          </div>
+          <nav className="space-y-1" aria-label="قائمة النظام">
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.key);
+                    onPicked?.();
+                  }}
+                  className={`w-full px-2.5 h-10 rounded-lg text-xs flex items-center justify-between gap-2 transition cursor-pointer relative ${
+                    isActive
+                      ? 'bg-[#94CB25]/[0.12] text-white font-black border border-[#94CB25]/30'
+                      : 'text-[#a1a8b0] hover:bg-white/[0.04] hover:text-white font-bold border border-transparent'
+                  }`}
+                >
+                  {isActive ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-0 top-2 bottom-2 w-[3px] rounded-l bg-[#94CB25]"
+                    />
+                  ) : null}
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className={isActive ? 'text-[#94CB25]' : 'text-[#6c737c]'}>
+                      {tab.icon}
+                    </span>
+                    <span className="truncate">{tab.label}</span>
+                  </span>
+                  {tab.badge !== undefined ? (
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-black tabular-nums shrink-0 ${
+                        isActive
+                          ? 'bg-[#94CB25] text-black'
+                          : 'bg-white/[0.06] text-[#a1a8b0]'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Live System Telemetry Summary */}
+        <div className="space-y-1.5">
+          <div className="px-2.5 text-[10px] font-extrabold text-[#6c737c] tracking-wide">
+            مؤشرات الدوري
+          </div>
+          <div className="rounded-lg bg-[#050706] border border-white/[0.08] divide-y divide-white/[0.06] text-[11px]">
+            <div className="px-3 py-2 flex items-center justify-between">
+              <span className="text-[#a1a8b0]">الأندية النشطة</span>
+              <span className="font-black text-white tabular-nums">{leagueClubsCount}</span>
+            </div>
+            <div className="px-3 py-2 flex items-center justify-between">
+              <span className="text-[#a1a8b0]">لاعبو الأندية</span>
+              <span className="font-black text-[#94CB25] tabular-nums">
+                {clubPlayersCount} / {leagueClubsCount * 20}
               </span>
             </div>
+            <div className="px-3 py-2 flex items-center justify-between">
+              <span className="text-[#a1a8b0]">انتقالات متاحة</span>
+              <span className="font-black text-white tabular-nums">{freeAgentsCount}</span>
+            </div>
+            <div className="px-3 py-2 flex items-center justify-between">
+              <span className="text-[#a1a8b0]">الأخبار المنشورة</span>
+              <span className="font-black text-white tabular-nums">{news.length}</span>
+            </div>
+          </div>
+        </div>
+      </div>
 
-            <span aria-hidden="true" className="h-4 w-px bg-white/[0.1] shrink-0" />
+      {/* System Status & Operator Footer */}
+      <div className="p-3 border-t border-white/[0.08] space-y-2.5 bg-[#060807] shrink-0">
+        <div className="rounded-lg bg-[#0a0d0b] border border-white/[0.07] p-2.5 space-y-2 text-[11px]">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[#d1d5db]">
+              <Database className="w-3.5 h-3.5 text-[#94CB25]" />
+              <span>{supabaseReady ? 'Supabase متصل' : 'وضع المعاينة'}</span>
+            </span>
+            <span
+              className={`w-2 h-2 rounded-full ${
+                supabaseReady ? 'bg-[#94CB25]' : 'bg-amber-400'
+              }`}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[10px] text-[#6c737c]">
+            <span>الكاش والسرعة</span>
+            <span className={redisReady ? 'text-[#94CB25] font-bold' : ''}>
+              {redisReady ? 'Redis Active' : 'Edge Cache'}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handlePurgeCache()}
+            className="w-full h-7 rounded-md bg-white/[0.05] hover:bg-[#94CB25]/15 hover:text-[#94CB25] border border-white/[0.08] font-bold text-[10.5px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <RefreshCw className="w-3 h-3" />
+            <span>مزامنة فورية للتطبيق</span>
+          </button>
+        </div>
 
-            <div className="flex items-center gap-1.5 text-xs min-w-0">
-              <span className="text-[#94CB25] shrink-0">{activeMeta.icon}</span>
-              <span className="font-black text-white truncate sm:hidden">
-                {activeMeta.shortLabel}
+        {adminSession ? (
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="min-w-0">
+              <div className="text-xs font-black text-white truncate">{adminSession.fullName}</div>
+              <div className="text-[10px] text-[#6c737c] truncate" dir="ltr">
+                {adminSession.email}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              aria-label="تسجيل الخروج"
+              title="تسجيل الخروج"
+              className="w-8 h-8 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 flex items-center justify-center shrink-0 transition cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <Link
+            href="/login"
+            className="w-full h-9 rounded-lg bg-[#94CB25] text-black text-xs font-black flex items-center justify-center"
+          >
+            تسجيل الدخول
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#050706] text-white flex overflow-x-clip">
+      {/* Laptop / Desktop Fixed Right RTL Sidebar */}
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col border-l border-white/[0.08] bg-[#080b09] sticky top-0 h-screen">
+        {renderSidebarInner()}
+      </aside>
+
+      {/* Mobile Phone Slide-Over Sidebar Drawer */}
+      {mobileNavOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[82vw] h-full bg-[#080b09] border-l border-white/[0.1] shadow-2xl">
+            {renderSidebarInner(() => setMobileNavOpen(false))}
+          </aside>
+        </div>
+      ) : null}
+
+      {/* Main Workspace Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Sticky Compact Workspace Top Bar */}
+        <header className="h-14 sticky top-0 z-30 bg-[#080b09]/92 backdrop-blur-md border-b border-white/[0.08] px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="فتح الشريط الجانبي"
+              className="lg:hidden w-9 h-9 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] flex items-center justify-center text-white cursor-pointer shrink-0"
+            >
+              <Menu className="w-4 h-4 text-[#94CB25]" />
+            </button>
+
+            <div className="flex items-center gap-2 text-xs min-w-0">
+              <span className="hidden sm:inline text-[#6c737c] font-bold">نظام FOOT7</span>
+              <span className="hidden sm:inline text-white/20">/</span>
+              <span className="font-black text-white truncate flex items-center gap-1.5">
+                <span className="text-[#94CB25] shrink-0">{activeMeta.icon}</span>
+                <span className="truncate">{activeMeta.label}</span>
               </span>
-              <span className="hidden sm:inline font-black text-white truncate">
-                {activeMeta.label}
-              </span>
-              <span className="hidden xl:inline text-[11px] text-[#6c737c] truncate">
+              <span className="hidden md:inline text-[11px] text-[#6c737c] truncate">
                 — {activeMeta.subtitle}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <div className="hidden md:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-white/[0.03] border border-white/[0.07] text-[11px] font-bold text-[#d1d5db]">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  supabaseReady ? 'bg-[#94CB25]' : 'bg-amber-400'
-                }`}
-              />
-              <Database className="w-3.5 h-3.5 text-[#94CB25]" />
-              <span>
-                {supabaseReady ? 'Supabase متصل' : 'وضع المعاينة'}
-                {redisReady ? ' • Redis' : ''}
-              </span>
-            </div>
-
             <button
               type="button"
               disabled={busy}
@@ -377,246 +537,144 @@ export default function AdminDashboardClient({
             </button>
 
             {adminSession ? (
-              <>
-                <div className="hidden lg:flex items-center gap-2 pr-2 border-r border-white/[0.08]">
-                  <div className="text-right leading-tight max-w-[140px]">
-                    <div className="text-[11px] font-black text-white truncate">
-                      {adminSession.fullName}
-                    </div>
-                    <div className="text-[9.5px] text-[#6c737c] truncate" dir="ltr">
-                      {adminSession.email}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    aria-label="تسجيل الخروج"
-                    title="تسجيل الخروج"
-                    className="w-8 h-8 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 flex items-center justify-center shrink-0 transition cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  aria-label="تسجيل الخروج"
-                  className="lg:hidden inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-[11px] font-bold text-red-400 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>خروج</span>
-                </button>
-              </>
-            ) : (
-              <Link
-                href="/login"
-                className="h-8 px-3 rounded-lg bg-[#94CB25] text-black text-[11px] font-black inline-flex items-center justify-center shrink-0"
+              <button
+                type="button"
+                onClick={handleSignOut}
+                aria-label="تسجيل الخروج"
+                className="lg:hidden inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-[11px] font-bold text-red-400 cursor-pointer"
               >
-                تسجيل الدخول
-              </Link>
-            )}
+                <LogOut className="w-3.5 h-3.5" />
+                <span>خروج</span>
+              </button>
+            ) : null}
           </div>
-        </div>
+        </header>
 
-        {/* Desktop 8-Icon System Navigation Bar */}
-        <div className="hidden lg:block border-t border-white/[0.06] bg-[#060807]/95">
-          <nav
-            className="w-full max-w-[1400px] mx-auto px-4 lg:px-6 h-11 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar"
-            aria-label="قائمة النظام"
-          >
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`h-full px-2.5 text-[11.5px] flex items-center gap-1.5 transition cursor-pointer relative shrink-0 ${
-                    isActive
-                      ? 'text-white font-black'
-                      : 'text-[#8b929b] hover:text-white font-bold'
-                  }`}
-                >
-                  {isActive ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-0 inset-x-1.5 h-[2px] rounded-t bg-[#94CB25]"
-                    />
-                  ) : null}
-                  <span className={isActive ? 'text-[#94CB25]' : 'text-[#6c737c]'}>
-                    {tab.icon}
-                  </span>
-                  <span>{tab.label}</span>
-                  {tab.badge !== undefined ? (
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-black tabular-nums ${
-                        isActive
-                          ? 'bg-[#94CB25] text-black'
-                          : 'bg-white/[0.06] text-[#a1a8b0]'
-                      }`}
-                    >
-                      {tab.badge}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-      </header>
+        {/* Workspace Canvas */}
+        <main className="flex-1 w-full max-w-[1400px] mx-auto p-3 sm:p-4 lg:p-6 space-y-4">
+          {toast ? (
+            <div className="rounded-lg bg-[#94CB25]/12 border border-[#94CB25]/35 text-[#94CB25] px-3.5 py-2 text-xs font-extrabold flex items-center justify-between gap-2">
+              <span>{toast}</span>
+              <button
+                type="button"
+                onClick={() => setToast('')}
+                className="text-[#94CB25]/70 hover:text-[#94CB25] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : null}
 
-      {/* Workspace Canvas */}
-      <main className="flex-1 w-full max-w-[1400px] mx-auto p-3 pb-32 sm:p-4 sm:pb-32 lg:p-6 lg:pb-6 space-y-4">
-        {toast ? (
-          <div className="rounded-lg bg-[#94CB25]/12 border border-[#94CB25]/35 text-[#94CB25] px-3.5 py-2 text-xs font-extrabold flex items-center justify-between gap-2">
-            <span>{toast}</span>
-            <button
-              type="button"
-              onClick={() => setToast('')}
-              className="text-[#94CB25]/70 hover:text-[#94CB25] cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        ) : null}
+          {/* 1. الرئيسية — الأخبار فقط */}
+          {activeTab === 'news' ? (
+            <NewsTab
+              news={news}
+              setNews={setNews}
+              clubs={clubs.filter((c) => c.slug !== '__free_agent_market__')}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
+            />
+          ) : null}
 
-        {/* 1. الرئيسية — الأخبار فقط */}
-        {activeTab === 'news' ? (
-          <NewsTab
-            news={news}
-            setNews={setNews}
-            clubs={clubs.filter((c) => c.slug !== '__free_agent_market__')}
-            busy={busy}
-            apiMutate={apiMutate}
-            notify={notify}
-          />
-        ) : null}
+          {/* 2. انتقالات لاعبين */}
+          {activeTab === 'transfers' ? (
+            <TransfersMarketTab
+              players={players}
+              setPlayers={setPlayers}
+              clubs={clubs}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
+              onClubCreated={(club) => handleClubSynced(club, false)}
+              onOpenClub={(clubId) => navigateToClub(clubId, 'info')}
+            />
+          ) : null}
 
-        {/* 2. انتقالات لاعبين */}
-        {activeTab === 'transfers' ? (
-          <TransfersMarketTab
-            players={players}
-            setPlayers={setPlayers}
-            clubs={clubs}
-            busy={busy}
-            apiMutate={apiMutate}
-            notify={notify}
-            onClubCreated={(club) => handleClubSynced(club, false)}
-            onOpenClub={(clubId) => navigateToClub(clubId, 'info')}
-          />
-        ) : null}
+          {/* 3. إضافة نادي — قائمة النوادي وإضافة/تعديل النادي فقط */}
+          {activeTab === 'clubs' ? (
+            <ClubsTab
+              clubs={clubs}
+              setClubs={setClubs}
+              players={players}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
+              onClubSynced={handleClubSynced}
+              onClubDeleted={handleClubDeleted}
+              externalClubTarget={clubNavTarget}
+            />
+          ) : null}
 
-        {/* 3. إضافة نادي — قائمة النوادي وإضافة/تعديل النادي فقط */}
-        {activeTab === 'clubs' ? (
-          <ClubsTab
-            clubs={clubs}
-            setClubs={setClubs}
-            players={players}
-            busy={busy}
-            apiMutate={apiMutate}
-            notify={notify}
-            onClubSynced={handleClubSynced}
-            onClubDeleted={handleClubDeleted}
-            externalClubTarget={clubNavTarget}
-          />
-        ) : null}
+          {/* 4. إضافة لاعب نادي — اختيار النادي -> قائمة الـ 20 لاعب + صفحة إضافة لاعب */}
+          {activeTab === 'club_players' ? (
+            <ClubPlayersTab
+              clubs={clubs}
+              players={players}
+              setPlayers={setPlayers}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
+              externalClubTarget={clubPlayersTarget}
+              onClubCreated={(club) => handleClubSynced(club, false)}
+            />
+          ) : null}
 
-        {/* 4. إضافة لاعب نادي — اختيار النادي -> قائمة الـ 20 لاعب + صفحة إضافة لاعب */}
-        {activeTab === 'club_players' ? (
-          <ClubPlayersTab
-            clubs={clubs}
-            players={players}
-            setPlayers={setPlayers}
-            busy={busy}
-            apiMutate={apiMutate}
-            notify={notify}
-            externalClubTarget={clubPlayersTarget}
-            onClubCreated={(club) => handleClubSynced(club, false)}
-          />
-        ) : null}
+          {/* 5. إضافة إداريين — اختيار النادي -> إضافة/تعديل الإداريين بصورهم وبياناتهم */}
+          {activeTab === 'staff' ? (
+            <ClubStaffTab
+              clubs={clubs}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
+            />
+          ) : null}
 
-        {/* 5. إضافة إداريين — اختيار النادي -> إضافة/تعديل الإداريين بصورهم وبياناتهم */}
-        {activeTab === 'staff' ? (
-          <ClubStaffTab
-            clubs={clubs}
-            busy={busy}
-            apiMutate={apiMutate}
-            notify={notify}
-          />
-        ) : null}
+          {/* 6. ترتيب المجموعة */}
+          {activeTab === 'standings' ? (
+            <StandingsAndMatchesTab
+              clubs={clubs}
+              setClubs={setClubs}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
+              onRecalculateRanks={handleRecalculateRanks}
+              onPurgeCache={handlePurgeCache}
+              onOpenClubEditor={(clubId) => navigateToClub(clubId, 'info')}
+            />
+          ) : null}
 
-        {/* 6. ترتيب المجموعة */}
-        {activeTab === 'standings' ? (
-          <StandingsAndMatchesTab
-            clubs={clubs}
-            setClubs={setClubs}
-            busy={busy}
-            apiMutate={apiMutate}
-            notify={notify}
-            onRecalculateRanks={handleRecalculateRanks}
-            onPurgeCache={handlePurgeCache}
-            onOpenClubEditor={(clubId) => navigateToClub(clubId, 'info')}
-          />
-        ) : null}
+          {/* 7. هدافين الدوري */}
+          {activeTab === 'top_scorers' ? (
+            <LeagueLeadersTab
+              metric="goals"
+              clubs={clubs}
+              players={players}
+              setPlayers={setPlayers}
+              clubNameById={clubNameById}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
+              onOpenClubPlayers={navigateToClubPlayers}
+            />
+          ) : null}
 
-        {/* 7. هدافين الدوري */}
-        {activeTab === 'top_scorers' ? (
-          <LeagueLeadersTab
-            metric="goals"
-            clubs={clubs}
-            players={players}
-            setPlayers={setPlayers}
-            clubNameById={clubNameById}
-            busy={busy}
-            apiMutate={apiMutate}
-            notify={notify}
-            onOpenClubPlayers={navigateToClubPlayers}
-          />
-        ) : null}
-
-        {/* 8. أفضل صانع ألعاب */}
-        {activeTab === 'top_assists' ? (
-          <LeagueLeadersTab
-            metric="assists"
-            clubs={clubs}
-            players={players}
-            setPlayers={setPlayers}
-            clubNameById={clubNameById}
-            busy={busy}
-            apiMutate={apiMutate}
-            notify={notify}
-            onOpenClubPlayers={navigateToClubPlayers}
-          />
-        ) : null}
-      </main>
-
-      {/* Mobile 8-Icon 4x2 Thumb-Friendly Bottom Dock */}
-      <nav
-        aria-label="التنقل السفلي للهاتف"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#080b09]/95 backdrop-blur-md border-t border-white/[0.1] grid grid-cols-4 gap-1 px-1.5 py-1.5"
-      >
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={`bnav-${tab.key}`}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`h-12 px-1 rounded-lg flex flex-col items-center justify-center gap-0.5 border transition cursor-pointer ${
-                isActive
-                  ? 'bg-[#94CB25]/12 border-[#94CB25]/35 text-[#94CB25]'
-                  : 'bg-transparent border-transparent text-[#a1a8b0] hover:text-white'
-              }`}
-            >
-              <span className="shrink-0">{tab.icon}</span>
-              <span className="text-[9.5px] font-black leading-none truncate max-w-full">
-                {tab.shortLabel}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+          {/* 8. أفضل صانع ألعاب */}
+          {activeTab === 'top_assists' ? (
+            <LeagueLeadersTab
+              metric="assists"
+              clubs={clubs}
+              players={players}
+              setPlayers={setPlayers}
+              clubNameById={clubNameById}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
+              onOpenClubPlayers={navigateToClubPlayers}
+            />
+          ) : null}
+        </main>
+      </div>
     </div>
   );
 }
