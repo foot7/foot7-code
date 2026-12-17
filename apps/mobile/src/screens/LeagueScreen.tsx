@@ -89,7 +89,7 @@ export function LeagueScreen({
       void writeCachedQuery('league:group1', res);
       return res;
     },
-    staleTime: 30_000
+    staleTime: 10_000
   });
 
   if (isLoading && !data) {
@@ -170,7 +170,16 @@ export function LeagueScreen({
     );
   }
 
-  const standings = data?.standings ?? [];
+  const rawStandings = (data?.standings ?? []).filter((c) => c.is_active !== false);
+  const standings = [...rawStandings].sort((a, b) => {
+    if (b.points !== a.points) return b.points - a.points;
+    if (b.won !== a.won) return b.won - a.won;
+    if (a.played !== b.played) return a.played - b.played;
+    const gdA = Number.parseInt(String(a.goal_diff ?? '0').replace(/[^\d-]/g, ''), 10) || 0;
+    const gdB = Number.parseInt(String(b.goal_diff ?? '0').replace(/[^\d-]/g, ''), 10) || 0;
+    if (gdB !== gdA) return gdB - gdA;
+    return (a.name_ar ?? '').localeCompare(b.name_ar ?? '', 'ar');
+  });
   const rankCardWidth = isCompact ? 108 : 118;
 
   return (
@@ -214,8 +223,10 @@ export function LeagueScreen({
           </View>
         ) : (
           standings.map((c, idx) => {
-            const drawn = c.drawn ?? Math.max(0, c.points - c.won * 3);
-            const lost = c.lost ?? Math.max(0, c.played - c.won - drawn);
+            const maxNonWins = Math.max(0, c.played - c.won);
+            const rawDrawn = Math.max(0, c.points - c.won * 3);
+            const drawn = Math.min(maxNonWins, c.drawn ?? rawDrawn);
+            const lost = Math.max(0, c.played - c.won - drawn);
             const isFirst = idx === 0;
             const zoneColor =
               isFirst || c.rank_zone === 'qualify'
@@ -238,7 +249,7 @@ export function LeagueScreen({
                   <View style={[styles.zoneBar, { backgroundColor: zoneColor }]} />
                   <View style={[styles.rankBadge, isFirst && styles.rankBadgeLeader]}>
                     <Text style={[styles.rankNumPlain, isFirst && styles.rankNumLeader]}>
-                      {c.rank_order}
+                      {idx + 1}
                     </Text>
                   </View>
                 </View>

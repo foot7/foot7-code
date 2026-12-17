@@ -10,6 +10,7 @@ import {
   Trophy
 } from 'lucide-react';
 import type { Club } from '@/lib/types';
+import { computeClubMatchRecord, normalizeStandingsList } from '@/lib/standings';
 import { QuickStatStepper } from './UiHelpers';
 import type { MutateFn } from './shared';
 
@@ -51,10 +52,7 @@ export function StandingsAndMatchesTab({
   );
 
   const sortedClubs = useMemo(
-    () =>
-      clubs
-        .filter((c) => c.slug !== '__free_agent_market__' && (showWithdrawn || c.is_active !== false))
-        .sort((a, b) => a.rank_order - b.rank_order),
+    () => normalizeStandingsList(clubs, { includeInactive: showWithdrawn }),
     [clubs, showWithdrawn]
   );
 
@@ -69,26 +67,42 @@ export function StandingsAndMatchesTab({
 
   async function adjustPoints(c: Club, deltaPoints: number, deltaPlayed: number, deltaWon: number) {
     const nextPoints = Math.max(0, c.points + deltaPoints);
-    const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'PATCH', {
+    const out = await apiMutate<{ club: Club; clubs?: Club[] }>('/api/admin/clubs', 'PATCH', {
       id: c.id,
       points: nextPoints,
       played: Math.max(0, c.played + deltaPlayed),
       won: Math.max(0, c.won + deltaWon)
     });
-    if (out?.club) {
-      setClubs((prev) => prev.map((item) => (item.id === c.id ? out.club : item)));
+    if (out?.clubs) {
+      setClubs(out.clubs.filter((item) => item.slug !== '__free_agent_market__'));
+      notify(`تم تحديث رصيد ${c.name_ar} (${nextPoints} ن) وترتيب الجدول تلقائياً`);
+    } else if (out?.club) {
+      setClubs((prev) =>
+        normalizeStandingsList(
+          prev.map((item) => (item.id === c.id ? out.club : item)),
+          { includeInactive: true }
+        )
+      );
       notify(`تم تحديث رصيد ${c.name_ar} (${nextPoints} ن) وتفريغ كاش الترتيب`);
     }
   }
 
   async function toggleClubActive(c: Club) {
     const nextActive = c.is_active === false;
-    const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'PATCH', {
+    const out = await apiMutate<{ club: Club; clubs?: Club[] }>('/api/admin/clubs', 'PATCH', {
       id: c.id,
       is_active: nextActive
     });
-    if (out?.club) {
-      setClubs((prev) => prev.map((item) => (item.id === c.id ? out.club : item)));
+    if (out?.clubs) {
+      setClubs(out.clubs.filter((item) => item.slug !== '__free_agent_market__'));
+      notify(nextActive ? `تمت استعادة ${c.name_ar}` : `تم سحب ${c.name_ar} من الترتيب`);
+    } else if (out?.club) {
+      setClubs((prev) =>
+        normalizeStandingsList(
+          prev.map((item) => (item.id === c.id ? out.club : item)),
+          { includeInactive: true }
+        )
+      );
       notify(nextActive ? `تمت استعادة ${c.name_ar}` : `تم سحب ${c.name_ar} من الترتيب`);
     }
   }
@@ -190,8 +204,7 @@ export function StandingsAndMatchesTab({
           {/* Mobile Cards */}
           <div className="md:hidden space-y-2.5">
             {sortedClubs.map((c) => {
-              const drawn = Math.max(0, c.points - c.won * 3);
-              const lost = Math.max(0, c.played - c.won - drawn);
+              const { drawn, lost } = computeClubMatchRecord(c);
               const isWithdrawn = c.is_active === false;
               return (
                 <div
@@ -313,8 +326,7 @@ export function StandingsAndMatchesTab({
                   </tr>
                 ) : (
                   sortedClubs.map((c, idx) => {
-                    const drawn = Math.max(0, c.points - c.won * 3);
-                    const lost = Math.max(0, c.played - c.won - drawn);
+                    const { drawn, lost } = computeClubMatchRecord(c);
                     const isWithdrawn = c.is_active === false;
                     const isLeader = idx === 0 && !isWithdrawn;
                     return (

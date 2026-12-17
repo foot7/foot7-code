@@ -14,6 +14,7 @@ import {
   formatPlayerRow,
   PLAYER_SELECT
 } from '@/lib/player-helpers';
+import { normalizeStandingsList } from '@/lib/standings';
 import { createServiceSupabaseClient, hasServiceSupabaseEnv, hasSupabaseEnv } from '@/lib/supabase';
 import type {
   Club,
@@ -73,9 +74,9 @@ export default async function AdminHomePage() {
     service.from('league_stats').select('*').eq('id', 'default').maybeSingle()
   ]);
 
-  const initialClubs: Club[] = ((clubsRes.data ?? []) as Club[]).filter(
-    (c) => c.slug !== FREE_AGENT_CLUB_SLUG
-  );
+  const initialClubs: Club[] = normalizeStandingsList((clubsRes.data ?? []) as Club[], {
+    includeInactive: true
+  });
 
   const initialPlayers: Player[] = (playersRes.data ?? []).map((row) =>
     formatPlayerRow(row as Record<string, unknown>)

@@ -31,7 +31,7 @@ interface ClubEditorViewProps {
   apiMutate: MutateFn;
   notify: (msg: string) => void;
   onBack: () => void;
-  onSaved: (saved: Club, isEdit: boolean) => void;
+  onSaved: (saved: Club, isEdit: boolean, allClubs?: Club[]) => void;
   onToggleActive?: (club: Club) => void;
   onRequestDeleteClub?: (club: Club) => void;
 }
@@ -153,7 +153,7 @@ export function ClubEditorView({
     }
 
     if (isEdit && club) {
-      const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'PATCH', {
+      const out = await apiMutate<{ club: Club; clubs?: Club[] }>('/api/admin/clubs', 'PATCH', {
         id: club.id,
         name_ar: nameAr.trim(),
         name_en: nameEn.trim() || nameAr.trim(),
@@ -164,7 +164,6 @@ export function ClubEditorView({
         won: Math.max(0, Number(won) || 0),
         goal_diff: goalDiff.trim() || '0',
         points: Math.max(0, Number(points) || 0),
-        rank_order: Math.max(1, Number(rankOrder) || 1),
         rank_zone: rankZone,
         market_value: marketValue.trim() || '15,000 ج.م',
         value_growth: valueGrowth.trim() || '+5.0%',
@@ -178,14 +177,14 @@ export function ClubEditorView({
         bio: bio.trim()
       });
       if (out?.club) {
-        onSaved(out.club, true);
-        notify(`تم حفظ تعديلات ${out.club.name_ar} وتحديث الكاش`);
+        onSaved(out.club, true, out.clubs);
+        notify(`تم حفظ تعديلات ${out.club.name_ar} وتحديث الترتيب والكاش`);
       }
       return;
     }
 
     const activeCount = clubs.filter((c) => c.is_active !== false).length;
-    const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'POST', {
+    const out = await apiMutate<{ club: Club; clubs?: Club[] }>('/api/admin/clubs', 'POST', {
       slug: `club-${Date.now()}`,
       name_ar: nameAr.trim(),
       name_en: nameEn.trim() || nameAr.trim(),
@@ -220,7 +219,7 @@ export function ClubEditorView({
         );
         setPendingAlbumUrls([]);
       }
-      onSaved(out.club, false);
+      onSaved(out.club, false, out.clubs);
       notify(`تمت إضافة نادي ${out.club.name_ar} بنجاح`);
     }
   }
@@ -558,13 +557,10 @@ export function ClubEditorView({
                 </div>
                 <div>
                   <label className="block text-[#a1a8b0] mb-1">الترتيب</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={rankOrder}
-                    onChange={(e) => setRankOrder(Number(e.target.value) || 1)}
-                    className="w-full h-10 rounded-xl bg-black border border-white/10 px-3"
-                  />
+                  <div className="w-full h-10 rounded-xl bg-black/60 border border-white/10 px-3 flex items-center justify-between text-[11px]">
+                    <span className="font-black text-[#94CB25]">#{rankOrder}</span>
+                    <span className="text-[#6c737c]">تلقائي بالنقاط</span>
+                  </div>
                 </div>
               </div>
             </div>

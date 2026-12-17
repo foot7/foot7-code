@@ -12,6 +12,7 @@ import {
   Users
 } from 'lucide-react';
 import type { Club, Player } from '@/lib/types';
+import { normalizeStandingsList } from '@/lib/standings';
 import { PlayerEditorView } from './PlayerEditorView';
 import { AppPlayerProCard } from './PlayerShared';
 import { ConfirmModal, QuickStatStepper } from './UiHelpers';
@@ -45,10 +46,7 @@ export function ClubPlayersTab({
   onClubCreated
 }: ClubPlayersTabProps) {
   const leagueClubs = useMemo(
-    () =>
-      clubs
-        .filter((c) => c.slug !== '__free_agent_market__' && c.is_active !== false)
-        .sort((a, b) => a.rank_order - b.rank_order),
+    () => normalizeStandingsList(clubs),
     [clubs]
   );
 

@@ -24,6 +24,69 @@ export function formatGoalDiff(diff: number): string {
   return String(diff);
 }
 
+/**
+ * Computes consistent W/D/L counts from stored points/won/played while clamping
+ * draws so manual bonus or deduction points never produce impossible negative/overflow W+D > played.
+ */
+export function computeClubMatchRecord(club: Pick<Club, 'played' | 'won' | 'points'>) {
+  const won = Math.max(0, Number(club.won) || 0);
+  const played = Math.max(won, Number(club.played) || 0);
+  const rawDrawn = Math.max(0, (Number(club.points) || 0) - won * 3);
+  const drawn = Math.min(Math.max(0, played - won), rawDrawn);
+  const lost = Math.max(0, played - won - drawn);
+  return { played, won, drawn, lost };
+}
+
+/**
+ * Canonical single-league comparator:
+ * Active teams first -> Points DESC -> Wins DESC -> Played ASC -> Goal Diff DESC -> Arabic Name ASC.
+ */
+export function compareLeagueClubs(a: Club, b: Club): number {
+  const aInactive = a.is_active === false ? 1 : 0;
+  const bInactive = b.is_active === false ? 1 : 0;
+  if (aInactive !== bInactive) return aInactive - bInactive;
+
+  if (b.points !== a.points) return b.points - a.points;
+  if (b.won !== a.won) return b.won - a.won;
+  if (a.played !== b.played) return a.played - b.played;
+
+  const gdDiff = parseGoalDiff(b.goal_diff) - parseGoalDiff(a.goal_diff);
+  if (gdDiff !== 0) return gdDiff;
+
+  return a.name_ar.localeCompare(b.name_ar, 'ar');
+}
+
+/**
+ * Returns active clubs sorted by canonical standings order with guaranteed unique sequential
+ * `rank_order` (1..N) and accurate Arabic rank labels, followed by withdrawn clubs.
+ */
+export function normalizeStandingsList(
+  clubs: Club[],
+  opts: { includeInactive?: boolean } = {}
+): Club[] {
+  const clean = clubs.filter((c) => c.slug !== '__free_agent_market__');
+  const active = clean.filter((c) => c.is_active !== false).sort(compareLeagueClubs);
+  const inactive = clean.filter((c) => c.is_active === false).sort(compareLeagueClubs);
+
+  const normalizedActive = active.map((club, index) => ({
+    ...club,
+    rank_order: index + 1,
+    rank_label: ARABIC_RANKS[index] ?? `#${index + 1}`
+  }));
+
+  if (!opts.includeInactive) {
+    return normalizedActive;
+  }
+
+  const normalizedInactive = inactive.map((club, index) => ({
+    ...club,
+    rank_order: normalizedActive.length + index + 1,
+    rank_label: 'منسحب'
+  }));
+
+  return [...normalizedActive, ...normalizedInactive];
+}
+
 interface RecalculateStandingsOptions {
   mode?: 'sort' | 'from_matches';
   qualifyCount?: number;
@@ -31,8 +94,8 @@ interface RecalculateStandingsOptions {
 }
 
 /**
- * Shared standings engine used both by manual recalculation and automatic sync
- * whenever a match finishes or its final score changes.
+ * Shared standings engine used automatically on club/match mutations and manual recalculation.
+ * Ensures `rank_order`, `rank_label`, and `rank_zone` remain consistent and duplicate-free in DB.
  */
 export async function recalculateLeagueStandings(
   db: SupabaseClient,
@@ -105,16 +168,8 @@ export async function recalculateLeagueStandings(
     };
   });
 
-  const activeClubs = workingAll.filter((c) => c.is_active !== false);
-  const inactiveClubs = workingAll.filter((c) => c.is_active === false);
-
-  activeClubs.sort((a, b) => {
-    if (b.points !== a.points) return b.points - a.points;
-    const gdDiff = parseGoalDiff(b.goal_diff) - parseGoalDiff(a.goal_diff);
-    if (gdDiff !== 0) return gdDiff;
-    if (b.won !== a.won) return b.won - a.won;
-    return a.name_ar.localeCompare(b.name_ar, 'ar');
-  });
+  const activeClubs = workingAll.filter((c) => c.is_active !== false).sort(compareLeagueClubs);
+  const inactiveClubs = workingAll.filter((c) => c.is_active === false).sort(compareLeagueClubs);
 
   const hasExplicitZones = activeClubs.some(
     (c) => c.rank_zone === 'out' || c.rank_zone === 'playoff'
@@ -167,7 +222,7 @@ export async function recalculateLeagueStandings(
   if (reloadErr) throw new Error(reloadErr.message);
 
   return {
-    clubs: (sortedClubs ?? []) as Club[],
+    clubs: normalizeStandingsList((sortedClubs ?? []) as Club[], { includeInactive: true }),
     finishedMatchesCount: matchesRes.data?.length ?? 0,
     mode
   };

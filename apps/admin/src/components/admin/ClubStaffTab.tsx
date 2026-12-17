@@ -13,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 import type { Club, ClubStaffItem } from '@/lib/types';
+import { normalizeStandingsList } from '@/lib/standings';
 import { ConfirmModal, MediaUploadBox } from './UiHelpers';
 import type { MutateFn } from './shared';
 
@@ -38,10 +39,7 @@ interface ClubStaffTabProps {
  */
 export function ClubStaffTab({ clubs, busy, apiMutate, notify }: ClubStaffTabProps) {
   const leagueClubs = useMemo(
-    () =>
-      clubs
-        .filter((c) => c.slug !== '__free_agent_market__' && c.is_active !== false)
-        .sort((a, b) => a.rank_order - b.rank_order),
+    () => normalizeStandingsList(clubs),
     [clubs]
   );
 

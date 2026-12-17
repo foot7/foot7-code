@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Award, Goal, Search } from 'lucide-react';
 import type { Club, Player } from '@/lib/types';
+import { normalizeStandingsList } from '@/lib/standings';
 import { PlayerAvatar } from './PlayerShared';
 import { QuickStatStepper } from './UiHelpers';
 import type { MutateFn } from './shared';
@@ -39,10 +40,7 @@ export function LeagueLeadersTab({
   const [clubFilter, setClubFilter] = useState('all');
 
   const leagueClubs = useMemo(
-    () =>
-      clubs
-        .filter((c) => c.slug !== '__free_agent_market__' && c.is_active !== false)
-        .sort((a, b) => a.rank_order - b.rank_order),
+    () => normalizeStandingsList(clubs),
     [clubs]
   );
 

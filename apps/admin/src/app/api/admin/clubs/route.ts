@@ -7,7 +7,9 @@ import {
   validateUuidParam
 } from '@/lib/admin-guard';
 import { invalidateAllLeagueCaches } from '@/lib/cache';
+import { recalculateLeagueStandings } from '@/lib/standings';
 import { createServiceSupabaseClient, resolveDefaultLeagueGroupId } from '@/lib/supabase';
+import type { Club } from '@/lib/types';
 
 const optionalUrl = z
   .string()
@@ -51,11 +53,15 @@ const ClubPatchSchema = ClubCreateSchema.partial().extend({
   id: z.string().uuid()
 });
 
-async function purgeClubCaches(slug?: string, id?: string) {
-  const keys: string[] = [];
-  if (slug) keys.push(`snap:club:${slug}`);
-  if (id) keys.push(`snap:club:${id}`);
-  await invalidateAllLeagueCaches(keys, ['clubs', 'league', 'players', 'matches']);
+async function purgeClubCaches(clubs: Club[], slug?: string, id?: string) {
+  const keys = new Set<string>();
+  if (slug) keys.add(`snap:club:${slug}`);
+  if (id) keys.add(`snap:club:${id}`);
+  for (const c of clubs) {
+    keys.add(`snap:club:${c.id}`);
+    keys.add(`snap:club:${c.slug}`);
+  }
+  await invalidateAllLeagueCaches(Array.from(keys), ['clubs', 'league', 'players', 'matches']);
 }
 
 export async function POST(request: Request) {
@@ -74,8 +80,11 @@ export async function POST(request: Request) {
     .single();
   if (error || !data) return dbErrorResponse(error, 'تعذر إضافة النادي');
 
-  await purgeClubCaches(data.slug, data.id);
-  return NextResponse.json({ club: data }, { status: 201 });
+  const recalc = await recalculateLeagueStandings(db, { mode: 'sort' });
+  const freshClub = recalc.clubs.find((c) => c.id === data.id) ?? (data as Club);
+  await purgeClubCaches(recalc.clubs, freshClub.slug, freshClub.id);
+
+  return NextResponse.json({ club: freshClub, clubs: recalc.clubs }, { status: 201 });
 }
 
 export async function PATCH(request: Request) {
@@ -114,8 +123,28 @@ export async function PATCH(request: Request) {
 
   if (error || !data) return dbErrorResponse(error, 'تعذر تحديث بيانات النادي', 'النادي غير موجود');
 
-  await purgeClubCaches(data.slug, data.id);
-  return NextResponse.json({ club: data });
+  const standingsAffected =
+    fields.points !== undefined ||
+    fields.played !== undefined ||
+    fields.won !== undefined ||
+    fields.goal_diff !== undefined ||
+    fields.is_active !== undefined ||
+    fields.name_ar !== undefined ||
+    fields.rank_order !== undefined;
+
+  let sortedClubs: Club[] = [];
+  let freshClub = data as Club;
+  if (standingsAffected) {
+    const recalc = await recalculateLeagueStandings(db, { mode: 'sort' });
+    sortedClubs = recalc.clubs;
+    freshClub = sortedClubs.find((c) => c.id === data.id) ?? freshClub;
+  }
+
+  await purgeClubCaches(sortedClubs, freshClub.slug, freshClub.id);
+  return NextResponse.json({
+    club: freshClub,
+    clubs: sortedClubs.length > 0 ? sortedClubs : undefined
+  });
 }
 
 export async function DELETE(request: Request) {
@@ -144,6 +173,7 @@ export async function DELETE(request: Request) {
     );
   }
 
-  await purgeClubCaches(data?.slug, valid.id);
-  return NextResponse.json({ deleted: true, id: valid.id });
+  const recalc = await recalculateLeagueStandings(db, { mode: 'sort' });
+  await purgeClubCaches(recalc.clubs, data?.slug, valid.id);
+  return NextResponse.json({ deleted: true, id: valid.id, clubs: recalc.clubs });
 }

@@ -13,6 +13,7 @@ import {
   Trash2
 } from 'lucide-react';
 import type { Club, Player } from '@/lib/types';
+import { normalizeStandingsList } from '@/lib/standings';
 import { ClubEditorView, type ClubEditorSection } from './ClubEditorView';
 import { ConfirmModal } from './UiHelpers';
 import type { MutateFn } from './shared';
@@ -30,8 +31,8 @@ interface ClubsTabProps {
   busy: boolean;
   apiMutate: MutateFn;
   notify: (msg: string) => void;
-  onClubSynced?: (club: Club, isEdit: boolean) => void;
-  onClubDeleted?: (clubId: string) => void;
+  onClubSynced?: (club: Club, isEdit: boolean, allClubs?: Club[]) => void;
+  onClubDeleted?: (clubId: string, allClubs?: Club[]) => void;
   externalClubTarget?: ClubNavTarget | null;
 }
 
@@ -99,13 +100,9 @@ export function ClubsTab({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return leagueClubs
-      .filter((c) => {
-        const okActive = showWithdrawn || c.is_active !== false;
-        const okText = !q || c.name_ar.toLowerCase().includes(q) || c.city.toLowerCase().includes(q);
-        return okActive && okText;
-      })
-      .sort((a, b) => a.rank_order - b.rank_order);
+    return normalizeStandingsList(leagueClubs, { includeInactive: showWithdrawn }).filter(
+      (c) => !q || c.name_ar.toLowerCase().includes(q) || c.city.toLowerCase().includes(q)
+    );
   }, [leagueClubs, search, showWithdrawn]);
 
   const editingClub = useMemo(
@@ -118,11 +115,14 @@ export function ClubsTab({
 
   async function toggleClubActive(c: Club) {
     const nextActive = c.is_active === false;
-    const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'PATCH', {
+    const out = await apiMutate<{ club: Club; clubs?: Club[] }>('/api/admin/clubs', 'PATCH', {
       id: c.id,
       is_active: nextActive
     });
-    if (out?.club) {
+    if (out?.clubs) {
+      setClubs(out.clubs.filter((item) => item.slug !== '__free_agent_market__'));
+      notify(nextActive ? `تمت استعادة ${c.name_ar} للدوري` : `تمت أرشفة ${c.name_ar} كفريق منسحب`);
+    } else if (out?.club) {
       setClubs((prev) => prev.map((item) => (item.id === c.id ? out.club : item)));
       notify(nextActive ? `تمت استعادة ${c.name_ar} للدوري` : `تمت أرشفة ${c.name_ar} كفريق منسحب`);
     }
@@ -131,10 +131,17 @@ export function ClubsTab({
   async function confirmDeleteClub() {
     if (!deleteTarget) return;
     const target = deleteTarget;
-    const out = await apiMutate<{ deleted: boolean }>(`/api/admin/clubs?id=${target.id}`, 'DELETE');
+    const out = await apiMutate<{ deleted: boolean; clubs?: Club[] }>(
+      `/api/admin/clubs?id=${target.id}`,
+      'DELETE'
+    );
     if (out?.deleted) {
-      setClubs((prev) => prev.filter((item) => item.id !== target.id));
-      onClubDeleted?.(target.id);
+      if (out.clubs) {
+        setClubs(out.clubs.filter((item) => item.slug !== '__free_agent_market__'));
+      } else {
+        setClubs((prev) => prev.filter((item) => item.id !== target.id));
+      }
+      onClubDeleted?.(target.id, out.clubs);
       if (activeView && 'clubId' in activeView && activeView.clubId === target.id) {
         setActiveView(null);
       }
@@ -143,9 +150,11 @@ export function ClubsTab({
     }
   }
 
-  function handleClubSaved(saved: Club, isEdit: boolean) {
+  function handleClubSaved(saved: Club, isEdit: boolean, allClubs?: Club[]) {
     if (onClubSynced) {
-      onClubSynced(saved, isEdit);
+      onClubSynced(saved, isEdit, allClubs);
+    } else if (allClubs) {
+      setClubs(allClubs.filter((c) => c.slug !== '__free_agent_market__'));
     } else if (isEdit) {
       setClubs((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
     } else {

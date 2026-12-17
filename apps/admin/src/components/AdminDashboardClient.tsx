@@ -182,14 +182,23 @@ export default function AdminDashboardClient({
     });
   }
 
-  function handleClubDeleted(clubId: string) {
+  function handleClubDeleted(clubId: string, allClubs?: Club[]) {
+    if (allClubs) {
+      setClubs(allClubs.filter((c) => c.slug !== '__free_agent_market__'));
+    }
     setPlayers((prev) => prev.filter((p) => p.club_id !== clubId));
   }
 
-  function handleClubSynced(savedClub: Club, isEdit: boolean) {
+  function handleClubSynced(savedClub: Club, isEdit: boolean, allClubs?: Club[]) {
     if (savedClub.slug === '__free_agent_market__') return;
-    if (isEdit) {
+    if (allClubs) {
+      setClubs(allClubs.filter((c) => c.slug !== '__free_agent_market__'));
+    } else if (isEdit) {
       setClubs((prev) => prev.map((c) => (c.id === savedClub.id ? savedClub : c)));
+    } else {
+      setClubs((prev) => (prev.some((c) => c.id === savedClub.id) ? prev : [...prev, savedClub]));
+    }
+    if (isEdit) {
       setPlayers((prev) =>
         prev.map((p) =>
           p.club_id === savedClub.id && !p.is_free_agent
@@ -197,8 +206,6 @@ export default function AdminDashboardClient({
             : p
         )
       );
-    } else {
-      setClubs((prev) => (prev.some((c) => c.id === savedClub.id) ? prev : [...prev, savedClub]));
     }
   }
 

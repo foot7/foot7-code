@@ -9,6 +9,7 @@ import {
 } from './demo-fallback';
 import type { Club, LeagueGroup, MatchRecord, NewsArticle, Player } from './types';
 import { FREE_AGENT_CLUB_SLUG, formatPlayerRow } from './player-helpers';
+import { computeClubMatchRecord, normalizeStandingsList } from './standings';
 
 const STRICT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -39,8 +40,7 @@ function enrichGroupsWithCounts(groups: LeagueGroup[], clubs: Club[]): LeagueGro
 function enrichStandingsClubs(clubs: Club[], matches: MatchRecord[]): Club[] {
   const finished = matches.filter((m) => m.status === 'finished');
   return clubs.map((c) => {
-    const drawn = Math.max(0, c.points - c.won * 3);
-    const lost = Math.max(0, c.played - c.won - drawn);
+    const { drawn, lost } = computeClubMatchRecord(c);
     const clubMatches = finished.filter(
       (m) => m.home_club_id === c.id || m.away_club_id === c.id
     );
@@ -119,9 +119,7 @@ export async function fetchHomeSnapshot() {
 
 export async function fetchLeagueOverview(groupSlug = 'group1') {
   if (!hasSupabaseEnv()) {
-    const activeDemoClubs = DEMO_CLUBS.filter((c) => c.is_active !== false).sort(
-      (a, b) => a.rank_order - b.rank_order
-    );
+    const activeDemoClubs = normalizeStandingsList(DEMO_CLUBS);
     const groups = enrichGroupsWithCounts(DEMO_GROUPS, activeDemoClubs);
     const selectedGroup = groups.find((g) => g.slug === groupSlug) || groups[0];
     const standings = enrichStandingsClubs(activeDemoClubs, []);
@@ -162,9 +160,7 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
   if (scorersRes.error) throw scorersRes.error;
   if (assistsRes.error) throw assistsRes.error;
 
-  const allClubs = ((clubsRes.data ?? []) as Club[])
-    .filter((c) => c.is_active !== false && c.slug !== FREE_AGENT_CLUB_SLUG)
-    .sort((a, b) => a.rank_order - b.rank_order);
+  const allClubs = normalizeStandingsList((clubsRes.data ?? []) as Club[]);
 
   const groups = enrichGroupsWithCounts((groupsRes.data ?? []) as LeagueGroup[], allClubs);
   const activeGroup = groups.find((g) => g.slug === groupSlug || g.id === groupSlug) || groups[0];
@@ -261,9 +257,7 @@ export async function fetchClubsDirectory(groupFilter = 'all') {
   if (groupsRes.error) throw groupsRes.error;
   if (clubsRes.error) throw clubsRes.error;
 
-  const allClubs = ((clubsRes.data ?? []) as Club[]).filter(
-    (c) => c.is_active !== false && c.slug !== FREE_AGENT_CLUB_SLUG
-  );
+  const allClubs = normalizeStandingsList((clubsRes.data ?? []) as Club[]);
   const groups = enrichGroupsWithCounts((groupsRes.data ?? []) as LeagueGroup[], allClubs);
   const matchedGroup =
     groupFilter !== 'all'
