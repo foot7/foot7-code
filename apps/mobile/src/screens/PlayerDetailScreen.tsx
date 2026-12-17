@@ -395,20 +395,16 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
             <Text style={styles.h1} numberOfLines={1}>{p.name_ar}</Text>
             <VerifiedCheckSvg size={15} />
           </View>
-          <Text style={styles.limeSmall} numberOfLines={1}>
-            {p.pos_title} | {isFreeAgent ? 'متاح للتعاقد • سوق الانتقالات' : p.club_name}
-          </Text>
+          {!isFreeAgent ? (
+            <Text style={styles.mutedSmall} numberOfLines={1}>
+              {p.pos_title} | {p.club_name}
+            </Text>
+          ) : null}
           <View style={styles.badgesRow}>
             {p.market_value?.trim() ? (
               <View style={styles.goldBadge}>
                 <Text style={styles.goldVal}>{p.market_value}</Text>
                 <Text style={styles.goldLabel}>القيمة السوقية</Text>
-              </View>
-            ) : null}
-            {isFreeAgent ? (
-              <View style={styles.availableHeroPill}>
-                <Text style={styles.availableHeroText}>متاح للتعاقد</Text>
-                <Text style={styles.availableHeroSub}>سوق الانتقالات</Text>
               </View>
             ) : null}
             <View style={styles.ratingHeroPill}>
@@ -687,17 +683,6 @@ const styles = StyleSheet.create({
   },
   goldVal: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
   goldLabel: { fontSize: 9.5, fontWeight: '700', color: 'rgba(255,255,255,0.88)' },
-  availableHeroPill: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: 'rgba(37, 211, 102, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(37, 211, 102, 0.45)',
-    justifyContent: 'center'
-  },
-  availableHeroText: { fontSize: 13, fontWeight: '900', color: '#4ade80' },
-  availableHeroSub: { fontSize: 9.5, fontWeight: '700', color: COLORS.textSecondary },
   whatsappBtn: {
     flexDirection: 'row',
     alignItems: 'center',

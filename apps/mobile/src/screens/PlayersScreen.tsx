@@ -85,7 +85,7 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
         <View style={styles.proRow}>
           <Text style={styles.availablePill} numberOfLines={1}>
             {isFreeAgent
-              ? player.market_value?.trim() || 'متاح للتعاقد'
+              ? player.market_value?.trim() || player.pos_title || 'لاعب'
               : player.club_name || 'لاعب'}
           </Text>
           <View style={styles.ratingRing}>
@@ -151,7 +151,7 @@ export function PlayersScreen({ onOpenPlayer }: { onOpenPlayer: (id: string) => 
     <View style={[styles.screen, isTablet && { width: contentWidth, alignSelf: 'center' }]}>
       <SectionTitle
         title="الانتقالات"
-        badgeText={filtered.length > 0 ? `${filtered.length} متاح للتعاقد` : 'سوق الانتقالات'}
+        badgeText={filtered.length > 0 ? `${filtered.length} لاعب` : undefined}
       />
       <SearchBox
         value={search}
