@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
   ScrollView,
@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ClubDetailSkeleton } from '../components/SkeletonLoaders';
 import { CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
 import { buildRefreshControl, EmptyState, ErrorRetryState } from '../components/UiPrimitives';
+import { VideoAlbumSection } from '../components/VideoAlbumSection';
 import { foot7Api } from '../lib/api';
 import { resolveMediaAsset, resolvePlayerPortrait } from '../lib/media';
 import { COLORS } from '../theme/colors';
@@ -27,10 +28,16 @@ export function ClubDetailScreen({
   const [subTab, setSubTab] = useState<'about' | 'players' | 'mgmt'>('about');
   const [albumIdx, setAlbumIdx] = useState(0);
 
+  useEffect(() => {
+    setAlbumIdx(0);
+    setSubTab('about');
+  }, [clubId]);
+
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['club', clubId],
     queryFn: ({ signal }) => foot7Api.getClubDetail(clubId, signal),
-    staleTime: 60_000
+    staleTime: 5_000,
+    refetchOnMount: 'always'
   });
 
   if (isLoading && !data) {
@@ -50,6 +57,13 @@ export function ClubDetailScreen({
   const mediaUrls = (media ?? [])
     .filter((m) => m.media_type === 'photo' && Boolean(m.media_url))
     .map((m) => m.media_url);
+  const clubVideos = (media ?? [])
+    .filter((m) => m.media_type === 'video' && Boolean(m.media_url))
+    .map((m, idx) => ({
+      id: m.id || `club-vid-${idx}`,
+      title: m.title?.trim() || `فيديو النادي #${idx + 1}`,
+      url: m.media_url
+    }));
   const rawPhotoUrls = Array.from(
     new Set([
       ...(club.stadium_image_url ? [club.stadium_image_url] : []),
@@ -165,6 +179,14 @@ export function ClubDetailScreen({
               />
             </>
           )}
+
+          <VideoAlbumSection
+            contextKey={`club-${club.id}`}
+            title={`ألبوم فيديوهات النادي${clubVideos.length > 0 ? ` (${clubVideos.length})` : ''}`}
+            videos={clubVideos}
+            emptyMessage="لا توجد فيديوهات مضافة لهذا النادي بعد"
+            subtitleFallback="فيديو النادي • اضغط للتشغيل داخل التطبيق"
+          />
         </View>
       ) : null}
 

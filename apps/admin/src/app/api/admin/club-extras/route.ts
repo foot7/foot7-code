@@ -35,7 +35,11 @@ const ExtraCreateSchema = z.discriminatedUnion('kind', [
     kind: z.literal('media'),
     club_id: z.string().uuid(),
     media_type: z.enum(['photo', 'video']).default('photo'),
-    media_url: z.string().url('رابط الصورة غير صالح'),
+    media_url: z
+      .string()
+      .trim()
+      .url('الرابط غير صالح')
+      .refine((v) => /^https?:\/\/.+/i.test(v), 'الرابط غير صالح'),
     title: z.string().optional().nullable()
   })
 ]);

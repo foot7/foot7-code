@@ -40,6 +40,8 @@ interface PlayerVideosPanelProps {
   notify: (msg: string) => void;
   title?: string;
   hint?: string;
+  emptyMessage?: string;
+  defaultItemPrefix?: string;
 }
 
 export function PlayerVideosPanel({
@@ -48,7 +50,9 @@ export function PlayerVideosPanel({
   busy = false,
   notify,
   title = 'فيديوهات ومهارات اللاعب',
-  hint = 'أضف مقاطع فيديو من يوتيوب أو ارفع ملف MP4 مباشر ليظهر داخل ملف اللاعب (Profile) في التطبيق.'
+  hint = 'أضف مقاطع فيديو من يوتيوب أو ارفع ملف MP4 مباشر ليظهر داخل ملف اللاعب (Profile) في التطبيق.',
+  emptyMessage = 'لا توجد فيديوهات مضافة لهذا اللاعب بعد.',
+  defaultItemPrefix = 'فيديو مهارات'
 }: PlayerVideosPanelProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [videoTitle, setVideoTitle] = useState('');
@@ -65,7 +69,7 @@ export function PlayerVideosPanel({
       notify('أدخل رابط فيديو صالح يبدأ بـ https:// أو http://');
       return;
     }
-    const cleanTitle = videoTitle.trim() || `فيديو مهارات #${videos.length + 1}`;
+    const cleanTitle = videoTitle.trim() || `${defaultItemPrefix} #${videos.length + 1}`;
     const item: PlayerVideoItem = {
       id: `v-${Date.now()}`,
       title: cleanTitle,
@@ -132,7 +136,7 @@ export function PlayerVideosPanel({
       }
 
       const derivedTitle =
-        videoTitle.trim() || file.name.replace(/\.[^.]+$/, '') || `فيديو مهارات #${videos.length + 1}`;
+        videoTitle.trim() || file.name.replace(/\.[^.]+$/, '') || `${defaultItemPrefix} #${videos.length + 1}`;
       const newItem: PlayerVideoItem = {
         id: `v-${Date.now()}`,
         title: derivedTitle,
@@ -230,7 +234,7 @@ export function PlayerVideosPanel({
       {/* Videos Grid */}
       {videos.length === 0 ? (
         <div className="rounded-xl bg-black/50 border border-white/[0.07] p-5 text-center text-[#a1a8b0]">
-          لا توجد فيديوهات مضافة لهذا اللاعب بعد.
+          {emptyMessage}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

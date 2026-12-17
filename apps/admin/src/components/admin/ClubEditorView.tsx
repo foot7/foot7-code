@@ -15,13 +15,15 @@ import type {
   Club,
   ClubAchievementItem,
   ClubMediaItem,
+  PlayerVideoItem,
   RankZone
 } from '@/lib/types';
 import { PlayerPhotosPanel } from './PlayerPhotosPanel';
+import { PlayerVideosPanel } from './PlayerVideosPanel';
 import { ConfirmModal, MediaUploadBox } from './UiHelpers';
 import type { MutateFn } from './shared';
 
-export type ClubEditorSection = 'info' | 'album' | 'achievements';
+export type ClubEditorSection = 'info' | 'album' | 'videos' | 'achievements';
 
 interface ClubEditorViewProps {
   club: Club | null;
@@ -82,6 +84,7 @@ export function ClubEditorView({
     club?.stadium_image_url ?? null
   );
   const [pendingAlbumUrls, setPendingAlbumUrls] = useState<string[]>([]);
+  const [pendingVideos, setPendingVideos] = useState<PlayerVideoItem[]>([]);
   const [bio, setBio] = useState(club?.bio ?? '');
 
   // Club Media Album & Achievements State (Edit mode)
@@ -120,6 +123,7 @@ export function ClubEditorView({
     setCrestUrl(club?.crest_url ?? null);
     setStadiumImageUrl(club?.stadium_image_url ?? null);
     setPendingAlbumUrls([]);
+    setPendingVideos([]);
     setBio(club?.bio ?? '');
   }, [club?.id]);
 
@@ -205,9 +209,9 @@ export function ClubEditorView({
       rank_order: activeCount + 1
     });
     if (out?.club) {
-      if (pendingAlbumUrls.length > 0) {
-        await Promise.all(
-          pendingAlbumUrls.map((mediaUrl) =>
+      if (pendingAlbumUrls.length > 0 || pendingVideos.length > 0) {
+        await Promise.all([
+          ...pendingAlbumUrls.map((mediaUrl) =>
             apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
               kind: 'media',
               club_id: out.club.id,
@@ -215,12 +219,57 @@ export function ClubEditorView({
               media_url: mediaUrl,
               title: null
             })
+          ),
+          ...pendingVideos.map((vid) =>
+            apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
+              kind: 'media',
+              club_id: out.club.id,
+              media_type: 'video',
+              media_url: vid.url,
+              title: vid.title.trim() || null
+            })
           )
-        );
+        ]);
         setPendingAlbumUrls([]);
+        setPendingVideos([]);
       }
       onSaved(out.club, false, out.clubs);
       notify(`تمت إضافة نادي ${out.club.name_ar} بنجاح`);
+    }
+  }
+
+  const photoMedia = media.filter((m) => m.media_type === 'photo');
+  const videoMedia = media.filter((m) => m.media_type === 'video');
+  const clubVideos: PlayerVideoItem[] = videoMedia.map((m, idx) => ({
+    id: m.id,
+    title: m.title?.trim() || `فيديو النادي #${idx + 1}`,
+    url: m.media_url
+  }));
+
+  async function handleClubVideosChange(nextVideos: PlayerVideoItem[]) {
+    if (!club) return;
+    const currentById = new Map(videoMedia.map((m) => [m.id, m]));
+    const nextById = new Map(nextVideos.map((v) => [v.id, v]));
+
+    const added = nextVideos.filter((v) => !currentById.has(v.id));
+    const removed = videoMedia.filter((m) => !nextById.has(m.id));
+
+    for (const item of added) {
+      const out = await apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
+        kind: 'media',
+        club_id: club.id,
+        media_type: 'video',
+        media_url: item.url,
+        title: item.title.trim() || null
+      });
+      if (out?.item) {
+        setMedia((prev) => [...prev, out.item]);
+        notify('تمت إضافة الفيديو لألبوم النادي');
+      }
+    }
+
+    for (const item of removed) {
+      await deleteExtra('media', item.id);
     }
   }
 
@@ -349,12 +398,13 @@ export function ClubEditorView({
         ) : null}
       </div>
 
-      {/* Edit Sub-Tabs: Club Info | Club Album | Club Achievements */}
+      {/* Edit Sub-Tabs: Club Info | Club Photos | Club Videos | Club Achievements */}
       {isEdit ? (
-        <div className="grid grid-cols-3 gap-1 bg-[#080b09] p-1 rounded-lg border border-white/[0.08] text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-[#080b09] p-1 rounded-lg border border-white/[0.08] text-xs">
           {[
             { k: 'info' as const, l: 'بيانات النادي' },
-            { k: 'album' as const, l: `ألبوم الصور (${media.length})` },
+            { k: 'album' as const, l: `ألبوم الصور (${photoMedia.length})` },
+            { k: 'videos' as const, l: `ألبوم الفيديوهات (${videoMedia.length})` },
             { k: 'achievements' as const, l: `البطولات (${achievements.length})` }
           ].map((t) => (
             <button
@@ -578,14 +628,26 @@ export function ClubEditorView({
           </div>
 
           {!isEdit ? (
-            <PlayerPhotosPanel
-              photos={pendingAlbumUrls}
-              onChange={setPendingAlbumUrls}
-              busy={busy}
-              notify={notify}
-              title="صور ألبوم النادي (اختياري)"
-              hint="يمكنك إضافة صور إضافية للنادي من البداية ليتم حفظها في ألبوم النادي فور الإنشاء."
-            />
+            <div className="space-y-4">
+              <PlayerPhotosPanel
+                photos={pendingAlbumUrls}
+                onChange={setPendingAlbumUrls}
+                busy={busy}
+                notify={notify}
+                title="صور ألبوم النادي (اختياري)"
+                hint="يمكنك إضافة صور إضافية للنادي من البداية ليتم حفظها في ألبوم النادي فور الإنشاء."
+              />
+              <PlayerVideosPanel
+                videos={pendingVideos}
+                onChange={setPendingVideos}
+                busy={busy}
+                notify={notify}
+                title="ألبوم فيديوهات النادي (اختياري)"
+                hint="أضف روابط يوتيوب أو ارفع مقاطع فيديو MP4/WEBM/MOV للنادي لتظهر في صفحة النادي بالتطبيق."
+                emptyMessage="لا توجد فيديوهات مضافة لهذا النادي بعد."
+                defaultItemPrefix="فيديو النادي"
+              />
+            </div>
           ) : null}
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/10">
@@ -637,13 +699,13 @@ export function ClubEditorView({
             </div>
           </div>
 
-          {media.length === 0 ? (
+          {photoMedia.length === 0 ? (
             <div className="rounded-lg bg-[#050706] border border-white/[0.08] p-6 text-center text-[#a1a8b0]">
               لا توجد صور في ألبوم النادي بعد
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {media.map((m) => (
+              {photoMedia.map((m) => (
                 <div
                   key={m.id}
                   className="rounded-lg bg-[#050706] border border-white/10 overflow-hidden"
@@ -667,6 +729,20 @@ export function ClubEditorView({
             </div>
           )}
         </div>
+      ) : null}
+
+      {/* Section 2b: Club Video Album (Edit Mode) */}
+      {isEdit && club && section === 'videos' ? (
+        <PlayerVideosPanel
+          videos={clubVideos}
+          onChange={handleClubVideosChange}
+          busy={busy}
+          notify={notify}
+          title="ألبوم فيديوهات النادي"
+          hint="أضف روابط يوتيوب أو ارفع مقاطع فيديو MP4/WEBM/MOV للنادي لتظهر في صفحة النادي بالتطبيق."
+          emptyMessage="لا توجد فيديوهات مضافة لهذا النادي بعد."
+          defaultItemPrefix="فيديو النادي"
+        />
       ) : null}
 
       {/* Section 3: Club Achievements (Edit Mode) */}
