@@ -422,13 +422,16 @@ export function TransfersMarketTab({
                       <PlayerAvatar player={p} size="sm" />
                       <div className="min-w-0">
                         <div className="font-black text-sm text-white truncate">{p.name_ar}</div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] font-black border ${positionBadgeStyle(
                               p.position_ar
                             )}`}
                           >
                             {p.pos_code} • {p.pos_title}
+                          </span>
+                          <span className="text-[10.5px] font-black text-amber-300 truncate">
+                            {p.market_value || '5,000 ج.م'}
                           </span>
                           <span className="text-[10.5px] text-[#6c737c] truncate">{p.city}</span>
                         </div>
@@ -557,6 +560,7 @@ export function TransfersMarketTab({
                 <tr>
                   <th className="py-2.5 px-3 font-extrabold">اللاعب</th>
                   <th className="py-2.5 px-3 font-extrabold">المركز</th>
+                  <th className="py-2.5 px-3 text-center font-extrabold">القيمة السوقية</th>
                   <th className="py-2.5 px-3 font-extrabold">التواصل واتساب</th>
                   <th className="py-2.5 px-3 text-center font-extrabold">الأرقام</th>
                   <th className="py-2.5 px-3 text-center font-extrabold">التقييم</th>
@@ -600,6 +604,11 @@ export function TransfersMarketTab({
                           )}`}
                         >
                           {p.pos_code} • {p.pos_title}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span className="inline-flex px-2 py-0.5 rounded bg-amber-500/12 border border-amber-400/30 text-[11px] font-black text-amber-300">
+                          {p.market_value || '5,000 ج.م'}
                         </span>
                       </td>
                       <td className="py-2.5 px-3">

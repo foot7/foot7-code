@@ -399,17 +399,18 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
             {p.pos_title} | {isFreeAgent ? 'متاح للتعاقد • سوق الانتقالات' : p.club_name}
           </Text>
           <View style={styles.badgesRow}>
-            {!isFreeAgent ? (
+            {p.market_value?.trim() ? (
               <View style={styles.goldBadge}>
                 <Text style={styles.goldVal}>{p.market_value}</Text>
                 <Text style={styles.goldLabel}>القيمة السوقية</Text>
               </View>
-            ) : (
+            ) : null}
+            {isFreeAgent ? (
               <View style={styles.availableHeroPill}>
                 <Text style={styles.availableHeroText}>متاح للتعاقد</Text>
                 <Text style={styles.availableHeroSub}>سوق الانتقالات</Text>
               </View>
-            )}
+            ) : null}
             <View style={styles.ratingHeroPill}>
               <Text style={styles.ratingHeroVal}>{rating10.toFixed(1)}</Text>
               <Text style={styles.ratingHeroSub}>من 10</Text>
@@ -669,7 +670,15 @@ const styles = StyleSheet.create({
   mutedSmall: { fontSize: 11, fontWeight: '700', color: COLORS.textSecondary },
   mutedTiny: { fontSize: 9.5, fontWeight: '700', color: COLORS.textMuted },
   limeSmall: { fontSize: 11.5, fontWeight: '800', color: COLORS.lime },
-  badgesRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 7, marginBottom: 4 },
+  badgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    rowGap: 6,
+    columnGap: 8,
+    marginTop: 7,
+    marginBottom: 4
+  },
   goldBadge: {
     paddingVertical: 7,
     paddingHorizontal: 13,

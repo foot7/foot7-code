@@ -269,9 +269,14 @@ export function AppPlayerProCard({
           {/* Row 3: Market Status / Price + Circular Green Rating Ring */}
           <div className="flex items-center justify-between gap-2 pt-0.5">
             {isFreeAgent ? (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#94CB25]/12 border border-[#94CB25]/35 text-[11px] font-black text-[#94CB25] truncate">
-                متاح للتعاقد
-              </span>
+              <div className="flex flex-col items-start min-w-0">
+                <span className="text-[14px] font-black text-[#94CB25] tracking-tight truncate">
+                  {player.market_value || '5,000 ج.م'}
+                </span>
+                <span className="text-[10px] font-extrabold text-[#4ade80] truncate">
+                  متاح للتعاقد
+                </span>
+              </div>
             ) : (
               <span className="text-[15px] font-black text-[#94CB25] tracking-tight truncate">
                 {player.market_value || '5,000 ج.م'}

@@ -709,16 +709,15 @@ export function PlayerEditorView({
               />
             </div>
 
-            {!isFreeAgent ? (
-              <div>
-                <label className="block text-[#a1a8b0] mb-1">القيمة السوقية</label>
-                <input
-                  value={marketValue}
-                  onChange={(e) => setMarketValue(e.target.value)}
-                  className="w-full h-10 rounded-xl bg-black border border-white/10 px-3 outline-none focus:border-[#94CB25]"
-                />
-              </div>
-            ) : null}
+            <div>
+              <label className="block text-[#a1a8b0] mb-1">القيمة السوقية</label>
+              <input
+                value={marketValue}
+                onChange={(e) => setMarketValue(e.target.value)}
+                placeholder="مثال: 5,000 ج.م"
+                className="w-full h-10 rounded-xl bg-black border border-white/10 px-3 outline-none focus:border-[#94CB25]"
+              />
+            </div>
 
             <div>
               <label className="block text-[#a1a8b0] mb-1">العمر</label>

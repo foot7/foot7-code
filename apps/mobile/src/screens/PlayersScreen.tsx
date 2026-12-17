@@ -84,7 +84,9 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
 
         <View style={styles.proRow}>
           <Text style={styles.availablePill} numberOfLines={1}>
-            {isFreeAgent ? 'متاح للتعاقد' : player.club_name || 'لاعب'}
+            {isFreeAgent
+              ? player.market_value?.trim() || 'متاح للتعاقد'
+              : player.club_name || 'لاعب'}
           </Text>
           <View style={styles.ratingRing}>
             <Text style={styles.ratingText}>{Number(player.match_rating ?? 6.0).toFixed(1)}</Text>

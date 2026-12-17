@@ -69,7 +69,7 @@ export function PlayerProfileView({
     { label: isFreeAgent ? 'الحالة' : 'النادي الحالي', value: clubTitle },
     { label: 'المركز', value: `${player.pos_title} (${player.pos_code})` },
     { label: 'رقم القميص', value: isFreeAgent ? 'حر (بدون نادٍ)' : `#${player.shirt_number}` },
-    ...(!isFreeAgent ? [{ label: 'القيمة السوقية', value: player.market_value || '—' }] : []),
+    { label: 'القيمة السوقية', value: player.market_value || '5,000 ج.م' },
     { label: 'العمر', value: player.age || '—' },
     { label: 'الطول', value: player.height || '—' },
     { label: 'القدم المفضلة', value: player.preferred_foot || '—' },
@@ -186,33 +186,37 @@ export function PlayerProfileView({
           </div>
         </div>
 
-        <div className="w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-3">
-          {!isFreeAgent ? (
-            <div className="rounded-2xl bg-amber-500/10 border border-amber-400/25 px-4 py-2.5 text-center">
-              <div className="text-[10px] font-bold text-[#a1a8b0]">القيمة السوقية</div>
-              <div className="text-base font-black text-amber-300 mt-0.5">{player.market_value}</div>
+        <div className="w-full sm:w-auto flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <div className="rounded-2xl bg-amber-500/10 border border-amber-400/25 px-4 py-2.5 text-center">
+            <div className="text-[10px] font-bold text-[#a1a8b0]">القيمة السوقية</div>
+            <div className="text-base font-black text-amber-300 mt-0.5">
+              {player.market_value || '5,000 ج.م'}
             </div>
-          ) : waUrl ? (
-            <a
-              href={waUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-2xl bg-[#25D366] text-black px-4 py-2.5 inline-flex items-center justify-center gap-2 font-black text-xs hover:brightness-110 transition shadow-lg"
-            >
-              <MessageCircle className="w-4 h-4 shrink-0" />
-              <div className="text-right">
-                <div className="leading-none">تواصل واتساب</div>
-                <div className="text-[10px] opacity-80 mt-0.5 tabular-nums" dir="ltr">
-                  {player.contact_phone}
+          </div>
+
+          {isFreeAgent ? (
+            waUrl ? (
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-2xl bg-[#25D366] text-black px-4 py-2.5 inline-flex items-center justify-center gap-2 font-black text-xs hover:brightness-110 transition shadow-lg"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <div className="text-right">
+                  <div className="leading-none">تواصل واتساب</div>
+                  <div className="text-[10px] opacity-80 mt-0.5 tabular-nums" dir="ltr">
+                    {player.contact_phone}
+                  </div>
                 </div>
+              </a>
+            ) : (
+              <div className="rounded-2xl bg-[#94CB25]/10 border border-[#94CB25]/30 px-4 py-2.5 text-center">
+                <div className="text-[11px] font-black text-[#94CB25]">متاح للتعاقد</div>
+                <div className="text-[10px] font-bold text-[#a1a8b0] mt-0.5">بدون رقم واتساب</div>
               </div>
-            </a>
-          ) : (
-            <div className="rounded-2xl bg-[#94CB25]/10 border border-[#94CB25]/30 px-4 py-2.5 text-center">
-              <div className="text-[11px] font-black text-[#94CB25]">متاح للتعاقد</div>
-              <div className="text-[10px] font-bold text-[#a1a8b0] mt-0.5">بدون رقم واتساب</div>
-            </div>
-          )}
+            )
+          ) : null}
 
           <div className={`rounded-2xl border px-4 py-2.5 text-center ${ratingMeta.cls}`}>
             <div className="text-lg font-black tabular-nums leading-none">
