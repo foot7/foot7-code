@@ -338,8 +338,8 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
     { label: 'المحافظة', value: p.city },
     { label: 'المركز', value: p.pos_title },
     { label: 'القدم', value: p.preferred_foot },
-    ...(p.contact_phone
-      ? [{ label: isFreeAgent ? 'رقم الواتساب' : 'التواصل للتعاقد', value: p.contact_phone }]
+    ...(!isFreeAgent && p.contact_phone
+      ? [{ label: 'التواصل للتعاقد', value: p.contact_phone }]
       : [])
   ];
 
@@ -422,33 +422,6 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
       </View>
 
       <View style={[styles.listPad, { paddingHorizontal: gutter }]}>
-        {isFreeAgent ? (
-          waUrl ? (
-            <TouchableOpacity
-              activeOpacity={0.86}
-              style={styles.whatsappBtn}
-              onPress={() => {
-                void Linking.openURL(waUrl).catch(() => {});
-              }}
-            >
-              <View style={styles.whatsappIconCircle}>
-                <WhatsAppSvg size={20} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.whatsappTitle}>تواصل عبر واتساب</Text>
-                <Text style={styles.whatsappSub} numberOfLines={1}>
-                  مراسلة اللاعب مباشرة للتعاقد • {p.contact_phone}
-                </Text>
-              </View>
-              <Text style={styles.whatsappActionBadge}>مراسلة</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.whatsappDisabledBox}>
-              <Text style={styles.mutedSmall}>لم يتم إضافة رقم واتساب للتواصل مع هذا اللاعب بعد</Text>
-            </View>
-          )
-        ) : null}
-
         <View style={styles.infoGrid}>
           {metaItems.map((m) => (
             <View key={m.label} style={styles.infoCell}>
@@ -640,6 +613,33 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
               <Text style={styles.bioText}>{p.bio}</Text>
             </View>
           </>
+        ) : null}
+
+        {isFreeAgent ? (
+          waUrl ? (
+            <TouchableOpacity
+              activeOpacity={0.86}
+              style={[styles.whatsappBtn, { marginTop: 6 }]}
+              onPress={() => {
+                void Linking.openURL(waUrl).catch(() => {});
+              }}
+            >
+              <View style={styles.whatsappIconCircle}>
+                <WhatsAppSvg size={20} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.whatsappTitle}>تواصل عبر واتساب</Text>
+                <Text style={styles.whatsappSub} numberOfLines={1}>
+                  مراسلة اللاعب مباشرة للتعاقد • {p.contact_phone}
+                </Text>
+              </View>
+              <Text style={styles.whatsappActionBadge}>مراسلة</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={[styles.whatsappDisabledBox, { marginTop: 6 }]}>
+              <Text style={styles.mutedSmall}>لم يتم إضافة رقم واتساب للتواصل مع هذا اللاعب بعد</Text>
+            </View>
+          )
         ) : null}
       </View>
     </ScrollView>
