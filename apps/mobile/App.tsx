@@ -17,9 +17,7 @@ import { ApiRequestError, foot7Api, setRealtimeSyncVersion } from './src/lib/api
 import { clearAllCachedQueries, readCachedQuery, writeCachedQuery } from './src/lib/cacheSnapshot';
 import {
   clearFanSession,
-  markOnboardingSeen,
   readFanSession,
-  readOnboardingSeen,
   writeFanSession
 } from './src/lib/fanSession';
 import { mobileRealtimeClient } from './src/lib/supabase';
@@ -28,7 +26,7 @@ import { ClubDetailScreen } from './src/screens/ClubDetailScreen';
 import { ClubsScreen } from './src/screens/ClubsScreen';
 import { FanAuthScreen } from './src/screens/FanAuthScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { OnboardingScreen, SplashScreen } from './src/screens/IntroScreens';
+import { SplashScreen } from './src/screens/IntroScreens';
 import { LeagueScreen } from './src/screens/LeagueScreen';
 import { NewsDetailScreen } from './src/screens/NewsDetailScreen';
 import { PlayerDetailScreen } from './src/screens/PlayerDetailScreen';
@@ -54,7 +52,6 @@ const queryClient = new QueryClient({
 
 type Route =
   | { name: 'splash' }
-  | { name: 'onboarding' }
   | { name: 'auth' }
   | { name: 'tab'; tab: MainTabKey }
   | { name: 'news'; article: NewsArticle }
@@ -110,7 +107,6 @@ export default function App() {
   const [visitedTabs, setVisitedTabs] = useState<MainTabKey[]>(['home']);
   const [session, setSession] = useState<FanSession | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
-  const [onboardingSeen, setOnboardingSeen] = useState(false);
   const bootEpochRef = useRef(0);
 
   const sessionUserId = session?.fan.id ?? null;
@@ -145,19 +141,14 @@ export default function App() {
     );
   }, []);
 
-  // Hydrate and verify Fan session + one-time onboarding state on cold startup
+  // Hydrate and verify Fan session on cold startup
   useEffect(() => {
     let cancelled = false;
     const myEpoch = bootEpochRef.current;
     (async () => {
-      const [saved, seenOnb] = await Promise.all([
-        readFanSession(),
-        readOnboardingSeen()
-      ]);
+      const saved = await readFanSession();
       if (cancelled || myEpoch !== bootEpochRef.current) return;
-      setOnboardingSeen(seenOnb || Boolean(saved));
       if (saved) {
-        if (!seenOnb) void markOnboardingSeen();
         setSession(saved);
         setSessionChecked(true);
         try {
@@ -377,20 +368,8 @@ export default function App() {
 
   const handleSplashEnter = useCallback(() => {
     if (!sessionChecked) return;
-    if (session) {
-      setStack([{ name: 'tab', tab: 'home' }]);
-    } else if (onboardingSeen) {
-      setStack([{ name: 'auth' }]);
-    } else {
-      setStack([{ name: 'onboarding' }]);
-    }
-  }, [sessionChecked, session, onboardingSeen]);
-
-  const handleOnboardingDone = useCallback(() => {
-    setOnboardingSeen(true);
-    void markOnboardingSeen();
     setStack([session ? { name: 'tab', tab: 'home' } : { name: 'auth' }]);
-  }, [session]);
+  }, [sessionChecked, session]);
 
   return (
     <SafeAreaProvider>
@@ -399,8 +378,6 @@ export default function App() {
           <StatusBar style="light" />
           {current.name === 'splash' ? (
             <SplashScreen ready={sessionChecked} onEnter={handleSplashEnter} />
-          ) : current.name === 'onboarding' ? (
-            <OnboardingScreen onDone={handleOnboardingDone} />
           ) : !session || current.name === 'auth' ? (
             <FanAuthScreen onAuthenticated={handleAuthenticated} />
           ) : (
