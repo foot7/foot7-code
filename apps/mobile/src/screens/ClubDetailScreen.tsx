@@ -158,7 +158,11 @@ export function ClubDetailScreen({
           ) : (
             <>
               {albumImgs.length > 1 ? (
-                <View style={styles.albumRow}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.albumRow}
+                >
                   {albumImgs.map((src, idx) => (
                     <TouchableOpacity
                       key={idx}
@@ -169,7 +173,7 @@ export function ClubDetailScreen({
                       <Image source={src} style={styles.fullImg} resizeMode="cover" fadeDuration={100} />
                     </TouchableOpacity>
                   ))}
-                </View>
+                </ScrollView>
               ) : null}
               <Image
                 source={albumImgs[safeAlbumIdx]}
@@ -323,12 +327,13 @@ const styles = StyleSheet.create({
   sectionHeader: { fontSize: 14, fontWeight: '900', color: COLORS.textMain, marginTop: 4 },
   albumRow: { flexDirection: 'row', gap: 8 },
   albumThumb: {
-    flex: 1,
-    height: 52,
+    width: 96,
+    height: 54,
     borderRadius: 10,
     overflow: 'hidden',
     borderWidth: 2,
-    borderColor: 'transparent'
+    borderColor: 'transparent',
+    backgroundColor: COLORS.bgSurface2
   },
   albumThumbActive: { borderColor: COLORS.lime },
   albumPreview: { width: '100%', borderRadius: 14 },
