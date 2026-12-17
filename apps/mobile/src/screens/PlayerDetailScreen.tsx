@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Linking,
   ScrollView,
@@ -9,6 +10,8 @@ import {
   View
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import { getThumbnailAsync } from 'expo-video-thumbnails';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PlayerDetailSkeleton } from '../components/SkeletonLoaders';
 import { VerifiedCheckSvg } from '../components/SvgIcons';
@@ -69,6 +72,204 @@ function WhatsAppSvg({ size = 18 }: { size?: number }) {
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="#000000">
       <Path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42Zm-8.46 18.31h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.84 9.84 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.88-9.88 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
     </Svg>
+  );
+}
+
+function InlineExoStage({
+  url,
+  title,
+  autoPlay,
+  posterUri
+}: {
+  url: string;
+  title: string;
+  autoPlay: boolean;
+  posterUri: string | null;
+}) {
+  const [firstFrameReady, setFirstFrameReady] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(autoPlay);
+  const [hasError, setHasError] = useState(false);
+
+  const player = useVideoPlayer(url, (p) => {
+    p.loop = false;
+    if (autoPlay) {
+      p.play();
+    }
+  });
+
+  useEffect(() => {
+    const playSub = player.addListener('playingChange', ({ isPlaying: nextPlaying }) => {
+      setIsPlaying(nextPlaying);
+    });
+    const statusSub = player.addListener('statusChange', ({ status }) => {
+      if (status === 'error') {
+        setHasError(true);
+      } else if (status === 'readyToPlay') {
+        setHasError(false);
+      }
+    });
+    return () => {
+      playSub.remove();
+      statusSub.remove();
+    };
+  }, [player]);
+
+  const togglePlay = () => {
+    if (player.playing) {
+      player.pause();
+    } else {
+      player.play();
+    }
+  };
+
+  return (
+    <View style={styles.videoCard}>
+      <View style={styles.videoStage}>
+        {hasError ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              void Linking.openURL(url).catch(() => {});
+            }}
+            style={styles.videoErrorOverlay}
+          >
+            <View style={styles.playCircle}>
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="#000000">
+                <Path d="M8 5.5v13l11-6.5-11-6.5z" />
+              </Svg>
+            </View>
+            <Text style={styles.mutedSmall}>اضغط لفتح الفيديو خارجياً</Text>
+          </TouchableOpacity>
+        ) : (
+          <>
+            <VideoView
+              player={player}
+              style={styles.videoThumb}
+              contentFit="contain"
+              nativeControls
+              surfaceType="textureView"
+              fullscreenOptions={{ enable: true }}
+              useExoShutter={false}
+              onFirstFrameRender={() => setFirstFrameReady(true)}
+            />
+            {!firstFrameReady ? (
+              <TouchableOpacity
+                activeOpacity={0.88}
+                onPress={togglePlay}
+                style={styles.videoPosterCover}
+              >
+                {posterUri ? (
+                  <Image source={{ uri: posterUri }} style={styles.videoThumb} resizeMode="cover" />
+                ) : null}
+                <View style={styles.videoScrim}>
+                  {posterUri ? (
+                    <View style={styles.playCircle}>
+                      <Svg width={20} height={20} viewBox="0 0 24 24" fill="#000000">
+                        <Path d="M8 5.5v13l11-6.5-11-6.5z" />
+                      </Svg>
+                    </View>
+                  ) : (
+                    <ActivityIndicator size="small" color={COLORS.lime} />
+                  )}
+                </View>
+              </TouchableOpacity>
+            ) : null}
+          </>
+        )}
+      </View>
+
+      <TouchableOpacity activeOpacity={0.82} style={styles.videoMeta} onPress={togglePlay}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.boldWhite} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={styles.limeSmall}>
+            {isPlaying ? 'جاري التشغيل • اضغط للتحكم أو التكبير' : 'فيديو مهارات • اضغط للتشغيل داخل البروفايل'}
+          </Text>
+        </View>
+        <Text style={styles.videoPlayPill}>{isPlaying ? 'إيقاف' : 'تشغيل'}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function DirectVideoCard({
+  video,
+  autoMountPlayer
+}: {
+  video: { id: string; title: string; url: string };
+  autoMountPlayer: boolean;
+}) {
+  const [thumbUri, setThumbUri] = useState<string | null>(null);
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const [activated, setActivated] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setThumbUri(null);
+    setThumbFailed(false);
+    setActivated(false);
+
+    getThumbnailAsync(video.url, { time: 500, quality: 0.78 })
+      .then((res) => {
+        if (!cancelled && res?.uri) {
+          setThumbUri(res.uri);
+        } else if (!cancelled) {
+          setThumbFailed(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setThumbFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [video.url]);
+
+  if (autoMountPlayer || activated || thumbFailed) {
+    return (
+      <InlineExoStage
+        url={video.url}
+        title={video.title}
+        autoPlay={activated}
+        posterUri={thumbUri}
+      />
+    );
+  }
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.85}
+      style={styles.videoCard}
+      onPress={() => setActivated(true)}
+    >
+      <View style={styles.videoStage}>
+        {thumbUri ? (
+          <Image source={{ uri: thumbUri }} style={styles.videoThumb} resizeMode="cover" />
+        ) : null}
+        <View style={styles.videoScrim}>
+          {thumbUri ? (
+            <View style={styles.playCircle}>
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="#000000">
+                <Path d="M8 5.5v13l11-6.5-11-6.5z" />
+              </Svg>
+            </View>
+          ) : (
+            <ActivityIndicator size="small" color={COLORS.lime} />
+          )}
+        </View>
+      </View>
+      <View style={styles.videoMeta}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.boldWhite} numberOfLines={1}>
+            {video.title}
+          </Text>
+          <Text style={styles.limeSmall}>فيديو مهارات • اضغط للتشغيل داخل البروفايل</Text>
+        </View>
+        <Text style={styles.videoPlayPill}>تشغيل</Text>
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -361,6 +562,15 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
             <View style={{ gap: 10 }}>
               {videos.map((v, idx) => {
                 const ytId = extractYouTubeId(v.url);
+                if (!ytId) {
+                  return (
+                    <DirectVideoCard
+                      key={`${p.id}-${v.id || v.url}-${idx}`}
+                      video={v}
+                      autoMountPlayer={idx === 0}
+                    />
+                  );
+                }
                 return (
                   <TouchableOpacity
                     key={v.id || `${v.url}-${idx}`}
@@ -371,15 +581,11 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
                     }}
                   >
                     <View style={styles.videoStage}>
-                      {ytId ? (
-                        <Image
-                          source={{ uri: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` }}
-                          style={styles.videoThumb}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <View style={styles.videoFallbackBg} />
-                      )}
+                      <Image
+                        source={{ uri: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` }}
+                        style={styles.videoThumb}
+                        resizeMode="cover"
+                      />
                       <View style={styles.videoScrim}>
                         <View style={styles.playCircle}>
                           <Svg width={20} height={20} viewBox="0 0 24 24" fill="#000000">
@@ -393,9 +599,7 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
                         <Text style={styles.boldWhite} numberOfLines={1}>
                           {v.title}
                         </Text>
-                        <Text style={styles.limeSmall}>
-                          {ytId ? 'YouTube • اضغط للمشاهدة' : 'فيديو مهارات • اضغط للتشغيل'}
-                        </Text>
+                        <Text style={styles.limeSmall}>YouTube • اضغط للمشاهدة</Text>
                       </View>
                       <Text style={styles.videoPlayPill}>تشغيل</Text>
                     </View>
@@ -617,7 +821,7 @@ const styles = StyleSheet.create({
   videoStage: {
     width: '100%',
     aspectRatio: 16 / 9,
-    backgroundColor: '#0a120d',
+    backgroundColor: '#050705',
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center'
@@ -626,13 +830,26 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%'
   },
-  videoFallbackBg: {
+  videoPosterCover: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#0c1610'
+    backgroundColor: '#050705',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  videoErrorOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#050705',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8
   },
   videoScrim: {
     position: 'absolute',
