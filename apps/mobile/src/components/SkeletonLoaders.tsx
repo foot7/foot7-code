@@ -283,7 +283,7 @@ export function ClubDetailSkeleton() {
 export function PlayerDetailSkeleton() {
   const opacity = useSkeletonOpacity();
   const { gutter, scale, contentWidth, isTablet } = useResponsive();
-  const avatar = scale(92);
+  const ring = scale(116);
 
   return (
     <ScrollView
@@ -293,38 +293,19 @@ export function PlayerDetailSkeleton() {
         isTablet && { width: contentWidth, alignSelf: 'center' }
       ]}
     >
-      <View
-        style={{
-          marginHorizontal: gutter,
-          marginTop: 12,
-          padding: 16,
-          borderRadius: 22,
-          backgroundColor: COLORS.bgSurface,
-          borderWidth: 1,
-          borderColor: COLORS.borderSubtle,
-          alignItems: 'center',
-          gap: 10
-        }}
-      >
-        <View style={[styles.between, { width: '100%' }]}>
-          <SkelBox opacity={opacity} width={118} height={22} radius={99} />
-          <SkelBox opacity={opacity} width={54} height={22} radius={99} />
-        </View>
-        <SkelBox opacity={opacity} width={avatar} height={avatar} radius={avatar / 2} />
-        <SkelBox opacity={opacity} width="55%" height={20} />
-        <SkelBox opacity={opacity} width="42%" height={12} />
-        <View style={[styles.between, { width: '100%', paddingTop: 10 }]}>
-          <SkelBox opacity={opacity} width="20%" height={32} />
-          <SkelBox opacity={opacity} width="20%" height={32} />
-          <SkelBox opacity={opacity} width="20%" height={32} />
-          <SkelBox opacity={opacity} width="20%" height={32} />
+      <View style={[styles.rowGap, { padding: gutter, backgroundColor: COLORS.bgSurface }]}>
+        <SkelBox opacity={opacity} width={ring} height={ring} radius={ring / 2} />
+        <View style={{ flex: 1, gap: 8 }}>
+          <SkelBox opacity={opacity} width="72%" height={18} />
+          <SkelBox opacity={opacity} width="55%" height={12} />
+          <SkelBox opacity={opacity} width={112} height={46} radius={10} />
         </View>
       </View>
 
-      <View style={{ paddingHorizontal: gutter, gap: 14, marginTop: 16 }}>
-        <SkelBox opacity={opacity} width="100%" height={62} radius={16} />
-        <SkelBox opacity={opacity} width="100%" height={scale(220)} radius={18} />
-        <SkelBox opacity={opacity} width="100%" height={140} radius={18} />
+      <View style={{ paddingHorizontal: gutter, gap: 10, marginTop: 12 }}>
+        <SkelBox opacity={opacity} width="100%" height={138} radius={16} />
+        <SkelBox opacity={opacity} width="100%" height={68} radius={16} />
+        <SkelBox opacity={opacity} width="100%" height={164} radius={16} />
       </View>
     </ScrollView>
   );
