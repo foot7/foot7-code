@@ -22,13 +22,6 @@ import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
 import type { Player } from '../types';
 
-function getTierText(rating: number): string {
-  if (rating >= 8.5) return 'أداء استثنائي';
-  if (rating >= 7.5) return 'ممتاز';
-  if (rating >= 6.5) return 'جيد جداً';
-  return 'تقييم أساسي';
-}
-
 function extractYouTubeId(url: string): string | null {
   try {
     const parsed = new URL(url.trim());
@@ -423,9 +416,7 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
             </View>
           </View>
           <Text style={styles.mutedSmall}>
-            {isFreeAgent
-              ? `${p.city} • ${getTierText(rating10)}`
-              : `قميص #${p.shirt_number} • ${getTierText(rating10)}`}
+            {isFreeAgent ? p.city : `قميص #${p.shirt_number}`}
           </Text>
         </View>
       </View>
@@ -497,7 +488,6 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
                 محسوب من الأهداف ({p.goals}) والأسيست ({p.assists}) والمباريات ({p.matches_played})
               </Text>
             </View>
-            <Text style={styles.tierPill}>{getTierText(rating10)}</Text>
           </View>
 
           <View style={styles.mainTrack}>
@@ -781,18 +771,6 @@ const styles = StyleSheet.create({
   },
   ratingHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   ratingBig: { fontSize: 22, fontWeight: '900', color: COLORS.lime },
-  tierPill: {
-    backgroundColor: COLORS.limeSoft,
-    borderWidth: 1,
-    borderColor: COLORS.limeBorder,
-    color: COLORS.lime,
-    fontSize: 10.5,
-    fontWeight: '900',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 99,
-    overflow: 'hidden'
-  },
   mainTrack: {
     height: 8,
     borderRadius: 5,
