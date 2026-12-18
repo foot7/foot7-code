@@ -8,6 +8,7 @@ import {
   View
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import { NewsDetailSkeleton } from '../components/SkeletonLoaders';
 import { CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
 import { buildRefreshControl } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
@@ -26,7 +27,7 @@ export function NewsDetailScreen({
   const { gutter, scale, fontScale, contentWidth, isTablet } = useResponsive();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  const { data, isError, refetch, isRefetching } = useQuery({
+  const { data, isLoading, isError, refetch, isRefetching } = useQuery({
     queryKey: ['home'],
     queryFn: ({ signal }) => foot7Api.getHome(signal),
     staleTime: 20_000
@@ -60,6 +61,10 @@ export function NewsDetailScreen({
     () => (data?.news ?? []).filter((n) => n.id !== article.id).slice(0, 3),
     [data?.news, article.id]
   );
+
+  if (isLoading && !article.full_body?.trim()) {
+    return <NewsDetailSkeleton />;
+  }
 
   const heroHeight = Math.min(scale(220), 320);
 

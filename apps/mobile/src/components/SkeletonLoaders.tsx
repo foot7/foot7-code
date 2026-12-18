@@ -116,7 +116,7 @@ export function LeagueSkeleton() {
       ]}
     >
       <View style={styles.between}>
-        <SkelBox opacity={opacity} width={120} height={16} radius={6} />
+        <SkelBox opacity={opacity} width={96} height={16} radius={6} />
         <SkelBox opacity={opacity} width={54} height={14} radius={6} />
       </View>
 
@@ -126,16 +126,37 @@ export function LeagueSkeleton() {
             <SkelBox opacity={opacity} width={22} height={22} radius={11} />
             <SkelBox opacity={opacity} width="44%" height={13} />
             <SkelBox opacity={opacity} width={20} height={12} />
-            <SkelBox opacity={opacity} width={20} height={12} />
+            <SkelBox opacity={opacity} width={24} height={12} />
             <SkelBox opacity={opacity} width={28} height={14} />
           </View>
         ))}
       </View>
 
-      <SkelBox opacity={opacity} width={96} height={16} radius={6} style={{ marginTop: 4 }} />
-      <View style={[styles.wrapGrid, { gap: cardGap }]}>
-        {[0, 1, 2, 3].map((i) => (
-          <SkelBox key={i} opacity={opacity} width={twoColWidth} height={68} radius={14} />
+      <View style={styles.between}>
+        <SkelBox opacity={opacity} width={84} height={16} radius={6} />
+        <SkelBox opacity={opacity} width={52} height={12} radius={6} />
+      </View>
+      <View style={[styles.hRow, { overflow: 'hidden' }]}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={[styles.card, { width: 116, alignItems: 'center', gap: 8 }]}>
+            <SkelBox opacity={opacity} width={52} height={52} radius={26} />
+            <SkelBox opacity={opacity} width={76} height={12} />
+            <SkelBox opacity={opacity} width={40} height={16} />
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.between}>
+        <SkelBox opacity={opacity} width={96} height={16} radius={6} />
+        <SkelBox opacity={opacity} width={52} height={12} radius={6} />
+      </View>
+      <View style={[styles.hRow, { overflow: 'hidden' }]}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={[styles.card, { width: 116, alignItems: 'center', gap: 8 }]}>
+            <SkelBox opacity={opacity} width={52} height={52} radius={26} />
+            <SkelBox opacity={opacity} width={76} height={12} />
+            <SkelBox opacity={opacity} width={40} height={16} />
+          </View>
         ))}
       </View>
     </ScrollView>
@@ -145,7 +166,7 @@ export function LeagueSkeleton() {
 export function ClubsSkeleton() {
   const opacity = useSkeletonOpacity();
   const { gutter, scale, contentWidth, isTablet } = useResponsive();
-  const crest = scale(74);
+  const crest = scale(72);
 
   return (
     <View
@@ -156,6 +177,10 @@ export function ClubsSkeleton() {
       ]}
     >
       <SkelBox opacity={opacity} width="100%" height={44} radius={14} />
+      <View style={styles.between}>
+        <SkelBox opacity={opacity} width={72} height={16} radius={6} />
+        <SkelBox opacity={opacity} width={28} height={12} radius={6} />
+      </View>
 
       {[0, 1, 2, 3, 4].map((i) => (
         <View key={i} style={[styles.card, styles.between, { padding: 11 }]}>
@@ -189,18 +214,22 @@ export function PlayersSkeleton() {
         isTablet && { width: contentWidth, alignSelf: 'center' }
       ]}
     >
+      <View style={styles.between}>
+        <SkelBox opacity={opacity} width={88} height={16} radius={6} />
+        <SkelBox opacity={opacity} width={44} height={12} radius={6} />
+      </View>
       <SkelBox opacity={opacity} width="100%" height={44} radius={14} />
 
       <View style={[styles.wrapGrid, { gap: cardGap, marginTop: 4 }]}>
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={[styles.card, { width: twoColWidth, padding: 0, overflow: 'hidden' }]}>
-            <SkelBox opacity={opacity} width="100%" height={scale(126)} radius={0} />
+            <SkelBox opacity={opacity} width="100%" height={scale(148)} radius={0} />
             <View style={{ padding: 10, gap: 8 }}>
               <SkelBox opacity={opacity} width="78%" height={14} />
               <SkelBox opacity={opacity} width="60%" height={10} />
               <View style={styles.between}>
-                <SkelBox opacity={opacity} width={54} height={14} />
-                <SkelBox opacity={opacity} width={28} height={28} radius={14} />
+                <SkelBox opacity={opacity} width={54} height={18} radius={99} />
+                <SkelBox opacity={opacity} width={30} height={30} radius={15} />
               </View>
             </View>
           </View>
@@ -256,13 +285,20 @@ export function ClubDetailSkeleton() {
         isTablet && { width: contentWidth, alignSelf: 'center' }
       ]}
     >
-      <View style={[styles.rowGap, { padding: gutter, backgroundColor: COLORS.bgSurface }]}>
-        <SkelBox opacity={opacity} width={crest} height={crest} radius={16} />
-        <View style={{ flex: 1, gap: 8 }}>
-          <SkelBox opacity={opacity} width="65%" height={18} />
-          <SkelBox opacity={opacity} width="50%" height={12} />
-          <SkelBox opacity={opacity} width="45%" height={12} />
+      <View style={{ padding: gutter, backgroundColor: COLORS.bgSurface, gap: 12 }}>
+        <View style={styles.rowGap}>
+          <SkelBox opacity={opacity} width={crest} height={crest} radius={18} />
+          <View style={{ flex: 1, gap: 8 }}>
+            <SkelBox opacity={opacity} width="65%" height={18} />
+            <SkelBox opacity={opacity} width="48%" height={12} />
+          </View>
         </View>
+        <View style={styles.hRow}>
+          <SkelBox opacity={opacity} width="31%" height={52} radius={13} />
+          <SkelBox opacity={opacity} width="31%" height={52} radius={13} />
+          <SkelBox opacity={opacity} width="31%" height={52} radius={13} />
+        </View>
+        <SkelBox opacity={opacity} width="100%" height={60} radius={15} />
       </View>
 
       <View style={[styles.between, { paddingHorizontal: gutter, paddingVertical: 14 }]}>
@@ -272,8 +308,9 @@ export function ClubDetailSkeleton() {
       </View>
 
       <View style={{ paddingHorizontal: gutter, gap: 10 }}>
-        <SkelBox opacity={opacity} width="100%" height={92} radius={16} />
-        <SkelBox opacity={opacity} width="100%" height={68} radius={16} />
+        <SkelBox opacity={opacity} width="100%" height={86} radius={16} />
+        <SkelBox opacity={opacity} width="100%" height={70} radius={16} />
+        <SkelBox opacity={opacity} width="100%" height={120} radius={16} />
         <SkelBox opacity={opacity} width="100%" height={scale(165)} radius={14} />
       </View>
     </ScrollView>
@@ -283,7 +320,7 @@ export function ClubDetailSkeleton() {
 export function PlayerDetailSkeleton() {
   const opacity = useSkeletonOpacity();
   const { gutter, scale, contentWidth, isTablet } = useResponsive();
-  const ring = scale(116);
+  const ring = scale(112);
 
   return (
     <ScrollView
@@ -297,17 +334,79 @@ export function PlayerDetailSkeleton() {
         <SkelBox opacity={opacity} width={ring} height={ring} radius={ring / 2} />
         <View style={{ flex: 1, gap: 8 }}>
           <SkelBox opacity={opacity} width="72%" height={18} />
-          <SkelBox opacity={opacity} width="55%" height={12} />
-          <SkelBox opacity={opacity} width={112} height={46} radius={10} />
+          <View style={styles.rowGap}>
+            <SkelBox opacity={opacity} width={116} height={46} radius={11} />
+            <SkelBox opacity={opacity} width={60} height={46} radius={11} />
+          </View>
+          <SkelBox opacity={opacity} width="40%" height={12} />
         </View>
       </View>
 
       <View style={{ paddingHorizontal: gutter, gap: 10, marginTop: 12 }}>
-        <SkelBox opacity={opacity} width="100%" height={138} radius={16} />
-        <SkelBox opacity={opacity} width="100%" height={68} radius={16} />
-        <SkelBox opacity={opacity} width="100%" height={164} radius={16} />
+        <View style={[styles.card, { gap: 14 }]}>
+          {[0, 1, 2].map((r) => (
+            <View key={r} style={styles.between}>
+              <SkelBox opacity={opacity} width="45%" height={34} radius={9} />
+              <SkelBox opacity={opacity} width="45%" height={34} radius={9} />
+            </View>
+          ))}
+        </View>
+        <SkelBox opacity={opacity} width="100%" height={scale(185)} radius={16} />
+        <SkelBox opacity={opacity} width="100%" height={80} radius={16} />
       </View>
     </ScrollView>
+  );
+}
+
+export function NewsDetailSkeleton() {
+  const opacity = useSkeletonOpacity();
+  const { gutter, scale, contentWidth, isTablet } = useResponsive();
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[
+        styles.padBottom,
+        { paddingHorizontal: gutter, paddingTop: 12, gap: 14 },
+        isTablet && { width: contentWidth, alignSelf: 'center' }
+      ]}
+    >
+      <SkelBox opacity={opacity} width="100%" height={Math.min(scale(220), 320)} radius={18} />
+      <View style={styles.between}>
+        <View style={styles.rowGap}>
+          <SkelBox opacity={opacity} width={32} height={32} radius={16} />
+          <View style={{ gap: 5 }}>
+            <SkelBox opacity={opacity} width={120} height={13} />
+            <SkelBox opacity={opacity} width={64} height={10} />
+          </View>
+        </View>
+        <SkelBox opacity={opacity} width={60} height={22} radius={99} />
+      </View>
+      <SkelBox opacity={opacity} width="92%" height={20} />
+      <SkelBox opacity={opacity} width="65%" height={20} />
+      <View style={[styles.card, { gap: 10 }]}>
+        <SkelBox opacity={opacity} width="100%" height={13} />
+        <SkelBox opacity={opacity} width="96%" height={13} />
+        <SkelBox opacity={opacity} width="88%" height={13} />
+        <SkelBox opacity={opacity} width="72%" height={13} />
+      </View>
+    </ScrollView>
+  );
+}
+
+export function AccountFavClubSkeleton() {
+  const opacity = useSkeletonOpacity();
+  return (
+    <View style={[styles.card, styles.between, { padding: 14 }]}>
+      <View style={[styles.rowGap, { flex: 1 }]}>
+        <SkelBox opacity={opacity} width={38} height={38} radius={10} />
+        <View style={{ gap: 6, flex: 1 }}>
+          <SkelBox opacity={opacity} width="55%" height={14} />
+          <SkelBox opacity={opacity} width="35%" height={11} />
+        </View>
+      </View>
+      <SkelBox opacity={opacity} width={44} height={22} radius={99} />
+    </View>
   );
 }
 

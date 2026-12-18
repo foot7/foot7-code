@@ -8,6 +8,7 @@ import {
   View
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import { AccountFavClubSkeleton } from '../components/SkeletonLoaders';
 import { CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
 import { foot7Api } from '../lib/api';
 import { BUNDLED_ASSETS } from '../lib/media';
@@ -26,7 +27,7 @@ export function AccountScreen({
 }) {
   const { gutter, contentWidth, isTablet } = useResponsive();
 
-  const { data: clubsData } = useQuery({
+  const { data: clubsData, isLoading: isFavLoading } = useQuery({
     queryKey: ['clubs', 'all'],
     queryFn: ({ signal }) => foot7Api.getClubs('all', signal),
     enabled: Boolean(fan.fav_club_id),
@@ -55,6 +56,7 @@ export function AccountScreen({
         <Text style={styles.sub}>{fan.email}</Text>
       </View>
 
+      {fan.fav_club_id && isFavLoading && !clubsData ? <AccountFavClubSkeleton /> : null}
       {favClub ? (
         <TouchableOpacity
           activeOpacity={0.85}
