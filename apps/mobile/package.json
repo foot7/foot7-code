@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "main": "index.ts",
   "scripts": {
+    "postinstall": "node scripts/fix-metro-onedrive.js",
+    "prestart": "node scripts/fix-metro-onedrive.js",
     "start": "expo start --clear",
+    "prestart:tunnel": "node scripts/fix-metro-onedrive.js",
     "start:tunnel": "expo start --tunnel --clear",
     "android": "expo run:android",
     "ios": "expo run:ios",

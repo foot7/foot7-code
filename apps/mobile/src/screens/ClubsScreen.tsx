@@ -14,8 +14,7 @@ import {
   ChevronLeftIcon,
   CrestEmblemSvg,
   EgyptFlagSvg,
-  MapPinIcon,
-  VerifiedCheckSvg
+  MapPinIcon
 } from '../components/SvgIcons';
 import {
   buildRefreshControl,
@@ -48,28 +47,20 @@ const ClubRowCard = React.memo(function ClubRowCard({
       onPress={() => onPress(club.id)}
     >
       <View style={styles.clubCardLeft}>
-        <View style={styles.crestWrap}>
-          <View style={[styles.crestBox, { width: crestSize, height: crestSize }]}>
-            {club.crest_url ? (
-              <Image
-                source={{ uri: club.crest_url }}
-                style={{ width: '100%', height: '100%' }}
-                resizeMode="cover"
-              />
-            ) : (
-              <CrestEmblemSvg size={Math.round(crestSize * 0.7)} />
-            )}
-          </View>
-          <View style={styles.crestCheckBadge}>
-            <VerifiedCheckSvg size={14} />
-          </View>
+        <View style={[styles.crestBox, { width: crestSize, height: crestSize }]}>
+          {club.crest_url ? (
+            <Image
+              source={{ uri: club.crest_url }}
+              style={{ width: '100%', height: '100%' }}
+              resizeMode="cover"
+            />
+          ) : (
+            <CrestEmblemSvg size={Math.round(crestSize * 0.7)} />
+          )}
         </View>
 
         <View style={{ flex: 1, gap: 3 }}>
-          <View style={styles.inlineRow}>
-            <Text style={styles.boldWhite} numberOfLines={1}>{club.name_ar}</Text>
-            <VerifiedCheckSvg size={13} />
-          </View>
+          <Text style={styles.boldWhite} numberOfLines={1}>{club.name_ar}</Text>
           <View style={styles.metaLineRow}>
             <MapPinIcon size={11} color={COLORS.textMuted} />
             <Text style={styles.mutedSmall} numberOfLines={1}>{club.city}</Text>
@@ -179,7 +170,6 @@ const styles = StyleSheet.create({
     gap: 10
   },
   clubCardLeft: { flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 },
-  crestWrap: { position: 'relative' },
   crestBox: {
     borderRadius: 16,
     backgroundColor: 'rgba(148, 203, 37, 0.07)',
@@ -189,14 +179,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden'
   },
-  crestCheckBadge: {
-    position: 'absolute',
-    top: -4,
-    end: -4,
-    backgroundColor: COLORS.bgApp,
-    borderRadius: 9
-  },
-  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   metaLineRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
   boldWhite: { fontSize: 13.5, fontWeight: '900', color: COLORS.textMain, flexShrink: 1 },
   mutedSmall: { fontSize: 11, fontWeight: '700', color: COLORS.textSecondary },

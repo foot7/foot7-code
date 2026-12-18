@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { HomeSkeleton } from '../components/SkeletonLoaders';
-import { ChevronLeftIcon, CrestEmblemSvg, EyeIcon, VerifiedCheckSvg } from '../components/SvgIcons';
+import { ChevronLeftIcon, CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
 import {
   buildRefreshControl,
   EmptyState,
@@ -66,14 +66,11 @@ const NewsFeedCard = React.memo(function NewsFeedCard({
       />
 
       <View style={styles.feedFooter}>
-        <View style={styles.footerMetaRow}>
-          <EyeIcon size={13} color={COLORS.textMuted} />
-          <Text style={styles.mutedSmall}>
-            {article.views_label && article.views_label !== '1.0 ألف'
-              ? article.views_label
-              : article.time_label}
-          </Text>
-        </View>
+        <Text style={styles.mutedSmall}>
+          {article.views_label && article.views_label !== '1.0 ألف'
+            ? article.views_label
+            : article.time_label}
+        </Text>
         <View style={styles.footerMetaRow}>
           <Text style={styles.limeSmall}>التفاصيل</Text>
           <ChevronLeftIcon size={12} color={COLORS.lime} />

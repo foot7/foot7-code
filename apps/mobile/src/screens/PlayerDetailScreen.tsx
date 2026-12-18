@@ -272,58 +272,62 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
           ))}
         </View>
 
-        <View style={styles.statsBar4}>
-          <View style={styles.statCol}>
-            <PitchIcon color={COLORS.lime} size={17} />
-            <Text style={styles.statLabel}>المباريات</Text>
-            <Text style={styles.statBig}>{p.matches_played}</Text>
-          </View>
-          <View style={[styles.statCol, styles.statColDivider]}>
-            <FootballIcon color={COLORS.lime} size={17} />
-            <Text style={styles.statLabel}>الأهداف</Text>
-            <Text style={styles.statBig}>{p.goals}</Text>
-          </View>
-          <View style={[styles.statCol, styles.statColDivider]}>
-            <FootballBootIcon color={COLORS.lime} size={18} />
-            <Text style={styles.statLabel}>صناعة</Text>
-            <Text style={styles.statBig}>{p.assists}</Text>
-          </View>
-          <View style={[styles.statCol, styles.statColDivider]}>
-            <StarIcon color={COLORS.lime} size={17} />
-            <Text style={styles.statLabel}>التقييم</Text>
-            <Text style={styles.statBig}>{rating10.toFixed(1)}</Text>
-          </View>
-        </View>
-
-        <InlineSectionHead title="تقييم الأداء والفاعلية (من 10)" />
-        <View style={styles.boxCard}>
-          <View style={styles.ratingHeaderRow}>
-            <View>
-              <Text style={styles.ratingBig}>
-                {rating10.toFixed(1)} <Text style={styles.mutedSmall}>/ 10</Text>
-              </Text>
-              <Text style={styles.mutedTiny}>
-                محسوب من الأهداف ({p.goals}) والأسيست ({p.assists}) والمباريات ({p.matches_played})
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.mainTrack}>
-            <View style={[styles.mainTrackFill, { width: `${rating10 * 10}%` }]} />
-          </View>
-
-          {performanceBars.map((bar) => (
-            <View key={bar.label} style={styles.metricRow}>
-              <View style={styles.metricLabelRow}>
-                <Text style={styles.metricLabel}>{bar.label}</Text>
-                <Text style={styles.metricValText}>{bar.value}</Text>
+        {!isFreeAgent ? (
+          <>
+            <View style={styles.statsBar4}>
+              <View style={styles.statCol}>
+                <PitchIcon color={COLORS.lime} size={17} />
+                <Text style={styles.statLabel}>المباريات</Text>
+                <Text style={styles.statBig}>{p.matches_played}</Text>
               </View>
-              <View style={styles.metricTrack}>
-                <View style={[styles.metricFill, { width: `${bar.pct}%` }]} />
+              <View style={[styles.statCol, styles.statColDivider]}>
+                <FootballIcon color={COLORS.lime} size={17} />
+                <Text style={styles.statLabel}>الأهداف</Text>
+                <Text style={styles.statBig}>{p.goals}</Text>
+              </View>
+              <View style={[styles.statCol, styles.statColDivider]}>
+                <FootballBootIcon color={COLORS.lime} size={18} />
+                <Text style={styles.statLabel}>صناعة</Text>
+                <Text style={styles.statBig}>{p.assists}</Text>
+              </View>
+              <View style={[styles.statCol, styles.statColDivider]}>
+                <StarIcon color={COLORS.lime} size={17} />
+                <Text style={styles.statLabel}>التقييم</Text>
+                <Text style={styles.statBig}>{rating10.toFixed(1)}</Text>
               </View>
             </View>
-          ))}
-        </View>
+
+            <InlineSectionHead title="تقييم الأداء والفاعلية (من 10)" />
+            <View style={styles.boxCard}>
+              <View style={styles.ratingHeaderRow}>
+                <View>
+                  <Text style={styles.ratingBig}>
+                    {rating10.toFixed(1)} <Text style={styles.mutedSmall}>/ 10</Text>
+                  </Text>
+                  <Text style={styles.mutedTiny}>
+                    محسوب من الأهداف ({p.goals}) والأسيست ({p.assists}) والمباريات ({p.matches_played})
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.mainTrack}>
+                <View style={[styles.mainTrackFill, { width: `${rating10 * 10}%` }]} />
+              </View>
+
+              {performanceBars.map((bar) => (
+                <View key={bar.label} style={styles.metricRow}>
+                  <View style={styles.metricLabelRow}>
+                    <Text style={styles.metricLabel}>{bar.label}</Text>
+                    <Text style={styles.metricValText}>{bar.value}</Text>
+                  </View>
+                  <View style={styles.metricTrack}>
+                    <View style={[styles.metricFill, { width: `${bar.pct}%` }]} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
 
         {galleryPhotos.length > 0 ? (
           <>
