@@ -10,12 +10,19 @@ import {
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { ClubsSkeleton } from '../components/SkeletonLoaders';
-import { CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
+import {
+  ChevronLeftIcon,
+  CrestEmblemSvg,
+  EgyptFlagSvg,
+  MapPinIcon,
+  VerifiedCheckSvg
+} from '../components/SvgIcons';
 import {
   buildRefreshControl,
   EmptyState,
   ErrorRetryState,
-  SearchBox
+  SearchBox,
+  SectionTitle
 } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
 import { writeCachedQuery } from '../lib/cacheSnapshot';
@@ -32,6 +39,8 @@ const ClubRowCard = React.memo(function ClubRowCard({
   crestSize: number;
   onPress: (id: string) => void;
 }) {
+  const isEgypt = /مصر|egypt/i.test(club.country ?? '');
+
   return (
     <TouchableOpacity
       activeOpacity={0.85}
@@ -39,33 +48,46 @@ const ClubRowCard = React.memo(function ClubRowCard({
       onPress={() => onPress(club.id)}
     >
       <View style={styles.clubCardLeft}>
-        <View style={[styles.crestBox, { width: crestSize, height: crestSize }]}>
-          {club.crest_url ? (
-            <Image
-              source={{ uri: club.crest_url }}
-              style={{ width: '100%', height: '100%' }}
-              resizeMode="cover"
-            />
-          ) : (
-            <CrestEmblemSvg size={Math.round(crestSize * 0.72)} />
-          )}
+        <View style={styles.crestWrap}>
+          <View style={[styles.crestBox, { width: crestSize, height: crestSize }]}>
+            {club.crest_url ? (
+              <Image
+                source={{ uri: club.crest_url }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
+              />
+            ) : (
+              <CrestEmblemSvg size={Math.round(crestSize * 0.7)} />
+            )}
+          </View>
+          <View style={styles.crestCheckBadge}>
+            <VerifiedCheckSvg size={14} />
+          </View>
         </View>
-        <View style={{ flex: 1, gap: 2 }}>
+
+        <View style={{ flex: 1, gap: 3 }}>
           <View style={styles.inlineRow}>
             <Text style={styles.boldWhite} numberOfLines={1}>{club.name_ar}</Text>
             <VerifiedCheckSvg size={13} />
           </View>
-          <Text style={styles.mutedSmall} numberOfLines={1}>
-            {club.city} | {club.country}
-          </Text>
+          <View style={styles.metaLineRow}>
+            <MapPinIcon size={11} color={COLORS.textMuted} />
+            <Text style={styles.mutedSmall} numberOfLines={1}>{club.city}</Text>
+            <Text style={styles.mutedTiny}>|</Text>
+            {isEgypt ? <EgyptFlagSvg size={12} /> : null}
+            <Text style={styles.mutedSmall} numberOfLines={1}>{club.country}</Text>
+          </View>
           <Text style={styles.mutedSmall}>تأسس عام {club.founded_year}</Text>
         </View>
       </View>
 
-      <View style={styles.valueCol}>
-        <Text style={styles.mutedTiny}>القيمة السوقية</Text>
-        <Text style={styles.limePrice}>{club.market_value}</Text>
-        <Text style={styles.limeTiny}>{club.value_growth} ↗</Text>
+      <View style={styles.valueWrapRow}>
+        <View style={styles.valueCol}>
+          <Text style={styles.mutedTiny}>القيمة السوقية</Text>
+          <Text style={styles.limePrice}>{club.market_value}</Text>
+          <Text style={styles.limeTiny}>{club.value_growth} ↗</Text>
+        </View>
+        <ChevronLeftIcon size={15} color={COLORS.textMuted} />
       </View>
     </TouchableOpacity>
   );
@@ -99,7 +121,7 @@ export function ClubsScreen({ onOpenClub }: { onOpenClub: (id: string) => void }
     });
   }, [data?.clubs, search]);
 
-  const crestSize = scale(74);
+  const crestSize = scale(72);
 
   const renderClub = useCallback<ListRenderItem<Club>>(
     ({ item }) => <ClubRowCard club={item} crestSize={crestSize} onPress={onOpenClub} />,
@@ -113,6 +135,10 @@ export function ClubsScreen({ onOpenClub }: { onOpenClub: (id: string) => void }
   return (
     <View style={[styles.screen, isTablet && { width: contentWidth, alignSelf: 'center' }]}>
       <SearchBox value={search} onChangeText={setSearch} placeholder="ابحث عن نادي..." />
+      <SectionTitle
+        title="الأندية"
+        badgeText={filtered.length > 0 ? `${filtered.length}` : undefined}
+      />
 
       {isError && !data ? (
         <ErrorRetryState
@@ -125,7 +151,7 @@ export function ClubsScreen({ onOpenClub }: { onOpenClub: (id: string) => void }
           keyExtractor={keyById}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 6, paddingBottom: 24, flexGrow: 1 }}
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 24, flexGrow: 1 }}
           ItemSeparatorComponent={ClubSeparator}
           ListEmptyComponent={<EmptyState message="لا توجد أندية مطابقة لبحثك" />}
           initialNumToRender={7}
@@ -153,20 +179,30 @@ const styles = StyleSheet.create({
     gap: 10
   },
   clubCardLeft: { flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 },
+  crestWrap: { position: 'relative' },
   crestBox: {
     borderRadius: 16,
-    backgroundColor: COLORS.bgSurface2,
+    backgroundColor: 'rgba(148, 203, 37, 0.07)',
     borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
+    borderColor: 'rgba(148, 203, 37, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden'
   },
+  crestCheckBadge: {
+    position: 'absolute',
+    top: -4,
+    end: -4,
+    backgroundColor: COLORS.bgApp,
+    borderRadius: 9
+  },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metaLineRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
   boldWhite: { fontSize: 13.5, fontWeight: '900', color: COLORS.textMain, flexShrink: 1 },
   mutedSmall: { fontSize: 11, fontWeight: '700', color: COLORS.textSecondary },
   mutedTiny: { fontSize: 9.5, fontWeight: '700', color: COLORS.textMuted },
   limePrice: { fontSize: 14, fontWeight: '900', color: COLORS.lime },
   limeTiny: { fontSize: 10, fontWeight: '800', color: COLORS.lime },
+  valueWrapRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   valueCol: { alignItems: 'flex-end' }
 });

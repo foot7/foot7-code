@@ -8,10 +8,63 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
 import type { MatchRecord } from '../types';
-import { CrestEmblemSvg, SearchIcon } from './SvgIcons';
+import { ChevronLeftIcon, CrestEmblemSvg, SearchIcon } from './SvgIcons';
+
+export function HeroSpotlightBackdrop() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <RadialGradient id="heroGlow" cx="50%" cy="14%" rx="68%" ry="76%">
+            <Stop offset="0%" stopColor="#94CB25" stopOpacity="0.22" />
+            <Stop offset="55%" stopColor="#354f11" stopOpacity="0.11" />
+            <Stop offset="100%" stopColor="#090B09" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroGlow)" />
+      </Svg>
+    </View>
+  );
+}
+
+export function GoldGradientBackdrop() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id="goldPillGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <Stop offset="0%" stopColor="#d19d24" stopOpacity="0.96" />
+            <Stop offset="55%" stopColor="#b07c16" stopOpacity="0.94" />
+            <Stop offset="100%" stopColor="#6e4b0a" stopOpacity="0.92" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#goldPillGrad)" />
+      </Svg>
+    </View>
+  );
+}
+
+export const InlineSectionHead = React.memo(function InlineSectionHead({
+  title,
+  badgeText
+}: {
+  title: string;
+  badgeText?: string;
+}) {
+  return (
+    <View style={styles.inlineSectionHead}>
+      <View style={styles.sectionLeft}>
+        <View style={styles.accentBar} />
+        <Text style={styles.sectionText}>{title}</Text>
+      </View>
+      {badgeText ? <Text style={styles.linkAll}>{badgeText}</Text> : null}
+    </View>
+  );
+});
 
 export const SectionTitle = React.memo(function SectionTitle({
   title,
@@ -35,9 +88,11 @@ export const SectionTitle = React.memo(function SectionTitle({
         <TouchableOpacity
           activeOpacity={0.75}
           hitSlop={{ top: 8, bottom: 8, left: 10, right: 10 }}
+          style={styles.actionLinkRow}
           onPress={onAction}
         >
           <Text style={[styles.linkAll, { fontSize: fontScale(11.5) }]}>{actionLabel}</Text>
+          <ChevronLeftIcon size={13} color={COLORS.lime} />
         </TouchableOpacity>
       ) : badgeText ? (
         <Text style={[styles.linkAll, { fontSize: fontScale(11) }]}>{badgeText}</Text>
@@ -282,10 +337,18 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 8
   },
+  inlineSectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    marginBottom: 2
+  },
   sectionLeft: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  accentBar: { width: 3, height: 15, borderRadius: 2, backgroundColor: COLORS.lime },
-  sectionText: { fontWeight: '900', color: COLORS.textMain },
-  linkAll: { fontWeight: '800', color: COLORS.lime },
+  accentBar: { width: 3.5, height: 16, borderRadius: 2, backgroundColor: COLORS.lime },
+  sectionText: { fontSize: 14, fontWeight: '900', color: COLORS.textMain },
+  actionLinkRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  linkAll: { fontSize: 11, fontWeight: '800', color: COLORS.lime },
   centerState: {
     flex: 1,
     alignItems: 'center',

@@ -8,7 +8,6 @@ import {
   View,
   type ListRenderItem
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { PlayersSkeleton } from '../components/SkeletonLoaders';
 import { VerifiedShieldSvg } from '../components/SvgIcons';
@@ -53,16 +52,11 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
           fadeDuration={120}
         />
         <View style={styles.mediaBottomFade} />
-        <View style={styles.heartBadge}>
-          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M12 20.5C12 20.5 4 15.2 4 9.2C4 6.5 6.1 4.5 8.6 4.5C10.1 4.5 11.4 5.3 12 6.4C12.6 5.3 13.9 4.5 15.4 4.5C17.9 4.5 20 6.5 20 9.2C20 15.2 12 20.5 12 20.5Z"
-              stroke={COLORS.lime}
-              strokeWidth={1.8}
-              fill="none"
-            />
-          </Svg>
-        </View>
+        {!isFreeAgent && player.shirt_number > 0 ? (
+          <View style={styles.shirtBadge}>
+            <Text style={styles.shirtBadgeText}>{player.shirt_number}</Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.proBody}>
@@ -231,18 +225,24 @@ const styles = StyleSheet.create({
     height: 36,
     backgroundColor: 'rgba(7, 10, 8, 0.62)'
   },
-  heartBadge: {
+  shirtBadge: {
     position: 'absolute',
     top: 9,
     end: 9,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    minWidth: 26,
+    height: 26,
+    paddingHorizontal: 6,
+    borderRadius: 13,
+    backgroundColor: 'rgba(11, 14, 11, 0.78)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: COLORS.limeBorder,
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  shirtBadgeText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: COLORS.lime
   },
   proBody: { padding: 11, paddingTop: 8, gap: 7 },
   proRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },

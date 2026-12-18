@@ -11,8 +11,27 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PlayerDetailSkeleton } from '../components/SkeletonLoaders';
-import { VerifiedCheckSvg } from '../components/SvgIcons';
-import { buildRefreshControl, ErrorRetryState } from '../components/UiPrimitives';
+import {
+  BarChartIcon,
+  CalendarIcon,
+  EgyptFlagSvg,
+  FootballBootIcon,
+  FootballIcon,
+  GlobeIcon,
+  MapPinIcon,
+  PitchIcon,
+  ShieldOutlineSvg,
+  StarIcon,
+  VerifiedCheckSvg,
+  VerifiedShieldOutlineSvg
+} from '../components/SvgIcons';
+import {
+  buildRefreshControl,
+  ErrorRetryState,
+  GoldGradientBackdrop,
+  HeroSpotlightBackdrop,
+  InlineSectionHead
+} from '../components/UiPrimitives';
 import { VideoAlbumSection } from '../components/VideoAlbumSection';
 import { foot7Api } from '../lib/api';
 import { resolvePlayerPortrait } from '../lib/media';
@@ -44,6 +63,33 @@ function WhatsAppSvg({ size = 18 }: { size?: number }) {
       <Path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.33-1.66a11.86 11.86 0 0 0 5.73 1.46h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42Zm-8.46 18.31h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.84 9.84 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 7c0 5.45-4.44 9.88-9.88 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
     </Svg>
   );
+}
+
+const PREV_CLUB_PALETTES = [
+  { fill: '#54270A', stroke: '#FBBF24' },
+  { fill: '#5E0E26', stroke: '#FB7185' },
+  { fill: '#182414', stroke: '#94CB25' }
+] as const;
+
+type MetaIconKey = 'age' | 'height' | 'country' | 'city' | 'pos' | 'foot' | 'phone';
+
+function MetaCellIcon({ iconKey, country }: { iconKey: MetaIconKey; country: string }) {
+  if (iconKey === 'country') {
+    const isEgypt = /مصر|egypt/i.test(country);
+    return (
+      <View style={styles.flagIconSlot}>
+        {isEgypt ? <EgyptFlagSvg size={24} /> : <GlobeIcon size={17} color={COLORS.lime} />}
+      </View>
+    );
+  }
+
+  let iconNode: React.ReactNode = <CalendarIcon size={15} color={COLORS.lime} />;
+  if (iconKey === 'height') iconNode = <BarChartIcon size={15} color={COLORS.lime} />;
+  else if (iconKey === 'city') iconNode = <MapPinIcon size={15} color={COLORS.lime} />;
+  else if (iconKey === 'pos') iconNode = <PitchIcon size={15} color={COLORS.lime} />;
+  else if (iconKey === 'foot') iconNode = <FootballIcon size={15} color={COLORS.lime} />;
+
+  return <View style={styles.infoIconBox}>{iconNode}</View>;
 }
 
 export function PlayerDetailScreen({ playerId }: { playerId: string }) {
@@ -82,7 +128,7 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
   }
 
   const p = data.player;
-  const ringSize = scale(116);
+  const ringSize = scale(112);
   const avatarSize = ringSize - 8;
   const rating10 = Math.min(10, Math.max(1, Number(p.match_rating ?? 6.0)));
   const totalContrib = p.goals + p.assists;
@@ -111,15 +157,15 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
   );
   const safeGalleryIdx = Math.min(galleryIdx, Math.max(0, galleryPhotos.length - 1));
 
-  const metaItems = [
-    { label: 'العمر', value: p.age },
-    { label: 'الطول', value: p.height },
-    { label: 'البلد', value: p.country },
-    { label: 'المحافظة', value: p.city },
-    { label: 'المركز', value: p.pos_title },
-    { label: 'القدم', value: p.preferred_foot },
+  const metaItems: { iconKey: MetaIconKey; label: string; value: string }[] = [
+    { iconKey: 'age', label: 'العمر', value: p.age },
+    { iconKey: 'height', label: 'الطول', value: p.height },
+    { iconKey: 'country', label: 'البلد', value: p.country },
+    { iconKey: 'city', label: 'المحافظة', value: p.city },
+    { iconKey: 'pos', label: 'المركز', value: p.pos_title },
+    { iconKey: 'foot', label: 'القدم', value: p.preferred_foot },
     ...(!isFreeAgent && p.contact_phone
-      ? [{ label: 'التواصل للتعاقد', value: p.contact_phone }]
+      ? [{ iconKey: 'phone' as const, label: 'التواصل للتعاقد', value: p.contact_phone }]
       : [])
   ];
 
@@ -156,6 +202,8 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
       refreshControl={buildRefreshControl(isRefetching, refetch)}
     >
       <View style={[styles.playerHero, { padding: gutter }]}>
+        <HeroSpotlightBackdrop />
+
         <View
           style={[
             styles.avatarRing,
@@ -180,10 +228,12 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
               {p.pos_title} | {p.club_name}
             </Text>
           ) : null}
+
           <View style={styles.badgesRow}>
             {p.market_value?.trim() ? (
               <View style={styles.goldBadge}>
-                <Text style={styles.goldVal}>{p.market_value}</Text>
+                <GoldGradientBackdrop />
+                <Text style={styles.goldVal} numberOfLines={1}>{p.market_value}</Text>
                 <Text style={styles.goldLabel}>القيمة السوقية</Text>
               </View>
             ) : null}
@@ -192,9 +242,20 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
               <Text style={styles.ratingHeroSub}>من 10</Text>
             </View>
           </View>
-          <Text style={styles.mutedSmall}>
-            {isFreeAgent ? p.city : `قميص #${p.shirt_number}`}
-          </Text>
+
+          {!isFreeAgent ? (
+            <View style={styles.verifiedPlayerRow}>
+              <VerifiedShieldOutlineSvg size={13} color={COLORS.lime} />
+              <Text style={styles.mutedSmall}>
+                لاعب معتمد • قميص #{p.shirt_number}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.verifiedPlayerRow}>
+              <MapPinIcon size={12} color={COLORS.textSecondary} />
+              <Text style={styles.mutedSmall}>{p.city}</Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -202,32 +263,39 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
         <View style={styles.infoGrid}>
           {metaItems.map((m) => (
             <View key={m.label} style={styles.infoCell}>
-              <Text style={styles.mutedTiny}>{m.label}</Text>
-              <Text style={styles.boldWhite}>{m.value}</Text>
+              <MetaCellIcon iconKey={m.iconKey} country={p.country} />
+              <View style={styles.infoTextCol}>
+                <Text style={styles.mutedTiny}>{m.label}</Text>
+                <Text style={styles.infoValWhite} numberOfLines={1}>{m.value}</Text>
+              </View>
             </View>
           ))}
         </View>
 
         <View style={styles.statsBar4}>
           <View style={styles.statCol}>
-            <Text style={styles.mutedTiny}>المباريات</Text>
+            <PitchIcon color={COLORS.lime} size={17} />
+            <Text style={styles.statLabel}>المباريات</Text>
             <Text style={styles.statBig}>{p.matches_played}</Text>
           </View>
-          <View style={styles.statCol}>
-            <Text style={styles.mutedTiny}>الأهداف</Text>
-            <Text style={[styles.statBig, { color: COLORS.lime }]}>{p.goals}</Text>
+          <View style={[styles.statCol, styles.statColDivider]}>
+            <FootballIcon color={COLORS.lime} size={17} />
+            <Text style={styles.statLabel}>الأهداف</Text>
+            <Text style={styles.statBig}>{p.goals}</Text>
           </View>
-          <View style={styles.statCol}>
-            <Text style={styles.mutedTiny}>الأسيست</Text>
+          <View style={[styles.statCol, styles.statColDivider]}>
+            <FootballBootIcon color={COLORS.lime} size={18} />
+            <Text style={styles.statLabel}>صناعة</Text>
             <Text style={styles.statBig}>{p.assists}</Text>
           </View>
-          <View style={styles.statCol}>
-            <Text style={styles.mutedTiny}>التقييم / 10</Text>
-            <Text style={[styles.statBig, { color: COLORS.lime }]}>{rating10.toFixed(1)}</Text>
+          <View style={[styles.statCol, styles.statColDivider]}>
+            <StarIcon color={COLORS.lime} size={17} />
+            <Text style={styles.statLabel}>التقييم</Text>
+            <Text style={styles.statBig}>{rating10.toFixed(1)}</Text>
           </View>
         </View>
 
-        <Text style={styles.sectionHeader}>تقييم الأداء والفاعلية (من 10)</Text>
+        <InlineSectionHead title="تقييم الأداء والفاعلية (من 10)" />
         <View style={styles.boxCard}>
           <View style={styles.ratingHeaderRow}>
             <View>
@@ -259,9 +327,7 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
 
         {galleryPhotos.length > 0 ? (
           <>
-            <Text style={styles.sectionHeader}>
-              صور ومعرض اللاعب ({galleryPhotos.length})
-            </Text>
+            <InlineSectionHead title={`صور ومعرض اللاعب (${galleryPhotos.length})`} />
             <View style={styles.galleryCard}>
               <Image
                 source={{ uri: galleryPhotos[safeGalleryIdx] }}
@@ -303,40 +369,42 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
 
         {Array.isArray(p.previous_clubs) && p.previous_clubs.length > 0 ? (
           <>
-            <Text style={styles.sectionHeader}>الأندية السابقة</Text>
+            <InlineSectionHead title="الأندية السابقة" />
             <View style={styles.boxCard}>
-              {p.previous_clubs.map((pc, idx) => (
-                <View
-                  key={`${pc.club}-${pc.period}-${idx}`}
-                  style={[styles.prevClubRow, idx > 0 && styles.prevClubDivider]}
-                >
-                  <View style={styles.prevClubCrest}>
-                    <Text style={styles.prevClubBadge}>
-                      {(pc.crest || pc.en || pc.club || 'F7').slice(0, 2).toUpperCase()}
-                    </Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.boldWhite} numberOfLines={1}>
-                      {pc.club}
-                    </Text>
-                    {pc.en ? (
-                      <Text style={styles.mutedTiny} numberOfLines={1}>
-                        {pc.en}
+              {p.previous_clubs.map((pc, idx) => {
+                const pal = PREV_CLUB_PALETTES[idx % PREV_CLUB_PALETTES.length];
+                return (
+                  <View
+                    key={`${pc.club}-${pc.period}-${idx}`}
+                    style={[styles.prevClubRow, idx > 0 && styles.prevClubDivider]}
+                  >
+                    <ShieldOutlineSvg fill={pal.fill} stroke={pal.stroke} size={28} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.boldWhite} numberOfLines={1}>
+                        {pc.club}
                       </Text>
+                      {pc.en ? (
+                        <Text style={styles.mutedTiny} numberOfLines={1}>
+                          {pc.en}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {pc.period ? (
+                      <View style={styles.timelineRight}>
+                        <Text style={styles.prevClubPeriod}>{pc.period}</Text>
+                        <View style={styles.timelineDot} />
+                      </View>
                     ) : null}
                   </View>
-                  {pc.period ? (
-                    <Text style={styles.prevClubPeriod}>{pc.period}</Text>
-                  ) : null}
-                </View>
-              ))}
+                );
+              })}
             </View>
           </>
         ) : null}
 
         {p.bio?.trim() ? (
           <>
-            <Text style={styles.sectionHeader}>نبذة عن اللاعب</Text>
+            <InlineSectionHead title="نبذة عن اللاعب" />
             <View style={styles.boxCard}>
               <Text style={styles.bioText}>{p.bio}</Text>
             </View>
@@ -378,18 +446,25 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bgApp },
   scrollContent: { paddingBottom: 28 },
   playerHero: {
+    position: 'relative',
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: COLORS.bgSurface,
+    backgroundColor: '#090c09',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderSubtle
   },
   avatarRing: {
-    borderWidth: 3,
+    borderWidth: 2.5,
     borderColor: COLORS.lime,
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    shadowColor: COLORS.lime,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 5
   },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   h1: { fontSize: 18, fontWeight: '900', color: COLORS.textMain, flexShrink: 1 },
@@ -403,13 +478,18 @@ const styles = StyleSheet.create({
     rowGap: 6,
     columnGap: 8,
     marginTop: 7,
-    marginBottom: 4
+    marginBottom: 5
   },
   goldBadge: {
+    position: 'relative',
+    overflow: 'hidden',
+    minWidth: 112,
     paddingVertical: 7,
-    paddingHorizontal: 13,
-    borderRadius: 10,
-    backgroundColor: '#b8861d'
+    paddingHorizontal: 14,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.42)',
+    backgroundColor: '#a87712'
   },
   goldVal: { fontSize: 15, fontWeight: '900', color: '#FFFFFF' },
   goldLabel: { fontSize: 9.5, fontWeight: '700', color: 'rgba(255,255,255,0.88)' },
@@ -454,7 +534,7 @@ const styles = StyleSheet.create({
   ratingHeroPill: {
     paddingVertical: 6,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 11,
     backgroundColor: COLORS.limeSoft,
     borderWidth: 1,
     borderColor: COLORS.limeBorder,
@@ -462,6 +542,12 @@ const styles = StyleSheet.create({
   },
   ratingHeroVal: { fontSize: 16, fontWeight: '900', color: COLORS.lime },
   ratingHeroSub: { fontSize: 9.5, fontWeight: '800', color: COLORS.textMain },
+  verifiedPlayerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2
+  },
   listPad: { gap: 10, marginTop: 12 },
   infoGrid: {
     backgroundColor: COLORS.bgSurface,
@@ -471,20 +557,49 @@ const styles = StyleSheet.create({
     padding: 13,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    rowGap: 12
+    rowGap: 14
   },
-  infoCell: { width: '50%' },
+  infoCell: {
+    width: '50%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 3
+  },
+  infoIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: 'rgba(148, 203, 37, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 203, 37, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0
+  },
+  flagIconSlot: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  infoTextCol: { flex: 1, gap: 1 },
+  infoValWhite: { fontSize: 13, fontWeight: '900', color: COLORS.textMain },
   statsBar4: {
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
     borderRadius: 16,
-    paddingVertical: 12,
+    paddingVertical: 13,
     flexDirection: 'row'
   },
-  statCol: { flex: 1, alignItems: 'center', gap: 3 },
+  statCol: { flex: 1, alignItems: 'center', gap: 4 },
+  statColDivider: {
+    borderStartWidth: 1,
+    borderStartColor: 'rgba(255, 255, 255, 0.06)'
+  },
+  statLabel: { fontSize: 10, fontWeight: '700', color: COLORS.textSecondary },
   statBig: { fontSize: 17, fontWeight: '900', color: COLORS.textMain },
-  sectionHeader: { fontSize: 14, fontWeight: '900', color: COLORS.textMain, marginTop: 4 },
   boxCard: {
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
@@ -530,20 +645,10 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.borderSubtle,
     paddingTop: 10
   },
-  prevClubCrest: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: COLORS.limeSoft,
-    borderWidth: 1,
-    borderColor: COLORS.limeBorder,
+  timelineRight: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center'
-  },
-  prevClubBadge: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: COLORS.lime
+    gap: 6
   },
   prevClubPeriod: {
     fontSize: 10.5,
@@ -554,6 +659,12 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
     overflow: 'hidden'
+  },
+  timelineDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: COLORS.lime
   },
   galleryCard: {
     backgroundColor: COLORS.bgSurface,
@@ -574,8 +685,8 @@ const styles = StyleSheet.create({
     gap: 8
   },
   galleryThumbBtn: {
-    width: 64,
-    height: 48,
+    width: 92,
+    height: 54,
     borderRadius: 10,
     overflow: 'hidden',
     borderWidth: 2,

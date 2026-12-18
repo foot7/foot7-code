@@ -11,7 +11,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { getThumbnailAsync } from 'expo-video-thumbnails';
-import { EmptyState } from './UiPrimitives';
+import { EmptyState, InlineSectionHead } from './UiPrimitives';
 import { COLORS } from '../theme/colors';
 
 export interface VideoAlbumItem {
@@ -264,7 +264,7 @@ export function VideoAlbumSection({
     if (!emptyMessage) return null;
     return (
       <>
-        <Text style={styles.sectionHeader}>{title}</Text>
+        <InlineSectionHead title={title} />
         <EmptyState message={emptyMessage} />
       </>
     );
@@ -272,7 +272,7 @@ export function VideoAlbumSection({
 
   return (
     <>
-      <Text style={styles.sectionHeader}>{title}</Text>
+      <InlineSectionHead title={title} />
       <View style={styles.listGap}>
         {videos.map((v, idx) => {
           const ytId = extractYouTubeId(v.url);
@@ -327,7 +327,6 @@ export function VideoAlbumSection({
 }
 
 const styles = StyleSheet.create({
-  sectionHeader: { fontSize: 14, fontWeight: '900', color: COLORS.textMain, marginTop: 4 },
   listGap: { gap: 10 },
   boldWhite: { fontSize: 13.5, fontWeight: '900', color: COLORS.textMain, flexShrink: 1 },
   mutedSmall: { fontSize: 11, fontWeight: '700', color: COLORS.textSecondary },
