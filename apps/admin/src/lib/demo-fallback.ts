@@ -289,7 +289,7 @@ export const DEMO_NEWS: NewsArticle[] = [
     image_key: 'newsPitch',
     image_url: null,
     views_label: '٩.٢ ألف',
-    time_label: 'منذ ١٥ دقيقة',
+    time_label: '٩ ديسمبر ٢٠٢٦',
     is_urgent: true,
     published_at: '2026-12-09T12:00:00Z'
   }

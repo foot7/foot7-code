@@ -82,11 +82,29 @@ function stripPlayerClubJoin(row: Record<string, unknown>): Player {
   return formatPlayerRow(row);
 }
 
+function formatPublishedDateLabel(publishedAt?: string | null, fallbackLabel?: string | null): string {
+  if (publishedAt) {
+    const ms = Date.parse(publishedAt);
+    if (Number.isFinite(ms)) {
+      return new Date(ms).toLocaleDateString('ar-EG', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Africa/Cairo'
+      });
+    }
+  }
+  const clean = fallbackLabel?.trim();
+  return clean && clean !== 'الآن' ? clean : '';
+}
+
 function stripNewsClubJoin(row: Record<string, unknown>): NewsArticle {
   const { club, ...rest } = row;
   const clubObj = club as { name_ar?: string; crest_key?: string } | null | undefined;
+  const article = rest as unknown as NewsArticle;
   return {
-    ...(rest as unknown as NewsArticle),
+    ...article,
+    time_label: formatPublishedDateLabel(article.published_at, article.time_label),
     club_name: clubObj?.name_ar ?? 'FOOT7 League',
     club_crest_key: clubObj?.crest_key ?? 'agamy'
   };

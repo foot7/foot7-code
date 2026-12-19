@@ -36,8 +36,14 @@ export async function POST(request: Request) {
   if (parsed.errorResponse) return parsed.errorResponse;
 
   const nowLabel =
-    parsed.data.time_label?.trim() ||
-    new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
+    parsed.data.time_label?.trim() && parsed.data.time_label.trim() !== 'الآن'
+      ? parsed.data.time_label.trim()
+      : new Date().toLocaleDateString('ar-EG', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'Africa/Cairo'
+        });
 
   const db = createServiceSupabaseClient();
 

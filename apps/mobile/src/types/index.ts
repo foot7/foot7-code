@@ -113,6 +113,7 @@ export interface NewsArticle {
   image_url?: string | null;
   views_label: string;
   time_label: string;
+  published_at?: string;
 }
 
 export interface FanUser {

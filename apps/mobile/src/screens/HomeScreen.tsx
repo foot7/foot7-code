@@ -19,6 +19,7 @@ import {
 } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
 import { writeCachedQuery } from '../lib/cacheSnapshot';
+import { formatNewsPublishDate } from '../lib/dates';
 import { resolveMediaAsset } from '../lib/media';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
@@ -33,6 +34,7 @@ const NewsFeedCard = React.memo(function NewsFeedCard({
   mediaHeight: number;
   onPress: (n: NewsArticle) => void;
 }) {
+  const publishDateLabel = formatNewsPublishDate(article.published_at, article.time_label);
   return (
     <TouchableOpacity
       activeOpacity={0.86}
@@ -47,7 +49,7 @@ const NewsFeedCard = React.memo(function NewsFeedCard({
               <Text style={styles.authorName}>{article.club_name ?? 'FOOT7 League'}</Text>
               <VerifiedCheckSvg size={13} />
             </View>
-            <Text style={styles.mutedSmall}>{article.time_label}</Text>
+            {publishDateLabel ? <Text style={styles.mutedSmall}>{publishDateLabel}</Text> : null}
           </View>
         </View>
         <Text style={styles.limePill}>{article.badge}</Text>
@@ -69,7 +71,7 @@ const NewsFeedCard = React.memo(function NewsFeedCard({
         <Text style={styles.mutedSmall}>
           {article.views_label && article.views_label !== '1.0 ألف'
             ? article.views_label
-            : article.time_label}
+            : publishDateLabel}
         </Text>
         <View style={styles.footerMetaRow}>
           <Text style={styles.limeSmall}>التفاصيل</Text>

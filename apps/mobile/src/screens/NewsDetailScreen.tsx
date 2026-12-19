@@ -12,6 +12,7 @@ import { NewsDetailSkeleton } from '../components/SkeletonLoaders';
 import { CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
 import { buildRefreshControl } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
+import { formatNewsPublishDate } from '../lib/dates';
 import { resolveMediaAsset } from '../lib/media';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
@@ -109,7 +110,9 @@ export function NewsDetailScreen({
                 </Text>
                 <VerifiedCheckSvg size={14} />
               </View>
-              <Text style={styles.metaText}>{article.time_label}</Text>
+              <Text style={styles.metaText}>
+                {formatNewsPublishDate(article.published_at, article.time_label)}
+              </Text>
             </View>
           </View>
           <Text style={styles.badgePill}>{article.badge}</Text>
@@ -184,7 +187,9 @@ export function NewsDetailScreen({
                 </Text>
                 <View style={styles.moreMetaRow}>
                   <Text style={styles.moreBadge}>{item.badge}</Text>
-                  <Text style={styles.metaText}>{item.time_label}</Text>
+                  <Text style={styles.metaText}>
+                    {formatNewsPublishDate(item.published_at, item.time_label)}
+                  </Text>
                 </View>
               </View>
             </TouchableOpacity>
