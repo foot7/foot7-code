@@ -204,7 +204,8 @@ export function ClubsSkeleton() {
 
 export function PlayersSkeleton() {
   const opacity = useSkeletonOpacity();
-  const { gutter, cardGap, twoColWidth, scale, contentWidth, isTablet } = useResponsive();
+  const { gutter, cardGap, twoColWidth, contentWidth, isTablet } = useResponsive();
+  const mediaHeight = Math.round(twoColWidth * 1.02);
 
   return (
     <View
@@ -223,7 +224,7 @@ export function PlayersSkeleton() {
       <View style={[styles.wrapGrid, { gap: cardGap, marginTop: 4 }]}>
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={[styles.card, { width: twoColWidth, padding: 0, overflow: 'hidden' }]}>
-            <SkelBox opacity={opacity} width="100%" height={scale(148)} radius={0} />
+            <SkelBox opacity={opacity} width="100%" height={mediaHeight} radius={0} />
             <View style={{ padding: 10, gap: 8 }}>
               <SkelBox opacity={opacity} width="78%" height={14} />
               <SkelBox opacity={opacity} width="60%" height={10} />
