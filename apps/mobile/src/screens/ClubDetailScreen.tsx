@@ -55,7 +55,7 @@ export function ClubDetailScreen({
   clubId: string;
   onOpenPlayer: (id: string) => void;
 }) {
-  const { gutter, scale, contentWidth, isTablet } = useResponsive();
+  const { gutter, cardGap, scale, contentWidth, isTablet } = useResponsive();
   const [subTab, setSubTab] = useState<'about' | 'players' | 'mgmt'>('about');
   const [albumIdx, setAlbumIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -106,6 +106,7 @@ export function ClubDetailScreen({
   const albumImgs = rawPhotoUrls.map((url) => resolveMediaAsset(undefined, url, 'heroPitch'));
   const safeAlbumIdx = Math.min(albumIdx, Math.max(0, albumImgs.length - 1));
   const crestSize = scale(74);
+  const staffCardWidth = Math.floor((contentWidth - gutter * 2 - cardGap * 2) / 3);
   const rankDisplay = `${club.rank_label || `#${club.rank_order}`} (${club.points} ن)`;
   const presidentPhoto = staff.find(
     (s) => Boolean(s.avatar_url) && (s.name === club.president_name || /رئيس/.test(s.role))
@@ -349,13 +350,9 @@ export function ClubDetailScreen({
           {staff.length === 0 ? (
             <EmptyState message="لا توجد بيانات إدارية مضافة حالياً" />
           ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.boardStrip}
-            >
+            <View style={[styles.boardGrid, { gap: cardGap }]}>
               {staff.map((m) => (
-                <View key={m.id} style={styles.boardMiniCard}>
+                <View key={m.id} style={[styles.boardMiniCard, { width: staffCardWidth }]}>
                   {m.avatar_url ? (
                     <Image
                       source={{ uri: m.avatar_url }}
@@ -374,7 +371,7 @@ export function ClubDetailScreen({
                   <Text style={styles.boardMiniRole} numberOfLines={1}>{m.role}</Text>
                 </View>
               ))}
-            </ScrollView>
+            </View>
           )}
 
           <InlineSectionHead title="الإنجازات" />
@@ -590,9 +587,11 @@ const styles = StyleSheet.create({
   valueChevronRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   valueCol: { alignItems: 'flex-end' },
 
-  boardStrip: { gap: 10, paddingVertical: 2 },
+  boardGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap'
+  },
   boardMiniCard: {
-    width: 108,
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
