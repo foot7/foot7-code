@@ -9,15 +9,18 @@ import {
   DEMO_PLAYERS,
   DEMO_STATS
 } from '@/lib/demo-fallback';
+import { listMergedFans } from '@/lib/fan-helpers';
 import {
   FREE_AGENT_CLUB_SLUG,
   formatPlayerRow,
   PLAYER_SELECT
 } from '@/lib/player-helpers';
+import { canAccessAdminSection } from '@/lib/roles';
 import { normalizeStandingsList } from '@/lib/standings';
 import { createServiceSupabaseClient, hasServiceSupabaseEnv, hasSupabaseEnv } from '@/lib/supabase';
 import type {
   Club,
+  FanProfile,
   LeagueStats,
   MatchRecord,
   NewsArticle,
@@ -43,6 +46,7 @@ export default async function AdminHomePage() {
         initialMatches={DEMO_MATCHES}
         initialNews={DEMO_NEWS}
         initialStats={DEMO_STATS}
+        initialFans={[]}
         supabaseReady={supabaseReady}
         redisReady={redisReady}
         adminSession={null}
@@ -51,8 +55,9 @@ export default async function AdminHomePage() {
   }
 
   const service = createServiceSupabaseClient();
+  const canManageFans = canAccessAdminSection(adminSession.role, 'fans');
 
-  const [clubsRes, playersRes, matchesRes, newsRes, statsRes] = await Promise.all([
+  const [clubsRes, playersRes, matchesRes, newsRes, statsRes, initialFans] = await Promise.all([
     service.from('clubs').select('*').order('rank_order', { ascending: true }),
     service
       .from('players')
@@ -71,7 +76,8 @@ export default async function AdminHomePage() {
       .select('*, club:clubs(name_ar,crest_key)')
       .order('published_at', { ascending: false })
       .limit(50),
-    service.from('league_stats').select('*').eq('id', 'default').maybeSingle()
+    service.from('league_stats').select('*').eq('id', 'default').maybeSingle(),
+    canManageFans ? listMergedFans(service) : Promise.resolve([] as FanProfile[])
   ]);
 
   const initialClubs: Club[] = normalizeStandingsList((clubsRes.data ?? []) as Club[], {
@@ -99,11 +105,13 @@ export default async function AdminHomePage() {
       initialMatches={(matchesRes.data ?? []) as MatchRecord[]}
       initialNews={initialNews}
       initialStats={(statsRes.data as LeagueStats | null) ?? DEMO_STATS}
+      initialFans={initialFans}
       supabaseReady={supabaseReady}
       redisReady={redisReady}
       adminSession={{
         userId: adminSession.userId,
         email: adminSession.email,
+        role: adminSession.role,
         fullName: adminSession.fullName,
         jobTitle: adminSession.jobTitle
       }}

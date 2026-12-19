@@ -158,6 +158,8 @@ export interface FanProfile {
   full_name: string;
   phone?: string | null;
   fav_club_id: string | null;
+  is_active?: boolean;
+  last_sign_in_at?: string | null;
   created_at: string;
 }
 

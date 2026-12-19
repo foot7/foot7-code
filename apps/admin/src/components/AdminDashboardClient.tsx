@@ -16,11 +16,14 @@ import {
   Shield,
   Trophy,
   UserCheck,
+  UserCog,
   Users,
   X
 } from 'lucide-react';
+import { canAccessAdminSection, type AdminRole } from '@/lib/roles';
 import type {
   Club,
+  FanProfile,
   LeagueStats,
   MatchRecord,
   NewsArticle,
@@ -31,6 +34,7 @@ import type { ClubEditorSection } from './admin/ClubEditorView';
 import { ClubPlayersTab } from './admin/ClubPlayersTab';
 import { ClubStaffTab } from './admin/ClubStaffTab';
 import { ClubsTab, type ClubNavTarget } from './admin/ClubsTab';
+import { FansManagementTab } from './admin/FansManagementTab';
 import { LeagueLeadersTab } from './admin/LeagueLeadersTab';
 import { NewsTab } from './admin/NewsAndStatsTabs';
 import { StandingsAndMatchesTab } from './admin/StandingsAndMatchesTab';
@@ -45,11 +49,13 @@ export type AdminMainTab =
   | 'staff'
   | 'standings'
   | 'top_scorers'
-  | 'top_assists';
+  | 'top_assists'
+  | 'fans';
 
 interface AdminSessionProp {
   userId: string;
   email: string;
+  role?: AdminRole;
   fullName: string;
   jobTitle?: string;
 }
@@ -60,6 +66,7 @@ interface AdminDashboardProps {
   initialMatches?: MatchRecord[];
   initialNews: NewsArticle[];
   initialStats?: LeagueStats;
+  initialFans?: FanProfile[];
   supabaseReady: boolean;
   redisReady: boolean;
   adminSession: AdminSessionProp | null;
@@ -69,6 +76,7 @@ export default function AdminDashboardClient({
   initialClubs,
   initialPlayers,
   initialNews,
+  initialFans = [],
   supabaseReady,
   redisReady,
   adminSession
@@ -80,6 +88,7 @@ export default function AdminDashboardClient({
   const [clubs, setClubs] = useState<Club[]>(initialClubs);
   const [players, setPlayers] = useState<Player[]>(initialPlayers);
   const [news, setNews] = useState<NewsArticle[]>(initialNews);
+  const [fans, setFans] = useState<FanProfile[]>(initialFans);
 
   const [toast, setToast] = useState<string>('');
   const [busy, setBusy] = useState(false);
@@ -93,6 +102,7 @@ export default function AdminDashboardClient({
   useEffect(() => setClubs(initialClubs), [initialClubs]);
   useEffect(() => setPlayers(initialPlayers), [initialPlayers]);
   useEffect(() => setNews(initialNews), [initialNews]);
+  useEffect(() => setFans(initialFans), [initialFans]);
 
   useEffect(() => {
     return () => {
@@ -233,6 +243,7 @@ export default function AdminDashboardClient({
   ).length;
   const clubPlayersCount = players.filter((p) => !p.is_free_agent && Boolean(p.club_id)).length;
   const freeAgentsCount = players.filter((p) => p.is_free_agent === true || !p.club_id).length;
+  const canManageFans = !adminSession?.role || canAccessAdminSection(adminSession.role, 'fans');
 
   const tabs: {
     key: AdminMainTab;
@@ -292,7 +303,18 @@ export default function AdminDashboardClient({
       label: 'أفضل صانع ألعاب',
       subtitle: 'إدارة صناعة اللعب',
       icon: <Award className="w-4 h-4" />
-    }
+    },
+    ...(canManageFans
+      ? [
+          {
+            key: 'fans' as const,
+            label: 'إدارة المشجعين',
+            subtitle: 'حسابات المشجعين المسجلين وإدارتها',
+            badge: fans.length,
+            icon: <UserCog className="w-4 h-4" />
+          }
+        ]
+      : [])
   ];
 
   const activeMeta = tabs.find((t) => t.key === activeTab) ?? tabs[0];
@@ -399,6 +421,12 @@ export default function AdminDashboardClient({
               <span className="text-[#a1a8b0]">الأخبار المنشورة</span>
               <span className="font-black text-white tabular-nums">{news.length}</span>
             </div>
+            {canManageFans ? (
+              <div className="px-3 py-2 flex items-center justify-between">
+                <span className="text-[#a1a8b0]">المشجعون المسجلون</span>
+                <span className="font-black text-white tabular-nums">{fans.length}</span>
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
@@ -678,6 +706,19 @@ export default function AdminDashboardClient({
               apiMutate={apiMutate}
               notify={notify}
               onOpenClubPlayers={navigateToClubPlayers}
+            />
+          ) : null}
+
+          {/* 9. إدارة المشجعين */}
+          {activeTab === 'fans' && canManageFans ? (
+            <FansManagementTab
+              fans={fans}
+              setFans={setFans}
+              clubs={clubs}
+              clubNameById={clubNameById}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
             />
           ) : null}
         </main>

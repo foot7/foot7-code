@@ -7,7 +7,7 @@ export function AdminSkeleton() {
           <div className="h-4 w-12 rounded bg-[#94CB25]/20 animate-pulse" />
         </div>
         <div className="flex-1 p-3 space-y-2">
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((idx) => (
             <div key={idx} className="h-10 rounded-lg bg-white/[0.05] animate-pulse" />
           ))}
         </div>

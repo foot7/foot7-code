@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { isFanUserSuspended } from '@/lib/fan-helpers';
 import { resolveFanProfileFromUser, upsertFanProfile } from '@/lib/fan-profile';
 import { checkWriteRateLimit } from '@/lib/ratelimit';
 import {
@@ -108,6 +109,12 @@ export async function POST(request: Request) {
       if (refreshErr || !refreshed.session || !refreshed.user) {
         return NextResponse.json({ error: 'انتهت صلاحية الجلسة، سجل الدخول مجدداً' }, { status: 401 });
       }
+      if (isFanUserSuspended(refreshed.user)) {
+        return NextResponse.json(
+          { error: 'تم إيقاف هذا الحساب من قبل الإدارة' },
+          { status: 403 }
+        );
+      }
       const fan = await resolveFanProfileFromUser(refreshed.user);
       return NextResponse.json({
         source: 'supabase',
@@ -183,9 +190,23 @@ export async function POST(request: Request) {
     });
 
     if (authErr || !authData.user || !authData.session) {
+      const errMsg = authErr?.message?.toLowerCase() ?? '';
+      if (errMsg.includes('banned')) {
+        return NextResponse.json(
+          { error: 'تم إيقاف هذا الحساب من قبل الإدارة' },
+          { status: 403 }
+        );
+      }
       return NextResponse.json(
         { error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة' },
         { status: 401 }
+      );
+    }
+
+    if (isFanUserSuspended(authData.user)) {
+      return NextResponse.json(
+        { error: 'تم إيقاف هذا الحساب من قبل الإدارة' },
+        { status: 403 }
       );
     }
 
