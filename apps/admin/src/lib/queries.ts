@@ -252,13 +252,21 @@ export async function fetchClubsDirectory(groupFilter = 'all') {
   const db = createPublicSupabaseClient();
   const [groupsRes, clubsRes] = await Promise.all([
     db.from('league_groups').select('*').order('sort_order', { ascending: true }),
-    db.from('clubs').select('*').order('rank_order', { ascending: true })
+    db.from('clubs').select('*').order('created_at', { ascending: false })
   ]);
   if (groupsRes.error) throw groupsRes.error;
   if (clubsRes.error) throw clubsRes.error;
 
-  const allClubs = normalizeStandingsList((clubsRes.data ?? []) as Club[]);
-  const groups = enrichGroupsWithCounts((groupsRes.data ?? []) as LeagueGroup[], allClubs);
+  const normalizedClubs = normalizeStandingsList((clubsRes.data ?? []) as Club[]);
+  const allClubs = [...normalizedClubs].sort((a, b) => {
+    const tA = a.created_at ? Date.parse(a.created_at) : 0;
+    const tB = b.created_at ? Date.parse(b.created_at) : 0;
+    if (Number.isFinite(tB) && Number.isFinite(tA) && tB !== tA) {
+      return tB - tA;
+    }
+    return a.name_ar.localeCompare(b.name_ar, 'ar');
+  });
+  const groups = enrichGroupsWithCounts((groupsRes.data ?? []) as LeagueGroup[], normalizedClubs);
   const matchedGroup =
     groupFilter !== 'all'
       ? groups.find((g) => g.slug === groupFilter || g.id === groupFilter)

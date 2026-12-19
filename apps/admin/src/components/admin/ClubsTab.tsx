@@ -100,7 +100,16 @@ export function ClubsTab({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return normalizeStandingsList(leagueClubs, { includeInactive: showWithdrawn }).filter(
+    const list = normalizeStandingsList(leagueClubs, { includeInactive: showWithdrawn })
+      .sort((a, b) => {
+        const tA = a.created_at ? Date.parse(a.created_at) : 0;
+        const tB = b.created_at ? Date.parse(b.created_at) : 0;
+        if (Number.isFinite(tB) && Number.isFinite(tA) && tB !== tA) {
+          return tB - tA;
+        }
+        return 0;
+      });
+    return list.filter(
       (c) => !q || c.name_ar.toLowerCase().includes(q) || c.city.toLowerCase().includes(q)
     );
   }, [leagueClubs, search, showWithdrawn]);
@@ -158,7 +167,7 @@ export function ClubsTab({
     } else if (isEdit) {
       setClubs((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
     } else {
-      setClubs((prev) => [...prev, saved]);
+      setClubs((prev) => [saved, ...prev]);
     }
     if (!isEdit) {
       setActiveView(null);

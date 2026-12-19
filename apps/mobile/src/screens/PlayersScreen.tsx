@@ -48,10 +48,9 @@ const PlayerGridCard = React.memo(function PlayerGridCard({
         <Image
           source={resolvePlayerPortrait(player.portrait_key, player.portrait_url)}
           style={styles.fullImg}
-          resizeMode="cover"
+          resizeMode="contain"
           fadeDuration={120}
         />
-        <View style={styles.mediaBottomFade} />
         {!isFreeAgent && player.shirt_number > 0 ? (
           <View style={styles.shirtBadge}>
             <Text style={styles.shirtBadgeText}>{player.shirt_number}</Text>
@@ -123,7 +122,7 @@ export function PlayersScreen({ onOpenPlayer }: { onOpenPlayer: (id: string) => 
     });
   }, [data?.players, search]);
 
-  const mediaHeight = scale(148);
+  const mediaHeight = scale(156);
 
   const renderPlayer = useCallback<ListRenderItem<Player>>(
     ({ item }) => (
@@ -205,7 +204,10 @@ const styles = StyleSheet.create({
   proMedia: {
     width: '100%',
     position: 'relative',
-    backgroundColor: '#060c08'
+    backgroundColor: '#060c08',
+    paddingHorizontal: 6,
+    paddingTop: 6,
+    paddingBottom: 2
   },
   mediaGlow: {
     position: 'absolute',
@@ -217,14 +219,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(148, 203, 37, 0.14)'
   },
   fullImg: { width: '100%', height: '100%' },
-  mediaBottomFade: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 36,
-    backgroundColor: 'rgba(7, 10, 8, 0.62)'
-  },
   shirtBadge: {
     position: 'absolute',
     top: 9,

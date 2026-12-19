@@ -206,7 +206,7 @@ export default function AdminDashboardClient({
     } else if (isEdit) {
       setClubs((prev) => prev.map((c) => (c.id === savedClub.id ? savedClub : c)));
     } else {
-      setClubs((prev) => (prev.some((c) => c.id === savedClub.id) ? prev : [...prev, savedClub]));
+      setClubs((prev) => (prev.some((c) => c.id === savedClub.id) ? prev : [savedClub, ...prev]));
     }
     if (isEdit) {
       setPlayers((prev) =>

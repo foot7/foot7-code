@@ -15,8 +15,7 @@ import type {
   Club,
   ClubAchievementItem,
   ClubMediaItem,
-  PlayerVideoItem,
-  RankZone
+  PlayerVideoItem
 } from '@/lib/types';
 import { PlayerPhotosPanel } from './PlayerPhotosPanel';
 import { PlayerVideosPanel } from './PlayerVideosPanel';
@@ -78,7 +77,6 @@ export function ClubEditorView({
   const [rankOrder, setRankOrder] = useState<number>(
     club?.rank_order ?? clubs.filter((c) => c.is_active !== false).length + 1
   );
-  const [rankZone, setRankZone] = useState<RankZone>(club?.rank_zone ?? 'qualify');
   const [crestUrl, setCrestUrl] = useState<string | null>(club?.crest_url ?? null);
   const [stadiumImageUrl, setStadiumImageUrl] = useState<string | null>(
     club?.stadium_image_url ?? null
@@ -119,7 +117,6 @@ export function ClubEditorView({
     setRankOrder(
       club?.rank_order ?? clubs.filter((c) => c.is_active !== false).length + 1
     );
-    setRankZone(club?.rank_zone ?? 'qualify');
     setCrestUrl(club?.crest_url ?? null);
     setStadiumImageUrl(club?.stadium_image_url ?? null);
     setPendingAlbumUrls([]);
@@ -168,7 +165,6 @@ export function ClubEditorView({
         won: Math.max(0, Number(won) || 0),
         goal_diff: goalDiff.trim() || '0',
         points: Math.max(0, Number(points) || 0),
-        rank_zone: rankZone,
         market_value: marketValue.trim() || '15,000 ج.م',
         value_growth: valueGrowth.trim() || '+5.0%',
         stadium_name: stadiumName.trim() || 'ملعب FOOT7',
@@ -202,7 +198,6 @@ export function ClubEditorView({
       president_role: presidentRole.trim() || 'رئيس النادي',
       market_value: marketValue.trim() || '15,000 ج.م',
       value_growth: valueGrowth.trim() || '+5.0%',
-      rank_zone: rankZone,
       crest_url: crestUrl,
       stadium_image_url: stadiumImageUrl,
       bio: bio.trim(),
@@ -553,18 +548,6 @@ export function ClubEditorView({
                 onChange={(e) => setPresidentRole(e.target.value)}
                 className="w-full h-10 rounded-xl bg-black border border-white/10 px-3 outline-none focus:border-[#94CB25]"
               />
-            </div>
-            <div>
-              <label className="block text-[#a1a8b0] mb-1">نطاق التأهل</label>
-              <select
-                value={rankZone}
-                onChange={(e) => setRankZone(e.target.value as RankZone)}
-                className="w-full h-10 rounded-xl bg-black border border-white/10 px-3 outline-none focus:border-[#94CB25]"
-              >
-                <option value="qualify">متأهل</option>
-                <option value="playoff">ملحق</option>
-                <option value="out">خارج المنافسة</option>
-              </select>
             </div>
           </div>
 

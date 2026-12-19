@@ -98,12 +98,21 @@ export function ClubsScreen({ onOpenClub }: { onOpenClub: (id: string) => void }
       void writeCachedQuery('clubs:all', res);
       return res;
     },
-    staleTime: 60_000
+    staleTime: 10_000,
+    refetchOnMount: 'always'
   });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (data?.clubs ?? []).filter((c) => {
+    const list = [...(data?.clubs ?? [])].sort((a, b) => {
+      const tA = a.created_at ? Date.parse(a.created_at) : 0;
+      const tB = b.created_at ? Date.parse(b.created_at) : 0;
+      if (Number.isFinite(tB) && Number.isFinite(tA) && tB !== tA) {
+        return tB - tA;
+      }
+      return 0;
+    });
+    return list.filter((c) => {
       if (!q) return true;
       return (
         (c.name_ar ?? '').toLowerCase().includes(q) ||

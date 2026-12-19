@@ -49,6 +49,7 @@ export interface Club {
   value_growth: string;
   is_featured: boolean;
   is_active?: boolean;
+  created_at?: string;
 }
 
 export interface PreviousClubItem {

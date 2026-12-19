@@ -36,6 +36,7 @@ export interface Club {
   market_value: string;
   value_growth: string;
   is_active?: boolean;
+  created_at?: string;
 }
 
 export interface PlayerVideoItem {

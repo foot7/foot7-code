@@ -23,6 +23,7 @@ import {
   HeroSpotlightBackdrop,
   InlineSectionHead
 } from '../components/UiPrimitives';
+import { PhotoLightboxModal } from '../components/PhotoLightboxModal';
 import { VideoAlbumSection } from '../components/VideoAlbumSection';
 import { foot7Api } from '../lib/api';
 import { BUNDLED_ASSETS, resolveMediaAsset, resolvePlayerPortrait } from '../lib/media';
@@ -57,9 +58,11 @@ export function ClubDetailScreen({
   const { gutter, scale, contentWidth, isTablet } = useResponsive();
   const [subTab, setSubTab] = useState<'about' | 'players' | 'mgmt'>('about');
   const [albumIdx, setAlbumIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   useEffect(() => {
     setAlbumIdx(0);
+    setLightboxOpen(false);
     setSubTab('about');
   }, [clubId]);
 
@@ -109,6 +112,7 @@ export function ClubDetailScreen({
   )?.avatar_url;
 
   return (
+    <>
     <ScrollView
       style={styles.screen}
       contentContainerStyle={[
@@ -259,19 +263,28 @@ export function ClubDetailScreen({
                       key={idx}
                       activeOpacity={0.85}
                       style={[styles.albumThumb, idx === safeAlbumIdx && styles.albumThumbActive]}
-                      onPress={() => setAlbumIdx(idx)}
+                      onPress={() => {
+                        setAlbumIdx(idx);
+                        setLightboxOpen(true);
+                      }}
                     >
                       <Image source={src} style={styles.fullImg} resizeMode="cover" fadeDuration={100} />
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
               ) : null}
-              <Image
-                source={albumImgs[safeAlbumIdx]}
-                style={[styles.albumPreview, { height: scale(165) }]}
-                resizeMode="cover"
-                fadeDuration={120}
-              />
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => setLightboxOpen(true)}
+                style={styles.albumPreviewWrap}
+              >
+                <Image
+                  source={albumImgs[safeAlbumIdx]}
+                  style={[styles.albumPreview, { height: scale(165) }]}
+                  resizeMode="cover"
+                  fadeDuration={120}
+                />
+              </TouchableOpacity>
             </>
           )}
 
@@ -391,6 +404,16 @@ export function ClubDetailScreen({
         </View>
       ) : null}
     </ScrollView>
+
+    <PhotoLightboxModal
+      visible={lightboxOpen}
+      photos={albumImgs}
+      initialIndex={safeAlbumIdx}
+      title={`ألبوم صور ${club.name_ar}`}
+      onIndexChange={setAlbumIdx}
+      onClose={() => setLightboxOpen(false)}
+    />
+    </>
   );
 }
 
@@ -547,6 +570,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bgSurface2
   },
   albumThumbActive: { borderColor: COLORS.lime },
+  albumPreviewWrap: { width: '100%', borderRadius: 14, overflow: 'hidden' },
   albumPreview: { width: '100%', borderRadius: 14 },
   fullImg: { width: '100%', height: '100%' },
 

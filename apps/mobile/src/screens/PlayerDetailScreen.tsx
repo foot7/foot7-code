@@ -32,6 +32,7 @@ import {
   HeroSpotlightBackdrop,
   InlineSectionHead
 } from '../components/UiPrimitives';
+import { PhotoLightboxModal } from '../components/PhotoLightboxModal';
 import { VideoAlbumSection } from '../components/VideoAlbumSection';
 import { foot7Api } from '../lib/api';
 import { resolvePlayerPortrait } from '../lib/media';
@@ -94,9 +95,11 @@ function MetaCellIcon({ iconKey, country }: { iconKey: MetaIconKey; country: str
 export function PlayerDetailScreen({ playerId }: { playerId: string }) {
   const { gutter, scale, contentWidth, isTablet } = useResponsive();
   const [galleryIdx, setGalleryIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   useEffect(() => {
     setGalleryIdx(0);
+    setLightboxOpen(false);
   }, [playerId]);
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
@@ -185,6 +188,7 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
   ];
 
   return (
+    <>
     <ScrollView
       style={styles.screen}
       contentContainerStyle={[
@@ -325,12 +329,17 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
           <>
             <InlineSectionHead title={`صور ومعرض اللاعب (${galleryPhotos.length})`} />
             <View style={styles.galleryCard}>
-              <Image
-                source={{ uri: galleryPhotos[safeGalleryIdx] }}
-                style={[styles.galleryStageImg, { height: scale(195) }]}
-                resizeMode="cover"
-                fadeDuration={120}
-              />
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => setLightboxOpen(true)}
+              >
+                <Image
+                  source={{ uri: galleryPhotos[safeGalleryIdx] }}
+                  style={[styles.galleryStageImg, { height: scale(195) }]}
+                  resizeMode="cover"
+                  fadeDuration={120}
+                />
+              </TouchableOpacity>
               {galleryPhotos.length > 1 ? (
                 <ScrollView
                   horizontal
@@ -341,7 +350,10 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
                     <TouchableOpacity
                       key={`${uri}-${idx}`}
                       activeOpacity={0.85}
-                      onPress={() => setGalleryIdx(idx)}
+                      onPress={() => {
+                        setGalleryIdx(idx);
+                        setLightboxOpen(true);
+                      }}
                       style={[
                         styles.galleryThumbBtn,
                         idx === safeGalleryIdx && styles.galleryThumbActive
@@ -427,6 +439,16 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
         ) : null}
       </View>
     </ScrollView>
+
+    <PhotoLightboxModal
+      visible={lightboxOpen}
+      photos={galleryPhotos.map((uri) => ({ uri }))}
+      initialIndex={safeGalleryIdx}
+      title={`صور ${p.name_ar}`}
+      onIndexChange={setGalleryIdx}
+      onClose={() => setLightboxOpen(false)}
+    />
+    </>
   );
 }
 
