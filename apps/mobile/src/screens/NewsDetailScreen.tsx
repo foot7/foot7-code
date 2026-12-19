@@ -9,8 +9,8 @@ import {
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { NewsDetailSkeleton } from '../components/SkeletonLoaders';
-import { CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
-import { buildRefreshControl } from '../components/UiPrimitives';
+import { VerifiedCheckSvg } from '../components/SvgIcons';
+import { buildRefreshControl, Foot7LogoBadge } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
 import { formatNewsPublishDate } from '../lib/dates';
 import { resolveMediaAsset } from '../lib/media';
@@ -102,11 +102,11 @@ export function NewsDetailScreen({
       <View style={styles.headerBlock}>
         <View style={styles.sourceRow}>
           <View style={styles.sourceLeft}>
-            <CrestEmblemSvg size={32} />
+            <Foot7LogoBadge size={34} />
             <View style={{ flex: 1 }}>
               <View style={styles.inlineRow}>
                 <Text style={styles.sourceName} numberOfLines={1}>
-                  {article.club_name ?? 'FOOT7 League'}
+                  {article.club_name ?? 'FOOT7'}
                 </Text>
                 <VerifiedCheckSvg size={14} />
               </View>

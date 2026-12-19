@@ -105,7 +105,7 @@ function stripNewsClubJoin(row: Record<string, unknown>): NewsArticle {
   return {
     ...article,
     time_label: formatPublishedDateLabel(article.published_at, article.time_label),
-    club_name: clubObj?.name_ar ?? 'FOOT7 League',
+    club_name: clubObj?.name_ar ?? 'FOOT7',
     club_crest_key: clubObj?.crest_key ?? 'agamy'
   };
 }

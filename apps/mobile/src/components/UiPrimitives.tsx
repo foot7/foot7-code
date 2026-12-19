@@ -9,10 +9,38 @@ import {
   View
 } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { BUNDLED_ASSETS } from '../lib/media';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
 import type { MatchRecord } from '../types';
 import { ChevronLeftIcon, CrestEmblemSvg, SearchIcon } from './SvgIcons';
+
+export function Foot7LogoBadge({ size = 30 }: { size?: number }) {
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: '#000000',
+        borderWidth: 1,
+        borderColor: 'rgba(148, 203, 37, 0.38)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden'
+      }}
+    >
+      <Image
+        source={BUNDLED_ASSETS.logoMarkDark}
+        style={{
+          width: Math.round(size * 0.78),
+          height: Math.round(size * 0.36)
+        }}
+        resizeMode="contain"
+      />
+    </View>
+  );
+}
 
 export function HeroSpotlightBackdrop() {
   return (

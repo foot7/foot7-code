@@ -10,11 +10,12 @@ import {
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { HomeSkeleton } from '../components/SkeletonLoaders';
-import { ChevronLeftIcon, CrestEmblemSvg, VerifiedCheckSvg } from '../components/SvgIcons';
+import { ChevronLeftIcon, VerifiedCheckSvg } from '../components/SvgIcons';
 import {
   buildRefreshControl,
   EmptyState,
   ErrorRetryState,
+  Foot7LogoBadge,
   SectionTitle
 } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
@@ -43,10 +44,10 @@ const NewsFeedCard = React.memo(function NewsFeedCard({
     >
       <View style={styles.feedHeader}>
         <View style={styles.feedAuthor}>
-          <CrestEmblemSvg size={28} />
+          <Foot7LogoBadge size={30} />
           <View>
             <View style={styles.inlineRow}>
-              <Text style={styles.authorName}>{article.club_name ?? 'FOOT7 League'}</Text>
+              <Text style={styles.authorName}>{article.club_name ?? 'FOOT7'}</Text>
               <VerifiedCheckSvg size={13} />
             </View>
             {publishDateLabel ? <Text style={styles.mutedSmall}>{publishDateLabel}</Text> : null}

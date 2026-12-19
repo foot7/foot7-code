@@ -93,7 +93,7 @@ export default async function AdminHomePage() {
     const clubObj = club as { name_ar?: string; crest_key?: string } | null | undefined;
     return {
       ...(rest as unknown as NewsArticle),
-      club_name: clubObj?.name_ar ?? 'FOOT7 League',
+      club_name: clubObj?.name_ar ?? 'FOOT7',
       club_crest_key: clubObj?.crest_key ?? 'agamy'
     };
   });
