@@ -2,27 +2,44 @@ import { Ratelimit } from '@upstash/ratelimit';
 import { getRedis } from './cache';
 
 const localBucket = new Map<string, { count: number; resetAt: number }>();
+const limiterCache = new Map<string, Ratelimit | null>();
 
-let cachedFanLimiter: Ratelimit | null | undefined;
-
-function getFanRateLimiter(): Ratelimit | null {
-  if (cachedFanLimiter !== undefined) return cachedFanLimiter;
-  const redis = getRedis();
-  cachedFanLimiter = redis
-    ? new Ratelimit({
-        redis,
-        limiter: Ratelimit.slidingWindow(8, '60 s'),
-        prefix: 'rl:fan'
-      })
-    : null;
-  return cachedFanLimiter;
+/** Extracts a sanitized client IP prioritizing platform-verified headers over spoofable proxy headers. */
+export function getClientIp(request: Request): string {
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  const vercelForwarded = request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const raw = realIp || vercelForwarded || forwarded || 'unknown';
+  return raw.replace(/[^a-zA-Z0-9.:_-]/g, '').slice(0, 64) || 'unknown';
 }
 
-export async function checkWriteRateLimit(ipKey: string): Promise<{ allowed: boolean }> {
-  const limiter = getFanRateLimiter();
+function getRateLimiter(maxRequests: number, windowSec: number): Ratelimit | null {
+  const bucketKey = `${maxRequests}:${windowSec}`;
+  if (limiterCache.has(bucketKey)) {
+    return limiterCache.get(bucketKey) ?? null;
+  }
+  const redis = getRedis();
+  const instance = redis
+    ? new Ratelimit({
+        redis,
+        limiter: Ratelimit.slidingWindow(maxRequests, `${windowSec} s`),
+        prefix: `rl:${bucketKey}`
+      })
+    : null;
+  limiterCache.set(bucketKey, instance);
+  return instance;
+}
+
+/** Parameterized distributed rate limiter (Upstash Redis with bounded in-memory fallback). */
+export async function checkRateLimit(
+  key: string,
+  maxRequests = 8,
+  windowSec = 60
+): Promise<{ allowed: boolean }> {
+  const limiter = getRateLimiter(maxRequests, windowSec);
   if (limiter) {
     try {
-      const { success } = await limiter.limit(ipKey);
+      const { success } = await limiter.limit(key);
       return { allowed: success };
     } catch {
       // Fallback to in-memory window if Redis temporarily errors
@@ -30,17 +47,23 @@ export async function checkWriteRateLimit(ipKey: string): Promise<{ allowed: boo
   }
 
   const now = Date.now();
-  if (localBucket.size > 300) {
+  const windowMs = windowSec * 1000;
+  if (localBucket.size > 500) {
     for (const [k, v] of localBucket) {
       if (v.resetAt <= now) localBucket.delete(k);
     }
   }
 
-  const entry = localBucket.get(ipKey);
+  const scopedKey = `${maxRequests}:${windowSec}:${key}`;
+  const entry = localBucket.get(scopedKey);
   if (!entry || entry.resetAt <= now) {
-    localBucket.set(ipKey, { count: 1, resetAt: now + 60_000 });
+    localBucket.set(scopedKey, { count: 1, resetAt: now + windowMs });
     return { allowed: true };
   }
   entry.count += 1;
-  return { allowed: entry.count <= 8 };
+  return { allowed: entry.count <= maxRequests };
+}
+
+export async function checkWriteRateLimit(ipKey: string): Promise<{ allowed: boolean }> {
+  return checkRateLimit(ipKey, 8, 60);
 }

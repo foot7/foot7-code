@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isFanUserSuspended } from '@/lib/fan-helpers';
 import { resolveFanProfileFromUser, upsertFanProfile } from '@/lib/fan-profile';
-import { checkWriteRateLimit } from '@/lib/ratelimit';
+import { checkWriteRateLimit, getClientIp } from '@/lib/ratelimit';
 import {
   createPublicSupabaseClient,
   createServiceSupabaseClient,
@@ -36,11 +36,7 @@ const FanAuthSchema = z.discriminatedUnion('mode', [
  */
 export async function POST(request: Request) {
   try {
-    const ip =
-      request.headers.get('cf-connecting-ip')?.trim() ||
-      request.headers.get('x-real-ip')?.trim() ||
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      'local';
+    const ip = getClientIp(request);
 
     let body: unknown;
     try {

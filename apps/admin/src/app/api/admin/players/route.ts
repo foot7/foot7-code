@@ -131,7 +131,7 @@ function resolveVideoPayloadFields(input: {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin', 'editor'] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, PlayerCreateSchema);
@@ -264,7 +264,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin', 'editor'] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, PlayerPatchSchema);
@@ -402,7 +402,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin', 'editor'] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const valid = validateUuidParam(

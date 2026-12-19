@@ -54,7 +54,9 @@ const MatchPatchSchema = MatchCreateSchema.partial().extend({
 });
 
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin', 'match_operator']
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, MatchCreateSchema);
@@ -126,7 +128,9 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin', 'match_operator']
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, MatchPatchSchema);
@@ -207,7 +211,9 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin', 'match_operator']
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const url = new URL(request.url);

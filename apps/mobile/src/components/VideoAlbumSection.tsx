@@ -12,6 +12,7 @@ import Svg, { Path } from 'react-native-svg';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { getThumbnailAsync } from 'expo-video-thumbnails';
 import { EmptyState, InlineSectionHead } from './UiPrimitives';
+import { isSafeExternalHttpUrl } from '../lib/api';
 import { COLORS } from '../theme/colors';
 
 export interface VideoAlbumItem {
@@ -292,7 +293,9 @@ export function VideoAlbumSection({
               activeOpacity={0.85}
               style={styles.videoCard}
               onPress={() => {
-                void Linking.openURL(v.url).catch(() => {});
+                if (isSafeExternalHttpUrl(v.url)) {
+                  void Linking.openURL(v.url).catch(() => {});
+                }
               }}
             >
               <View style={styles.videoStage}>

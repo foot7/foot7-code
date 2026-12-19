@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody } from '@/lib/admin-guard';
 import { fetchAdminRecordByUserId, getAdminSession } from '@/lib/auth';
-import { checkWriteRateLimit } from '@/lib/ratelimit';
+import { checkWriteRateLimit, getClientIp } from '@/lib/ratelimit';
 import { normalizeAdminRole } from '@/lib/roles';
 import {
   createAdminSsrClient,
@@ -15,15 +15,6 @@ const AdminLoginSchema = z.object({
   email: z.string().trim().toLowerCase().email('أدخل بريداً إلكترونياً صحيحاً'),
   password: z.string().min(1, 'أدخل كلمة المرور').max(128)
 });
-
-function getClientIp(request: Request): string {
-  return (
-    request.headers.get('cf-connecting-ip')?.trim() ||
-    request.headers.get('x-real-ip')?.trim() ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    'local'
-  );
-}
 
 /** Verifies whether the current Supabase browser cookie belongs to an active Admin. */
 export async function GET() {

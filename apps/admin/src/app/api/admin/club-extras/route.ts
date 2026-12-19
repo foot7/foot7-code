@@ -57,8 +57,10 @@ const TABLE_BY_KIND = {
   media: 'club_media'
 } as const;
 
+const CLUB_EXTRAS_ROLES = ['super_admin', 'admin', 'editor'] as const;
+
 export async function GET(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: [...CLUB_EXTRAS_ROLES] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const valid = validateUuidParam(
@@ -86,7 +88,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: [...CLUB_EXTRAS_ROLES] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, ExtraCreateSchema);
@@ -149,7 +151,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: [...CLUB_EXTRAS_ROLES] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, StaffPatchSchema);
@@ -176,7 +178,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: [...CLUB_EXTRAS_ROLES] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const params = new URL(request.url).searchParams;

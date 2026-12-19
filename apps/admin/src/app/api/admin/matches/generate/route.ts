@@ -74,7 +74,9 @@ function buildRoundRobinPairs(clubs: ClubLite[], doubleRound: boolean) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin', 'match_operator']
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, GenerateFixturesSchema);
@@ -100,7 +102,10 @@ export async function POST(request: Request) {
     .select('id, slug, stadium_name, is_active')
     .order('rank_order', { ascending: true });
 
-  if (clubsError) return NextResponse.json({ error: clubsError.message }, { status: 500 });
+  if (clubsError) {
+    console.error('[matches/generate/clubs]', clubsError.message);
+    return NextResponse.json({ error: 'تعذر تحميل قائمة الأندية لتوليد الجدول' }, { status: 500 });
+  }
 
   const activeClubs = ((clubsData ?? []) as ClubLite[]).filter(
     (c) => c.is_active !== false && c.slug !== '__free_agent_market__'
@@ -168,7 +173,8 @@ export async function POST(request: Request) {
   }
 
   if (insertError) {
-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+    console.error('[matches/generate/insert]', insertError.message);
+    return NextResponse.json({ error: 'تعذر حفظ جدول المباريات المولد' }, { status: 500 });
   }
 
   if (clearExistingUpcoming && oldUpcomingIds.length > 0) {

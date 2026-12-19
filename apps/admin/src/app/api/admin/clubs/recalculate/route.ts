@@ -16,7 +16,9 @@ const RecalcBodySchema = z.object({
  * with flexible qualification/playoff counts that scale to any team count.
  */
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin', 'match_operator']
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const rawText = await request.text();
@@ -46,7 +48,7 @@ export async function POST(request: Request) {
       finishedMatchesCount: result.finishedMatchesCount
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'تعذر إعادة حساب جدول الترتيب';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error('[clubs/recalculate]', err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: 'تعذر إعادة حساب جدول الترتيب' }, { status: 500 });
   }
 }

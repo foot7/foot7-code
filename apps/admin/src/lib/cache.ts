@@ -163,6 +163,50 @@ export function edgeJsonResponse(
   });
 }
 
+/**
+ * Template Method helper for public Edge snapshot endpoints:
+ * combines singleflight + Redis/memory caching, 404 handling, ETag/304 negotiation, and error containment.
+ */
+export async function serveEdgeSnapshot<T extends { source: 'supabase' | 'demo-fallback' }>(
+  request: Request,
+  options: {
+    key: string;
+    ttlSeconds: number;
+    sMaxAge: number;
+    swr: number;
+    fetcher: () => Promise<T | null>;
+    notFoundError?: string;
+    errorLabel: string;
+    failureMessage: string;
+  }
+) {
+  try {
+    const { data, cacheHit } = await cachedSnapshot<T | null>({
+      key: options.key,
+      ttlSeconds: options.ttlSeconds,
+      fetcher: options.fetcher
+    });
+
+    if (!data) {
+      return NextResponse.json(
+        { error: options.notFoundError ?? 'Not found' },
+        { status: 404 }
+      );
+    }
+
+    return edgeJsonResponse(data, {
+      request,
+      sMaxAge: options.sMaxAge,
+      swr: options.swr,
+      cacheHit,
+      dataSource: data.source
+    });
+  } catch (err) {
+    console.error(`[${options.errorLabel}] error:`, err);
+    return NextResponse.json({ error: options.failureMessage }, { status: 500 });
+  }
+}
+
 /** Write-through invalidation invoked immediately by Admin mutations. */
 export async function invalidateFoot7Cache(keys: string[], _tags: string[] = []) {
   const redis = getRedis();

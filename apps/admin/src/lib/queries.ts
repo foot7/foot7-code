@@ -13,6 +13,12 @@ import { computeClubMatchRecord, normalizeStandingsList } from './standings';
 
 const STRICT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function sanitizeLookupIdOrSlug(raw: string): string {
+  const trimmed = String(raw || '').trim().slice(0, 120);
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return '';
+  return trimmed;
+}
+
 function sourceMode(): 'supabase' | 'demo-fallback' {
   return hasSupabaseEnv() ? 'supabase' : 'demo-fallback';
 }
@@ -295,8 +301,11 @@ export async function fetchClubsDirectory(groupFilter = 'all') {
 }
 
 export async function fetchClubDetail(idOrSlug: string) {
+  const cleanKey = sanitizeLookupIdOrSlug(idOrSlug);
+  if (!cleanKey || cleanKey === FREE_AGENT_CLUB_SLUG) return null;
+
   if (!hasSupabaseEnv()) {
-    const club = DEMO_CLUBS.find((c) => c.id === idOrSlug || c.slug === idOrSlug) || null;
+    const club = DEMO_CLUBS.find((c) => c.id === cleanKey || c.slug === cleanKey) || null;
     if (!club) return null;
     const players = DEMO_PLAYERS.filter((p) => p.club_id === club.id);
     return {
@@ -310,11 +319,11 @@ export async function fetchClubDetail(idOrSlug: string) {
   }
 
   const db = createPublicSupabaseClient();
-  const isUuid = STRICT_UUID_RE.test(idOrSlug);
+  const isUuid = STRICT_UUID_RE.test(cleanKey);
   const clubRes = await db
     .from('clubs')
     .select('*, group:league_groups(title,slug)')
-    .eq(isUuid ? 'id' : 'slug', idOrSlug)
+    .eq(isUuid ? 'id' : 'slug', cleanKey)
     .maybeSingle();
 
   if (clubRes.error) throw clubRes.error;
@@ -383,17 +392,20 @@ export async function fetchPlayersDirectory() {
 }
 
 export async function fetchPlayerDetail(idOrSlug: string) {
+  const cleanKey = sanitizeLookupIdOrSlug(idOrSlug);
+  if (!cleanKey) return null;
+
   if (!hasSupabaseEnv()) {
-    const player = DEMO_PLAYERS.find((p) => p.id === idOrSlug || p.slug === idOrSlug) || null;
+    const player = DEMO_PLAYERS.find((p) => p.id === cleanKey || p.slug === cleanKey) || null;
     return player ? { source: sourceMode(), player } : null;
   }
 
   const db = createPublicSupabaseClient();
-  const isUuid = STRICT_UUID_RE.test(idOrSlug);
+  const isUuid = STRICT_UUID_RE.test(cleanKey);
   const { data, error } = await db
     .from('players')
     .select('*, club:clubs(name_ar,slug)')
-    .eq(isUuid ? 'id' : 'slug', idOrSlug)
+    .eq(isUuid ? 'id' : 'slug', cleanKey)
     .maybeSingle();
 
   if (error) throw error;

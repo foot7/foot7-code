@@ -43,7 +43,7 @@ const BulkPlayersSchema = z.discriminatedUnion('action', [
 ]);
 
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin', 'editor'] });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, BulkPlayersSchema);

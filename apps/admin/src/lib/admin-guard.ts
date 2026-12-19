@@ -101,5 +101,14 @@ export function dbErrorResponse(
       { status: 409 }
     );
   }
-  return NextResponse.json({ error: err?.message ?? fallback }, { status: 500 });
+  if (err?.code === '23505') {
+    return NextResponse.json({ error: 'هذا السجل مسجل بالفعل' }, { status: 409 });
+  }
+  if (err?.code === '22P02') {
+    return NextResponse.json({ error: 'صيغة المعرف أو البيانات غير صالحة' }, { status: 400 });
+  }
+  if (err?.message) {
+    console.error('[dbErrorResponse]', err.code ?? 'UNKNOWN', err.message);
+  }
+  return NextResponse.json({ error: fallback }, { status: 500 });
 }

@@ -31,7 +31,9 @@ const BulkMatchSchema = z.discriminatedUnion('action', [
 ]);
 
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin', 'match_operator']
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, BulkMatchSchema);

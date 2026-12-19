@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody, requireAdminOrResponse } from '@/lib/admin-guard';
+import { checkRateLimit } from '@/lib/ratelimit';
 import {
   createPublicSupabaseClient,
   createServiceSupabaseClient
@@ -21,6 +22,14 @@ const AccountUpdateSchema = z
 export async function PATCH(request: Request) {
   const auth = await requireAdminOrResponse();
   if (auth.errorResponse) return auth.errorResponse;
+
+  const { allowed } = await checkRateLimit(`admin-account:${auth.admin.userId}`, 10, 60);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: 'تم تجاوز حد محاولات تحديث الحساب، انتظر دقيقة وأعد المحاولة' },
+      { status: 429 }
+    );
+  }
 
   const parsed = await parseJsonBody(request, AccountUpdateSchema);
   if (parsed.errorResponse) return parsed.errorResponse;

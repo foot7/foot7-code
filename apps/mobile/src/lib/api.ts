@@ -37,8 +37,27 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function fetchEdgeJson<T>(path: string, externalSignal?: AbortSignal): Promise<T> {
-  if (externalSignal?.aborted) {
+/** Validates that external links only open trusted http/https web URLs. */
+export function isSafeExternalHttpUrl(url?: string | null): boolean {
+  const raw = String(url ?? '').trim();
+  return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(raw);
+}
+
+interface HttpRequestOptions {
+  method?: 'GET' | 'POST';
+  headers?: Record<string, string>;
+  body?: unknown;
+  externalSignal?: AbortSignal;
+  appendSync?: boolean;
+  parseErrorMessage?: boolean;
+  fallbackHttpError?: (status: number) => string;
+  timeoutErrorMessage?: string;
+  networkErrorMessage?: string;
+}
+
+/** Shared HTTP client wrapper centralizing AbortController timeout chaining and typed API errors. */
+async function requestJson<T>(path: string, opts: HttpRequestOptions = {}): Promise<T> {
+  if (opts.externalSignal?.aborted) {
     throw new ApiRequestError('تم إلغاء الطلب');
   }
 
@@ -46,31 +65,54 @@ async function fetchEdgeJson<T>(path: string, externalSignal?: AbortSignal): Pro
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   const onExternalAbort = () => controller.abort();
-  if (externalSignal) {
-    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  if (opts.externalSignal) {
+    opts.externalSignal.addEventListener('abort', onExternalAbort, { once: true });
   }
 
   try {
-    const res = await fetch(`${API_BASE}${appendSyncVersion(path)}`, {
-      headers: { Accept: 'application/json' },
+    const targetPath = opts.appendSync ? appendSyncVersion(path) : path;
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(opts.headers ?? {})
+    };
+
+    const res = await fetch(`${API_BASE}${targetPath}`, {
+      method: opts.method ?? 'GET',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: controller.signal
     });
 
     if (!res.ok) {
-      throw new ApiRequestError(`تعذر تحميل البيانات (${res.status})`, res.status);
+      let msg = opts.fallbackHttpError
+        ? opts.fallbackHttpError(res.status)
+        : `تعذر تحميل البيانات (${res.status})`;
+      if (opts.parseErrorMessage) {
+        const json = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (json?.error) msg = json.error;
+      }
+      throw new ApiRequestError(msg, res.status);
     }
 
     return (await res.json()) as T;
   } catch (err) {
     if (err instanceof ApiRequestError) throw err;
     if ((err as { name?: string })?.name === 'AbortError') {
-      throw new ApiRequestError('انتهت مهلة الاتصال بالخادم، اسحب للتحديث');
+      throw new ApiRequestError(opts.timeoutErrorMessage ?? 'انتهت مهلة الاتصال بالخادم، اسحب للتحديث');
     }
-    throw new ApiRequestError('تعذر الاتصال بالسيرفر، تأكد من تشغيل الشبكة');
+    throw new ApiRequestError(opts.networkErrorMessage ?? 'تعذر الاتصال بالسيرفر، تأكد من تشغيل الشبكة');
   } finally {
     clearTimeout(timer);
-    externalSignal?.removeEventListener('abort', onExternalAbort);
+    opts.externalSignal?.removeEventListener('abort', onExternalAbort);
   }
+}
+
+async function fetchEdgeJson<T>(path: string, externalSignal?: AbortSignal): Promise<T> {
+  return requestJson<T>(path, {
+    externalSignal,
+    appendSync: true
+  });
 }
 
 export const foot7Api = {
@@ -128,52 +170,25 @@ export const foot7Api = {
   ): Promise<{ fan: FanUser; accessToken: string; refreshToken?: string }> =>
     postFanAuth({ mode: 'refresh', refreshToken }, 'انتهت جلسة المشجع'),
 
-  verifyFanSession: async (accessToken: string): Promise<{ fan: FanUser }> => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/fan/me`, {
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${accessToken}`
-        },
-        signal: controller.signal
-      });
-      if (!res.ok) {
-        throw new ApiRequestError('انتهت جلسة المشجع', res.status);
-      }
-      return (await res.json()) as { fan: FanUser };
-    } catch (err) {
-      if (err instanceof ApiRequestError) throw err;
-      throw new ApiRequestError('تعذر التحقق من الجلسة حالياً');
-    } finally {
-      clearTimeout(timer);
-    }
-  }
+  verifyFanSession: async (accessToken: string): Promise<{ fan: FanUser }> =>
+    requestJson<{ fan: FanUser }>('/api/v1/fan/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      fallbackHttpError: () => 'انتهت جلسة المشجع',
+      timeoutErrorMessage: 'تعذر التحقق من الجلسة حالياً',
+      networkErrorMessage: 'تعذر التحقق من الجلسة حالياً'
+    })
 };
 
 async function postFanAuth(
   body: Record<string, unknown>,
   fallbackError: string
 ): Promise<{ fan: FanUser; accessToken: string; refreshToken?: string }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  try {
-    const res = await fetch(`${API_BASE}/api/v1/fan/auth`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: controller.signal
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new ApiRequestError(json.error || fallbackError, res.status);
-    }
-    return json as { fan: FanUser; accessToken: string; refreshToken?: string };
-  } catch (err) {
-    if (err instanceof ApiRequestError) throw err;
-    throw new ApiRequestError('تعذر الاتصال بالسيرفر لتسجيل الدخول');
-  } finally {
-    clearTimeout(timer);
-  }
+  return requestJson<{ fan: FanUser; accessToken: string; refreshToken?: string }>('/api/v1/fan/auth', {
+    method: 'POST',
+    body,
+    parseErrorMessage: true,
+    fallbackHttpError: () => fallbackError,
+    timeoutErrorMessage: 'تعذر الاتصال بالسيرفر لتسجيل الدخول',
+    networkErrorMessage: 'تعذر الاتصال بالسيرفر لتسجيل الدخول'
+  });
 }
