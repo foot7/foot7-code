@@ -350,10 +350,7 @@ export function PlayerDetailScreen({ playerId }: { playerId: string }) {
                     <TouchableOpacity
                       key={`${uri}-${idx}`}
                       activeOpacity={0.85}
-                      onPress={() => {
-                        setGalleryIdx(idx);
-                        setLightboxOpen(true);
-                      }}
+                      onPress={() => setGalleryIdx(idx)}
                       style={[
                         styles.galleryThumbBtn,
                         idx === safeGalleryIdx && styles.galleryThumbActive

@@ -264,10 +264,7 @@ export function ClubDetailScreen({
                       key={idx}
                       activeOpacity={0.85}
                       style={[styles.albumThumb, idx === safeAlbumIdx && styles.albumThumbActive]}
-                      onPress={() => {
-                        setAlbumIdx(idx);
-                        setLightboxOpen(true);
-                      }}
+                      onPress={() => setAlbumIdx(idx)}
                     >
                       <Image source={src} style={styles.fullImg} resizeMode="cover" fadeDuration={100} />
                     </TouchableOpacity>
