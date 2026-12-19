@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Ban,
   CheckCircle2,
@@ -77,6 +77,8 @@ export function FansManagementTab({
   const [editActive, setEditActive] = useState(true);
 
   const [deleteTarget, setDeleteTarget] = useState<FanProfile | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   const telemetry = useMemo(() => {
     const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -139,6 +141,7 @@ export function FansManagementTab({
 
   async function handleCreateFan(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (newName.trim().length < 2) {
       notify('يرجى إدخال اسم المشجع (حرفين على الأقل)');
       return;
@@ -152,29 +155,40 @@ export function FansManagementTab({
       return;
     }
 
-    const out = await apiMutate<{ fan: FanProfile | null; fans?: FanProfile[] }>(
-      '/api/admin/fans',
-      'POST',
-      {
-        full_name: newName.trim(),
-        email: newEmail.trim().toLowerCase(),
-        password: newPassword,
-        fav_club_id: newFavClubId || null
-      }
-    );
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const out = await apiMutate<{ fan: FanProfile | null; fans?: FanProfile[] }>(
+        '/api/admin/fans',
+        'POST',
+        {
+          full_name: newName.trim(),
+          email: newEmail.trim().toLowerCase(),
+          password: newPassword,
+          fav_club_id: newFavClubId || null
+        }
+      );
 
-    if (out) {
-      if (Array.isArray(out.fans)) {
-        setFans(out.fans);
-      } else if (out.fan) {
-        setFans((prev) => [out.fan as FanProfile, ...prev]);
+      if (out) {
+        if (Array.isArray(out.fans)) {
+          setFans(out.fans);
+        } else if (out.fan) {
+          setFans((prev) =>
+            prev.some((f) => f.id === out.fan!.id)
+              ? prev.map((f) => (f.id === out.fan!.id ? (out.fan as FanProfile) : f))
+              : [out.fan as FanProfile, ...prev]
+          );
+        }
+        setNewName('');
+        setNewEmail('');
+        setNewPassword('');
+        setNewFavClubId('');
+        setShowCreate(false);
+        notify('تم إنشاء حساب المشجع بنجاح');
       }
-      setNewName('');
-      setNewEmail('');
-      setNewPassword('');
-      setNewFavClubId('');
-      setShowCreate(false);
-      notify('تم إنشاء حساب المشجع بنجاح');
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -188,7 +202,7 @@ export function FansManagementTab({
 
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
-    if (!editing) return;
+    if (!editing || submittingRef.current) return;
     if (editName.trim().length < 2) {
       notify('الاسم يجب أن يكون حرفين على الأقل');
       return;
@@ -198,27 +212,34 @@ export function FansManagementTab({
       return;
     }
 
-    const out = await apiMutate<{ fan: FanProfile | null; fans?: FanProfile[] }>(
-      '/api/admin/fans',
-      'PATCH',
-      {
-        id: editing.id,
-        user_id: editing.user_id ?? null,
-        full_name: editName.trim(),
-        fav_club_id: editFavClubId || null,
-        is_active: editActive,
-        ...(editPassword.trim() ? { new_password: editPassword.trim() } : {})
-      }
-    );
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const out = await apiMutate<{ fan: FanProfile | null; fans?: FanProfile[] }>(
+        '/api/admin/fans',
+        'PATCH',
+        {
+          id: editing.id,
+          user_id: editing.user_id ?? null,
+          full_name: editName.trim(),
+          fav_club_id: editFavClubId || null,
+          is_active: editActive,
+          ...(editPassword.trim() ? { new_password: editPassword.trim() } : {})
+        }
+      );
 
-    if (out) {
-      if (Array.isArray(out.fans)) {
-        setFans(out.fans);
-      } else if (out.fan) {
-        setFans((prev) => prev.map((f) => (f.id === editing.id ? (out.fan as FanProfile) : f)));
+      if (out) {
+        if (Array.isArray(out.fans)) {
+          setFans(out.fans);
+        } else if (out.fan) {
+          setFans((prev) => prev.map((f) => (f.id === editing.id ? (out.fan as FanProfile) : f)));
+        }
+        setEditing(null);
+        notify(`تم حفظ تعديلات "${editName.trim()}"`);
       }
-      setEditing(null);
-      notify(`تم حفظ تعديلات "${editName.trim()}"`);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -461,10 +482,10 @@ export function FansManagementTab({
             </button>
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || submitting}
               className="px-4 h-8 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer disabled:opacity-50"
             >
-              {busy ? 'جاري الحفظ...' : 'حفظ الحساب'}
+              {submitting || busy ? 'جاري الحفظ...' : 'حفظ الحساب'}
             </button>
           </div>
         </form>
@@ -816,10 +837,10 @@ export function FansManagementTab({
               </button>
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || submitting}
                 className="px-5 h-9 rounded-lg bg-[#94CB25] text-black text-xs font-black cursor-pointer disabled:opacity-50"
               >
-                {busy ? 'جاري الحفظ...' : 'حفظ التغييرات'}
+                {submitting || busy ? 'جاري الحفظ...' : 'حفظ التغييرات'}
               </button>
             </div>
           </form>

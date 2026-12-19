@@ -232,11 +232,11 @@ export function ClubPlayersTab({
         backLabel={`العودة لقائمة ${selectedClub.name_ar} (${clubPlayers.length}/20)`}
         onBack={() => setPlayerEditor(null)}
         onSaved={(saved, wasEdit) => {
-          if (wasEdit) {
-            setPlayers((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
-          } else {
-            setPlayers((prev) => [saved, ...prev]);
-          }
+          setPlayers((prev) =>
+            wasEdit || prev.some((p) => p.id === saved.id)
+              ? prev.map((p) => (p.id === saved.id ? saved : p))
+              : [saved, ...prev]
+          );
           if (saved.club_id && !saved.is_free_agent) {
             setSelectedClubId(saved.club_id);
           }

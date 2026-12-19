@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, Plus, RefreshCw, Search, Shield, Trash2, X } from 'lucide-react';
 import type {
   Club,
@@ -42,6 +42,9 @@ export function NewsTab({
   const [newsImageUrl, setNewsImageUrl] = useState<string | null>(null);
   const [editing, setEditing] = useState<NewsArticle | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<NewsArticle | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const draftSlugRef = useRef(`news-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
 
   useEffect(() => {
     setShowCreate(subPage === 'create');
@@ -56,49 +59,69 @@ export function NewsTab({
 
   async function handleCreateNews(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (newsTitle.trim().length < 2 || newsExcerpt.trim().length < 2) {
       notify('يرجى كتابة عنوان الخبر ونصه (حرفين على الأقل)');
       return;
     }
-    const out = await apiMutate<{ article: NewsArticle }>('/api/admin/news', 'POST', {
-      slug: `news-${Date.now()}`,
-      club_id: newsClubId || null,
-      badge: newsBadge.trim() || 'مميز',
-      tag: newsTag.trim() || '#FOOT7_League',
-      title: newsTitle.trim(),
-      excerpt: newsExcerpt.trim(),
-      full_body: newsFullBody.trim() || newsExcerpt.trim(),
-      image_url: newsImageUrl
-    });
-    if (out?.article) {
-      setNews((prev) => [out.article, ...prev]);
-      setNewsTitle('');
-      setNewsExcerpt('');
-      setNewsFullBody('');
-      setNewsImageUrl(null);
-      setShowCreate(false);
-      onSubPageChange?.('list');
-      notify('تم نشر الخبر وتفريغ كاش الرئيسية');
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const out = await apiMutate<{ article: NewsArticle }>('/api/admin/news', 'POST', {
+        slug: draftSlugRef.current,
+        club_id: newsClubId || null,
+        badge: newsBadge.trim() || 'مميز',
+        tag: newsTag.trim() || '#FOOT7_League',
+        title: newsTitle.trim(),
+        excerpt: newsExcerpt.trim(),
+        full_body: newsFullBody.trim() || newsExcerpt.trim(),
+        image_url: newsImageUrl
+      });
+      if (out?.article) {
+        draftSlugRef.current = `news-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        setNews((prev) =>
+          prev.some((n) => n.id === out.article.id)
+            ? prev.map((n) => (n.id === out.article.id ? out.article : n))
+            : [out.article, ...prev]
+        );
+        setNewsTitle('');
+        setNewsExcerpt('');
+        setNewsFullBody('');
+        setNewsImageUrl(null);
+        setShowCreate(false);
+        onSubPageChange?.('list');
+        notify('تم نشر الخبر وتفريغ كاش الرئيسية');
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
-    if (!editing) return;
-    const out = await apiMutate<{ article: NewsArticle }>('/api/admin/news', 'PATCH', {
-      id: editing.id,
-      club_id: editing.club_id || null,
-      badge: editing.badge,
-      tag: editing.tag,
-      title: editing.title,
-      excerpt: editing.excerpt,
-      full_body: editing.full_body,
-      image_url: editing.image_url
-    });
-    if (out?.article) {
-      setNews((prev) => prev.map((n) => (n.id === editing.id ? out.article : n)));
-      setEditing(null);
-      notify('تم تحديث الخبر وتفريغ الكاش');
+    if (!editing || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const out = await apiMutate<{ article: NewsArticle }>('/api/admin/news', 'PATCH', {
+        id: editing.id,
+        club_id: editing.club_id || null,
+        badge: editing.badge,
+        tag: editing.tag,
+        title: editing.title,
+        excerpt: editing.excerpt,
+        full_body: editing.full_body,
+        image_url: editing.image_url
+      });
+      if (out?.article) {
+        setNews((prev) => prev.map((n) => (n.id === editing.id ? out.article : n)));
+        setEditing(null);
+        notify('تم تحديث الخبر وتفريغ الكاش');
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -224,10 +247,10 @@ export function NewsTab({
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              disabled={busy}
-              className="px-4 h-9 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
+              disabled={busy || submitting}
+              className="px-4 h-9 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer disabled:opacity-50"
             >
-              نشر الخبر الآن
+              {submitting || busy ? 'جاري النشر...' : 'نشر الخبر الآن'}
             </button>
           </div>
         </form>
@@ -449,10 +472,10 @@ export function NewsTab({
               </button>
               <button
                 type="submit"
-                disabled={busy}
-                className="px-5 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black"
+                disabled={busy || submitting}
+                className="px-5 h-9 rounded-xl bg-[#94CB25] text-black text-xs font-black disabled:opacity-50"
               >
-                حفظ التعديل
+                {submitting || busy ? 'جاري الحفظ...' : 'حفظ التعديل'}
               </button>
             </div>
           </form>

@@ -40,11 +40,43 @@ export async function POST(request: Request) {
     new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
 
   const db = createServiceSupabaseClient();
+
+  // Prevent duplicate news creation on rapid double-clicks / retries within 10s
+  const recentThreshold = new Date(Date.now() - 10_000).toISOString();
+  const [bySlugRes, recentDupRes] = await Promise.all([
+    db.from('news').select('*').eq('slug', parsed.data.slug).maybeSingle(),
+    db
+      .from('news')
+      .select('*')
+      .eq('title', parsed.data.title)
+      .gte('published_at', recentThreshold)
+      .order('published_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+  ]);
+
+  const existingDuplicate = bySlugRes.data ?? recentDupRes.data ?? null;
+  if (existingDuplicate) {
+    return NextResponse.json({ article: existingDuplicate, deduplicated: true });
+  }
+
   const { data, error } = await db
     .from('news')
     .insert({ ...parsed.data, views_label: parsed.data.views_label ?? '', time_label: nowLabel })
     .select('*')
     .single();
+
+  if (error?.code === '23505') {
+    const existingOnRace = await db
+      .from('news')
+      .select('*')
+      .eq('slug', parsed.data.slug)
+      .maybeSingle();
+    if (existingOnRace.data) {
+      return NextResponse.json({ article: existingOnRace.data, deduplicated: true });
+    }
+  }
+
   if (error || !data) return dbErrorResponse(error);
 
   await invalidateAllLeagueCaches(['snap:home'], ['news', 'home']);

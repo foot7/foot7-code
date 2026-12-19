@@ -207,11 +207,11 @@ export function TransfersMarketTab({
         backLabel="العودة لسوق الانتقالات"
         onBack={() => setView({ mode: 'list' })}
         onSaved={(saved, wasEdit) => {
-          if (wasEdit) {
-            setPlayers((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
-          } else {
-            setPlayers((prev) => [saved, ...prev]);
-          }
+          setPlayers((prev) =>
+            wasEdit || prev.some((p) => p.id === saved.id)
+              ? prev.map((p) => (p.id === saved.id ? saved : p))
+              : [saved, ...prev]
+          );
           setView({ mode: 'list' });
         }}
         onClubCreated={onClubCreated}

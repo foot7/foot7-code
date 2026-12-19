@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Archive,
   ArrowRight,
   Check,
   Image as ImageIcon,
+  Loader2,
   RotateCcw,
   Shield,
   Trash2,
@@ -93,12 +94,18 @@ export function ClubEditorView({
   const [newAchTitle, setNewAchTitle] = useState('');
   const [newAchYear, setNewAchYear] = useState('2026');
   const [deleteAchTarget, setDeleteAchTarget] = useState<ClubAchievementItem | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const createdClubIdRef = useRef<string | null>(null);
+  const draftSlugRef = useRef(`club-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
 
   useEffect(() => {
     setSection(initialSection);
   }, [initialSection, club?.id]);
 
   useEffect(() => {
+    createdClubIdRef.current = null;
+    draftSlugRef.current = `club-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setNameAr(club?.name_ar ?? '');
     setNameEn(club?.name_en ?? '');
     setCity(club?.city ?? 'القاهرة');
@@ -148,88 +155,98 @@ export function ClubEditorView({
 
   async function submitClubForm(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (nameAr.trim().length < 2) {
       notify('يرجى إدخال اسم النادي بالعربية');
       return;
     }
 
-    if (isEdit && club) {
-      const out = await apiMutate<{ club: Club; clubs?: Club[] }>('/api/admin/clubs', 'PATCH', {
-        id: club.id,
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const targetEditId = isEdit && club ? club.id : createdClubIdRef.current;
+      if (targetEditId) {
+        const out = await apiMutate<{ club: Club; clubs?: Club[] }>('/api/admin/clubs', 'PATCH', {
+          id: targetEditId,
+          name_ar: nameAr.trim(),
+          name_en: nameEn.trim() || nameAr.trim(),
+          city: city.trim() || 'القاهرة',
+          country: country.trim() || 'مصر',
+          founded_year: Number(foundedYear) || 2020,
+          played: Math.max(0, Number(played) || 0),
+          won: Math.max(0, Number(won) || 0),
+          goal_diff: goalDiff.trim() || '0',
+          points: Math.max(0, Number(points) || 0),
+          market_value: marketValue.trim() || '15,000 ج.م',
+          value_growth: valueGrowth.trim() || '+5.0%',
+          stadium_name: stadiumName.trim() || 'ملعب FOOT7',
+          stadium_capacity: stadiumCapacity.trim() || '٢,٠٠٠ متفرج',
+          stadium_surface: stadiumSurface.trim() || 'نجيل صناعي',
+          president_name: presidentName.trim() || 'رئيس النادي',
+          president_role: presidentRole.trim() || 'رئيس النادي',
+          crest_url: crestUrl,
+          stadium_image_url: stadiumImageUrl,
+          bio: bio.trim()
+        });
+        if (out?.club) {
+          onSaved(out.club, true, out.clubs);
+          notify(`تم حفظ تعديلات ${out.club.name_ar} وتحديث الترتيب والكاش`);
+        }
+        return;
+      }
+
+      const activeCount = clubs.filter((c) => c.is_active !== false).length;
+      const out = await apiMutate<{ club: Club; clubs?: Club[] }>('/api/admin/clubs', 'POST', {
+        slug: draftSlugRef.current,
         name_ar: nameAr.trim(),
         name_en: nameEn.trim() || nameAr.trim(),
         city: city.trim() || 'القاهرة',
         country: country.trim() || 'مصر',
         founded_year: Number(foundedYear) || 2020,
-        played: Math.max(0, Number(played) || 0),
-        won: Math.max(0, Number(won) || 0),
-        goal_diff: goalDiff.trim() || '0',
-        points: Math.max(0, Number(points) || 0),
-        market_value: marketValue.trim() || '15,000 ج.م',
-        value_growth: valueGrowth.trim() || '+5.0%',
         stadium_name: stadiumName.trim() || 'ملعب FOOT7',
         stadium_capacity: stadiumCapacity.trim() || '٢,٠٠٠ متفرج',
         stadium_surface: stadiumSurface.trim() || 'نجيل صناعي',
         president_name: presidentName.trim() || 'رئيس النادي',
         president_role: presidentRole.trim() || 'رئيس النادي',
+        market_value: marketValue.trim() || '15,000 ج.م',
+        value_growth: valueGrowth.trim() || '+5.0%',
         crest_url: crestUrl,
         stadium_image_url: stadiumImageUrl,
-        bio: bio.trim()
+        bio: bio.trim(),
+        rank_order: activeCount + 1
       });
       if (out?.club) {
-        onSaved(out.club, true, out.clubs);
-        notify(`تم حفظ تعديلات ${out.club.name_ar} وتحديث الترتيب والكاش`);
+        createdClubIdRef.current = out.club.id;
+        if (pendingAlbumUrls.length > 0 || pendingVideos.length > 0) {
+          await Promise.all([
+            ...pendingAlbumUrls.map((mediaUrl) =>
+              apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
+                kind: 'media',
+                club_id: out.club.id,
+                media_type: 'photo',
+                media_url: mediaUrl,
+                title: null
+              })
+            ),
+            ...pendingVideos.map((vid) =>
+              apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
+                kind: 'media',
+                club_id: out.club.id,
+                media_type: 'video',
+                media_url: vid.url,
+                title: vid.title.trim() || null
+              })
+            )
+          ]);
+          setPendingAlbumUrls([]);
+          setPendingVideos([]);
+        }
+        onSaved(out.club, false, out.clubs);
+        notify(`تمت إضافة نادي ${out.club.name_ar} بنجاح`);
       }
-      return;
-    }
-
-    const activeCount = clubs.filter((c) => c.is_active !== false).length;
-    const out = await apiMutate<{ club: Club; clubs?: Club[] }>('/api/admin/clubs', 'POST', {
-      slug: `club-${Date.now()}`,
-      name_ar: nameAr.trim(),
-      name_en: nameEn.trim() || nameAr.trim(),
-      city: city.trim() || 'القاهرة',
-      country: country.trim() || 'مصر',
-      founded_year: Number(foundedYear) || 2020,
-      stadium_name: stadiumName.trim() || 'ملعب FOOT7',
-      stadium_capacity: stadiumCapacity.trim() || '٢,٠٠٠ متفرج',
-      stadium_surface: stadiumSurface.trim() || 'نجيل صناعي',
-      president_name: presidentName.trim() || 'رئيس النادي',
-      president_role: presidentRole.trim() || 'رئيس النادي',
-      market_value: marketValue.trim() || '15,000 ج.م',
-      value_growth: valueGrowth.trim() || '+5.0%',
-      crest_url: crestUrl,
-      stadium_image_url: stadiumImageUrl,
-      bio: bio.trim(),
-      rank_order: activeCount + 1
-    });
-    if (out?.club) {
-      if (pendingAlbumUrls.length > 0 || pendingVideos.length > 0) {
-        await Promise.all([
-          ...pendingAlbumUrls.map((mediaUrl) =>
-            apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
-              kind: 'media',
-              club_id: out.club.id,
-              media_type: 'photo',
-              media_url: mediaUrl,
-              title: null
-            })
-          ),
-          ...pendingVideos.map((vid) =>
-            apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
-              kind: 'media',
-              club_id: out.club.id,
-              media_type: 'video',
-              media_url: vid.url,
-              title: vid.title.trim() || null
-            })
-          )
-        ]);
-        setPendingAlbumUrls([]);
-        setPendingVideos([]);
-      }
-      onSaved(out.club, false, out.clubs);
-      notify(`تمت إضافة نادي ${out.club.name_ar} بنجاح`);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -242,61 +259,88 @@ export function ClubEditorView({
   }));
 
   async function handleClubVideosChange(nextVideos: PlayerVideoItem[]) {
-    if (!club) return;
-    const currentById = new Map(videoMedia.map((m) => [m.id, m]));
-    const nextById = new Map(nextVideos.map((v) => [v.id, v]));
+    if (!club || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const currentById = new Map(videoMedia.map((m) => [m.id, m]));
+      const nextById = new Map(nextVideos.map((v) => [v.id, v]));
 
-    const added = nextVideos.filter((v) => !currentById.has(v.id));
-    const removed = videoMedia.filter((m) => !nextById.has(m.id));
+      const added = nextVideos.filter((v) => !currentById.has(v.id));
+      const removed = videoMedia.filter((m) => !nextById.has(m.id));
 
-    for (const item of added) {
-      const out = await apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
-        kind: 'media',
-        club_id: club.id,
-        media_type: 'video',
-        media_url: item.url,
-        title: item.title.trim() || null
-      });
-      if (out?.item) {
-        setMedia((prev) => [...prev, out.item]);
-        notify('تمت إضافة الفيديو لألبوم النادي');
+      for (const item of added) {
+        const out = await apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
+          kind: 'media',
+          club_id: club.id,
+          media_type: 'video',
+          media_url: item.url,
+          title: item.title.trim() || null
+        });
+        if (out?.item) {
+          setMedia((prev) =>
+            prev.some((m) => m.id === out.item.id) ? prev : [...prev, out.item]
+          );
+          notify('تمت إضافة الفيديو لألبوم النادي');
+        }
       }
-    }
 
-    for (const item of removed) {
-      await deleteExtra('media', item.id);
+      for (const item of removed) {
+        await deleteExtra('media', item.id);
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
   async function addExtraMedia() {
-    if (!club || !newMediaUrl) return;
-    const out = await apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
-      kind: 'media',
-      club_id: club.id,
-      media_type: 'photo',
-      media_url: newMediaUrl,
-      title: newMediaTitle.trim() || null
-    });
-    if (out?.item) {
-      setMedia((prev) => [...prev, out.item]);
-      setNewMediaUrl(null);
-      setNewMediaTitle('');
-      notify('تمت إضافة الصورة لألبوم النادي');
+    if (!club || !newMediaUrl || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const out = await apiMutate<{ item: ClubMediaItem }>('/api/admin/club-extras', 'POST', {
+        kind: 'media',
+        club_id: club.id,
+        media_type: 'photo',
+        media_url: newMediaUrl,
+        title: newMediaTitle.trim() || null
+      });
+      if (out?.item) {
+        setMedia((prev) =>
+          prev.some((m) => m.id === out.item.id) ? prev : [...prev, out.item]
+        );
+        setNewMediaUrl(null);
+        setNewMediaTitle('');
+        notify('تمت إضافة الصورة لألبوم النادي');
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
   async function addExtraAchievement() {
-    if (!club || !newAchTitle.trim()) return;
-    const out = await apiMutate<{ item: ClubAchievementItem }>('/api/admin/club-extras', 'POST', {
-      kind: 'achievement',
-      club_id: club.id,
-      title: newAchTitle.trim(),
-      season_year: newAchYear.trim() || '2026'
-    });
-    if (out?.item) {
-      setAchievements((prev) => [...prev, out.item]);
-      setNewAchTitle('');
-      notify('تمت إضافة البطولة');
+    if (!club || !newAchTitle.trim() || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const out = await apiMutate<{ item: ClubAchievementItem }>('/api/admin/club-extras', 'POST', {
+        kind: 'achievement',
+        club_id: club.id,
+        title: newAchTitle.trim(),
+        season_year: newAchYear.trim() || '2026'
+      });
+      if (out?.item) {
+        setAchievements((prev) =>
+          prev.some((a) => a.id === out.item.id) ? prev : [...prev, out.item]
+        );
+        setNewAchTitle('');
+        notify('تمت إضافة البطولة');
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -643,11 +687,21 @@ export function ClubEditorView({
             </button>
             <button
               type="submit"
-              disabled={busy}
-              className="inline-flex items-center gap-1.5 px-6 h-10 rounded-xl bg-[#94CB25] text-black font-black hover:brightness-110 cursor-pointer"
+              disabled={busy || submitting}
+              className="inline-flex items-center gap-1.5 px-6 h-10 rounded-xl bg-[#94CB25] text-black font-black hover:brightness-110 disabled:opacity-50 cursor-pointer"
             >
-              <Check className="w-4 h-4" />
-              <span>{isEdit ? 'حفظ تعديلات النادي' : 'حفظ وإضافة النادي'}</span>
+              {submitting || busy ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Check className="w-4 h-4" />
+              )}
+              <span>
+                {submitting || busy
+                  ? 'جاري الحفظ...'
+                  : isEdit
+                  ? 'حفظ تعديلات النادي'
+                  : 'حفظ وإضافة النادي'}
+              </span>
             </button>
           </div>
         </form>
@@ -673,11 +727,11 @@ export function ClubEditorView({
               />
               <button
                 type="button"
-                disabled={busy || !newMediaUrl}
+                disabled={busy || submitting || !newMediaUrl}
                 onClick={() => void addExtraMedia()}
                 className="w-full sm:w-auto px-4 h-9 rounded-lg bg-[#94CB25] text-black font-black disabled:opacity-40 cursor-pointer"
               >
-                إضافة للألبوم
+                {submitting || busy ? 'جاري الإضافة...' : 'إضافة للألبوم'}
               </button>
             </div>
           </div>
@@ -747,11 +801,11 @@ export function ClubEditorView({
             />
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || submitting}
               onClick={() => void addExtraAchievement()}
-              className="w-full sm:w-auto px-4 h-9 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer"
+              className="w-full sm:w-auto px-4 h-9 rounded-lg bg-[#94CB25] text-black font-black cursor-pointer disabled:opacity-50"
             >
-              إضافة
+              {submitting || busy ? 'جاري الإضافة...' : 'إضافة'}
             </button>
           </div>
 

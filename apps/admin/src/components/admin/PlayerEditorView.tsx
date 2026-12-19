@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   ArrowLeftRight,
   Calculator,
   Check,
+  Loader2,
   Plus,
   Shield,
   Users,
@@ -134,6 +135,16 @@ export function PlayerEditorView({
   const [newClubCity, setNewClubCity] = useState('القاهرة');
   const [newClubStadium, setNewClubStadium] = useState('ملعب FOOT7');
   const [newClubPresident, setNewClubPresident] = useState('مدير الفريق');
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const createdPlayerIdRef = useRef<string | null>(null);
+  const draftSlugRef = useRef(`player-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const quickClubDraftSlugRef = useRef(`club-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+
+  useEffect(() => {
+    createdPlayerIdRef.current = null;
+    draftSlugRef.current = `player-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  }, [player?.id]);
 
   const selectedClub = useMemo(
     () => (isFreeAgent ? null : clubs.find((c) => c.id === clubId) ?? null),
@@ -228,33 +239,43 @@ export function PlayerEditorView({
   }
 
   async function handleQuickCreateClub() {
+    if (submittingRef.current) return;
     const cleanName = newClubName.trim();
     if (cleanName.length < 2) {
       notify('أدخل اسم النادي الجديد (حرفين على الأقل)');
       return;
     }
-    const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'POST', {
-      slug: `club-${Date.now()}`,
-      name_ar: cleanName,
-      name_en: cleanName,
-      city: newClubCity.trim() || 'القاهرة',
-      stadium_name: newClubStadium.trim() || 'ملعب FOOT7',
-      president_name: newClubPresident.trim() || 'رئيس النادي',
-      rank_order: activeClubs.length + 1
-    });
-    if (out?.club) {
-      onClubCreated?.(out.club);
-      setClubId(out.club.id);
-      if (!cityTouched) setCity(out.club.city);
-      if (!isEdit) setShirtNumber(10);
-      setNewClubName('');
-      setShowQuickClub(false);
-      notify(`تم إنشاء "${out.club.name_ar}" وربطه باللاعب`);
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const out = await apiMutate<{ club: Club }>('/api/admin/clubs', 'POST', {
+        slug: quickClubDraftSlugRef.current,
+        name_ar: cleanName,
+        name_en: cleanName,
+        city: newClubCity.trim() || 'القاهرة',
+        stadium_name: newClubStadium.trim() || 'ملعب FOOT7',
+        president_name: newClubPresident.trim() || 'رئيس النادي',
+        rank_order: activeClubs.length + 1
+      });
+      if (out?.club) {
+        quickClubDraftSlugRef.current = `club-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        onClubCreated?.(out.club);
+        setClubId(out.club.id);
+        if (!cityTouched) setCity(out.club.city);
+        if (!isEdit) setShirtNumber(10);
+        setNewClubName('');
+        setShowQuickClub(false);
+        notify(`تم إنشاء "${out.club.name_ar}" وربطه باللاعب`);
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!isFreeAgent && !clubId) {
       notify('اختر نادياً أو أضف اللاعب ضمن سوق الانتقالات');
       return;
@@ -264,76 +285,89 @@ export function PlayerEditorView({
       return;
     }
 
-    const clampedRating = Math.min(10, Math.max(1, Number(matchRating) || 6.0));
-    const safeShirt = Math.min(99, Math.max(1, Number(shirtNumber) || 10));
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const clampedRating = Math.min(10, Math.max(1, Number(matchRating) || 6.0));
+      const safeShirt = Math.min(99, Math.max(1, Number(shirtNumber) || 10));
 
-    let finalPreviousClubs = [...previousClubs];
-    if (isClubTransfer && recordTransferHistory && originalClub) {
-      const alreadyRecorded = finalPreviousClubs.some(
-        (item) =>
-          item.club.trim() === originalClub.name_ar.trim() &&
-          item.period.trim() === (transferPeriod.trim() || '2025 - 2026')
-      );
-      if (!alreadyRecorded) {
-        finalPreviousClubs = [
-          {
-            period: transferPeriod.trim() || '2025 - 2026',
-            club: originalClub.name_ar,
-            en: originalClub.name_en || '',
-            crest: originalClub.crest_url || ''
-          },
-          ...finalPreviousClubs
-        ];
+      let finalPreviousClubs = [...previousClubs];
+      if (isClubTransfer && recordTransferHistory && originalClub) {
+        const alreadyRecorded = finalPreviousClubs.some(
+          (item) =>
+            item.club.trim() === originalClub.name_ar.trim() &&
+            item.period.trim() === (transferPeriod.trim() || '2025 - 2026')
+        );
+        if (!alreadyRecorded) {
+          finalPreviousClubs = [
+            {
+              period: transferPeriod.trim() || '2025 - 2026',
+              club: originalClub.name_ar,
+              en: originalClub.name_en || '',
+              crest: originalClub.crest_url || ''
+            },
+            ...finalPreviousClubs
+          ];
+        }
       }
-    }
 
-    const payload = {
-      ...(isEdit ? { id: player!.id } : { slug: `player-${Date.now()}` }),
-      club_id: isFreeAgent ? null : clubId,
-      is_free_agent: isFreeAgent,
-      contact_phone: contactPhone.trim() || null,
-      name_ar: nameAr.trim(),
-      position_ar: positionAr,
-      pos_code: posCode.trim().toUpperCase() || POSITION_DEFAULTS[positionAr].code,
-      pos_title: posTitle.trim() || POSITION_DEFAULTS[positionAr].title,
-      shirt_number: safeShirt,
-      match_rating: clampedRating,
-      ovr_rating: Math.min(99, Math.max(40, Math.round(clampedRating * 10))),
-      market_value: marketValue.trim() || '5,000 ج.م',
-      goals: Math.max(0, Number(goals) || 0),
-      assists: Math.max(0, Number(assists) || 0),
-      matches_played: Math.max(0, Number(matchesPlayed) || 0),
-      age: age.trim() || '٢٢ سنة',
-      height: height.trim() || '178 سم',
-      country: country.trim() || 'مصر',
-      city: city.trim() || 'القاهرة',
-      preferred_foot: preferredFoot,
-      portrait_url: portraitUrl,
-      video_title: videos[0]?.title ?? null,
-      video_url: videos[0]?.url ?? null,
-      videos,
-      gallery_urls: galleryUrls,
-      bio: bio.trim(),
-      previous_clubs: finalPreviousClubs,
-      is_featured: isFeatured
-    };
+      const targetEditId = isEdit && player ? player.id : createdPlayerIdRef.current;
+      const shouldPatch = Boolean(targetEditId);
 
-    const out = await apiMutate<{ player: Player }>(
-      '/api/admin/players',
-      isEdit ? 'PATCH' : 'POST',
-      payload
-    );
-    if (out?.player) {
-      onSaved(out.player, isEdit);
-      notify(
-        isFreeAgent
-          ? `تم حفظ ${out.player.name_ar} في سوق الانتقالات (متاح للتعاقد)`
-          : isClubTransfer && selectedClub
-          ? `تم نقل ${out.player.name_ar} إلى ${selectedClub.name_ar} وحفظ التعديلات`
-          : isEdit
-          ? `تم حفظ تعديلات ${out.player.name_ar}`
-          : `تمت إضافة اللاعب ${out.player.name_ar}`
+      const payload = {
+        ...(targetEditId ? { id: targetEditId } : { slug: draftSlugRef.current }),
+        club_id: isFreeAgent ? null : clubId,
+        is_free_agent: isFreeAgent,
+        contact_phone: contactPhone.trim() || null,
+        name_ar: nameAr.trim(),
+        position_ar: positionAr,
+        pos_code: posCode.trim().toUpperCase() || POSITION_DEFAULTS[positionAr].code,
+        pos_title: posTitle.trim() || POSITION_DEFAULTS[positionAr].title,
+        shirt_number: safeShirt,
+        match_rating: clampedRating,
+        ovr_rating: Math.min(99, Math.max(40, Math.round(clampedRating * 10))),
+        market_value: marketValue.trim() || '5,000 ج.م',
+        goals: Math.max(0, Number(goals) || 0),
+        assists: Math.max(0, Number(assists) || 0),
+        matches_played: Math.max(0, Number(matchesPlayed) || 0),
+        age: age.trim() || '٢٢ سنة',
+        height: height.trim() || '178 سم',
+        country: country.trim() || 'مصر',
+        city: city.trim() || 'القاهرة',
+        preferred_foot: preferredFoot,
+        portrait_url: portraitUrl,
+        video_title: videos[0]?.title ?? null,
+        video_url: videos[0]?.url ?? null,
+        videos,
+        gallery_urls: galleryUrls,
+        bio: bio.trim(),
+        previous_clubs: finalPreviousClubs,
+        is_featured: isFeatured
+      };
+
+      const out = await apiMutate<{ player: Player }>(
+        '/api/admin/players',
+        shouldPatch ? 'PATCH' : 'POST',
+        payload
       );
+      if (out?.player) {
+        if (!shouldPatch) {
+          createdPlayerIdRef.current = out.player.id;
+        }
+        onSaved(out.player, shouldPatch);
+        notify(
+          isFreeAgent
+            ? `تم حفظ ${out.player.name_ar} في سوق الانتقالات (متاح للتعاقد)`
+            : isClubTransfer && selectedClub
+            ? `تم نقل ${out.player.name_ar} إلى ${selectedClub.name_ar} وحفظ التعديلات`
+            : isEdit
+            ? `تم حفظ تعديلات ${out.player.name_ar}`
+            : `تمت إضافة اللاعب ${out.player.name_ar}`
+        );
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -385,11 +419,21 @@ export function PlayerEditorView({
 
           <button
             type="submit"
-            disabled={busy || (!isFreeAgent && !clubId)}
+            disabled={busy || submitting || (!isFreeAgent && !clubId)}
             className="inline-flex items-center gap-1.5 px-4 h-8 rounded-lg bg-[#94CB25] text-black text-xs font-black hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
           >
-            <Check className="w-3.5 h-3.5" />
-            <span>{isEdit ? 'حفظ التعديلات' : 'إضافة اللاعب'}</span>
+            {submitting || busy ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Check className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {submitting || busy
+                ? 'جاري الحفظ...'
+                : isEdit
+                ? 'حفظ التعديلات'
+                : 'إضافة اللاعب'}
+            </span>
           </button>
         </div>
       </div>
@@ -613,11 +657,11 @@ export function PlayerEditorView({
                 />
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || submitting}
                   onClick={() => void handleQuickCreateClub()}
-                  className="px-4 h-9 rounded-xl bg-[#94CB25] text-black font-black shrink-0 cursor-pointer"
+                  className="px-4 h-9 rounded-xl bg-[#94CB25] text-black font-black shrink-0 cursor-pointer disabled:opacity-50"
                 >
-                  حفظ النادي
+                  {submitting || busy ? 'جاري الحفظ...' : 'حفظ النادي'}
                 </button>
               </div>
             </div>
@@ -975,10 +1019,17 @@ export function PlayerEditorView({
         </button>
         <button
           type="submit"
-          disabled={busy || (!isFreeAgent && !clubId)}
-          className="px-6 h-10 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
+          disabled={busy || submitting || (!isFreeAgent && !clubId)}
+          className="px-6 h-10 rounded-xl bg-[#94CB25] text-black text-xs font-black hover:brightness-110 disabled:opacity-50 transition cursor-pointer inline-flex items-center gap-1.5"
         >
-          {isEdit ? 'حفظ التعديلات' : 'حفظ وإضافة اللاعب'}
+          {submitting || busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+          <span>
+            {submitting || busy
+              ? 'جاري الحفظ...'
+              : isEdit
+              ? 'حفظ التعديلات'
+              : 'حفظ وإضافة اللاعب'}
+          </span>
         </button>
       </div>
     </form>

@@ -167,7 +167,7 @@ export function ClubsTab({
     } else if (isEdit) {
       setClubs((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
     } else {
-      setClubs((prev) => [saved, ...prev]);
+      setClubs((prev) => (prev.some((c) => c.id === saved.id) ? prev.map((c) => (c.id === saved.id ? saved : c)) : [saved, ...prev]));
     }
     if (!isEdit) {
       setActiveView(null);

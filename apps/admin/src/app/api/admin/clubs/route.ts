@@ -72,12 +72,55 @@ export async function POST(request: Request) {
   if (parsed.errorResponse) return parsed.errorResponse;
 
   const db = createServiceSupabaseClient();
+
+  // Prevent duplicate club creation on double-submits or repeated clicks within 10s
+  const recentThreshold = new Date(Date.now() - 10_000).toISOString();
+  const [bySlugRes, recentDupRes] = await Promise.all([
+    db.from('clubs').select('*').eq('slug', parsed.data.slug).maybeSingle(),
+    db
+      .from('clubs')
+      .select('*')
+      .eq('name_ar', parsed.data.name_ar)
+      .eq('city', parsed.data.city)
+      .gte('created_at', recentThreshold)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+  ]);
+
+  const existingDuplicate = (bySlugRes.data ?? recentDupRes.data) as Club | null;
+  if (existingDuplicate) {
+    const allRes = await db.from('clubs').select('*').order('rank_order', { ascending: true });
+    return NextResponse.json({
+      club: existingDuplicate,
+      clubs: (allRes.data ?? []) as Club[],
+      deduplicated: true
+    });
+  }
+
   const resolvedGroupId = parsed.data.group_id ?? (await resolveDefaultLeagueGroupId(db));
   const { data, error } = await db
     .from('clubs')
     .insert({ ...parsed.data, group_id: resolvedGroupId })
     .select('*')
     .single();
+
+  if (error?.code === '23505') {
+    const existingOnRace = await db
+      .from('clubs')
+      .select('*')
+      .eq('slug', parsed.data.slug)
+      .maybeSingle();
+    if (existingOnRace.data) {
+      const allRes = await db.from('clubs').select('*').order('rank_order', { ascending: true });
+      return NextResponse.json({
+        club: existingOnRace.data as Club,
+        clubs: (allRes.data ?? []) as Club[],
+        deduplicated: true
+      });
+    }
+  }
+
   if (error || !data) return dbErrorResponse(error, 'تعذر إضافة النادي');
 
   const recalc = await recalculateLeagueStandings(db, { mode: 'sort' });

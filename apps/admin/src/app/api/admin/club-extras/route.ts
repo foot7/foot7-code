@@ -93,7 +93,47 @@ export async function POST(request: Request) {
   if (parsed.errorResponse) return parsed.errorResponse;
 
   const db = createServiceSupabaseClient();
-  const { kind, ...payload } = parsed.data;
+  const input = parsed.data;
+  const { kind, ...payload } = input;
+
+  // Idempotent guard: do not create duplicate staff / achievement / media rows on repeated Save clicks
+  let existingDup: Record<string, unknown> | null = null;
+  if (input.kind === 'staff') {
+    const res = await db
+      .from('club_staff')
+      .select('*')
+      .eq('club_id', input.club_id)
+      .eq('name', input.name)
+      .eq('role', input.role)
+      .limit(1)
+      .maybeSingle();
+    existingDup = (res.data as Record<string, unknown> | null) ?? null;
+  } else if (input.kind === 'media') {
+    const res = await db
+      .from('club_media')
+      .select('*')
+      .eq('club_id', input.club_id)
+      .eq('media_type', input.media_type)
+      .eq('media_url', input.media_url)
+      .limit(1)
+      .maybeSingle();
+    existingDup = (res.data as Record<string, unknown> | null) ?? null;
+  } else {
+    const res = await db
+      .from('club_achievements')
+      .select('*')
+      .eq('club_id', input.club_id)
+      .eq('title', input.title)
+      .eq('season_year', input.season_year)
+      .limit(1)
+      .maybeSingle();
+    existingDup = (res.data as Record<string, unknown> | null) ?? null;
+  }
+
+  if (existingDup) {
+    return NextResponse.json({ item: existingDup, deduplicated: true });
+  }
+
   const { data, error } = await db
     .from(TABLE_BY_KIND[kind])
     .insert(payload as Record<string, unknown>)

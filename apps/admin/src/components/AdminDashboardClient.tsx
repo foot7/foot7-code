@@ -98,6 +98,9 @@ export default function AdminDashboardClient({
     null
   );
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeRequestsRef = useRef(0);
+  const inFlightMutationsRef = useRef<Set<string>>(new Set());
+  const recentPostCreatesRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => setClubs(initialClubs), [initialClubs]);
   useEffect(() => setPlayers(initialPlayers), [initialPlayers]);
@@ -119,11 +122,53 @@ export default function AdminDashboardClient({
     }, 3400);
   }
 
+  function buildMutationKey(
+    url: string,
+    method: 'POST' | 'PATCH' | 'DELETE',
+    body?: unknown
+  ): string {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return `${method}:${url}:${body ? JSON.stringify(body) : ''}`;
+    }
+    const obj = body as Record<string, unknown>;
+    const normalized =
+      typeof obj.slug === 'string' && /^(club|player|news)-\d+/.test(obj.slug)
+        ? { ...obj, slug: '__draft__' }
+        : obj;
+    return `${method}:${url}:${JSON.stringify(normalized)}`;
+  }
+
   const apiMutate: MutateFn = async <T,>(
     url: string,
     method: 'POST' | 'PATCH' | 'DELETE',
     body?: unknown
   ): Promise<T | null> => {
+    const opKey = buildMutationKey(url, method, body);
+    if (inFlightMutationsRef.current.has(opKey)) {
+      return null;
+    }
+
+    const isEntityCreatePost =
+      method === 'POST' &&
+      (url.startsWith('/api/admin/clubs') && !url.includes('/recalculate') ||
+        url.startsWith('/api/admin/players') ||
+        url.startsWith('/api/admin/news') ||
+        url.startsWith('/api/admin/club-extras') ||
+        url.startsWith('/api/admin/fans'));
+
+    if (isEntityCreatePost) {
+      const now = Date.now();
+      for (const [k, ts] of recentPostCreatesRef.current) {
+        if (now - ts > 6000) recentPostCreatesRef.current.delete(k);
+      }
+      const prevAt = recentPostCreatesRef.current.get(opKey);
+      if (prevAt && now - prevAt <= 6000) {
+        return null;
+      }
+    }
+
+    inFlightMutationsRef.current.add(opKey);
+    activeRequestsRef.current += 1;
     setBusy(true);
     try {
       const res = await fetch(url, {
@@ -140,12 +185,17 @@ export default function AdminDashboardClient({
         notify(data.error || `خطأ في التنفيذ (${res.status})`);
         return null;
       }
+      if (isEntityCreatePost) {
+        recentPostCreatesRef.current.set(opKey, Date.now());
+      }
       return data as T;
     } catch {
       notify('تعذر الاتصال بالخادم');
       return null;
     } finally {
-      setBusy(false);
+      inFlightMutationsRef.current.delete(opKey);
+      activeRequestsRef.current = Math.max(0, activeRequestsRef.current - 1);
+      setBusy(activeRequestsRef.current > 0);
     }
   };
 

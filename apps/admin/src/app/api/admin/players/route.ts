@@ -178,6 +178,32 @@ export async function POST(request: Request) {
   };
 
   const db = createServiceSupabaseClient();
+
+  // Prevent duplicate player creation on double-clicks / concurrent retries within 10s
+  const recentThreshold = new Date(Date.now() - 10_000).toISOString();
+  const recentQuery = db
+    .from('players')
+    .select(PLAYER_SELECT)
+    .eq('name_ar', parsed.data.name_ar)
+    .gte('created_at', recentThreshold)
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  const [bySlugRes, recentDupRes] = await Promise.all([
+    db.from('players').select(PLAYER_SELECT).eq('slug', parsed.data.slug).maybeSingle(),
+    isFreeAgent
+      ? recentQuery.is('club_id', null).maybeSingle()
+      : recentQuery.eq('club_id', parsed.data.club_id as string).maybeSingle()
+  ]);
+
+  const existingDuplicate = bySlugRes.data ?? recentDupRes.data ?? null;
+  if (existingDuplicate) {
+    return NextResponse.json({
+      player: formatPlayerRow(existingDuplicate as unknown as Record<string, unknown>),
+      deduplicated: true
+    });
+  }
+
   if (!isFreeAgent && parsed.data.club_id) {
     const cap = await ensureClubSquadCapacity(db, parsed.data.club_id, [], 1);
     if (!cap.ok) {
@@ -190,6 +216,20 @@ export async function POST(request: Request) {
     .insert(payload)
     .select(PLAYER_SELECT)
     .single();
+
+  if (error?.code === '23505') {
+    const existingOnRace = await db
+      .from('players')
+      .select(PLAYER_SELECT)
+      .eq('slug', parsed.data.slug)
+      .maybeSingle();
+    if (existingOnRace.data) {
+      return NextResponse.json({
+        player: formatPlayerRow(existingOnRace.data as unknown as Record<string, unknown>),
+        deduplicated: true
+      });
+    }
+  }
 
   if (error && error.message.includes('videos')) {
     const { videos: _v, ...withoutVideos } = payload;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Loader2,
@@ -53,6 +53,8 @@ export function ClubStaffTab({ clubs, busy, apiMutate, notify }: ClubStaffTabPro
   const [staffRole, setStaffRole] = useState('مدير فني');
   const [staffAvatarUrl, setStaffAvatarUrl] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ClubStaffItem | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   const selectedClub = useMemo(
     () => leagueClubs.find((c) => c.id === selectedClubId) ?? null,
@@ -112,38 +114,49 @@ export function ClubStaffTab({ clubs, busy, apiMutate, notify }: ClubStaffTabPro
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedClub) return;
+    if (!selectedClub || submittingRef.current) return;
     if (staffName.trim().length < 2 || staffRole.trim().length < 2) {
       notify('يرجى كتابة اسم الإداري والمنصب');
       return;
     }
 
-    if (editingId) {
-      const out = await apiMutate<{ item: ClubStaffItem }>('/api/admin/club-extras', 'PATCH', {
-        id: editingId,
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      if (editingId) {
+        const out = await apiMutate<{ item: ClubStaffItem }>('/api/admin/club-extras', 'PATCH', {
+          id: editingId,
+          name: staffName.trim(),
+          role: staffRole.trim(),
+          avatar_url: staffAvatarUrl
+        });
+        if (out?.item) {
+          setStaffList((prev) => prev.map((x) => (x.id === editingId ? out.item : x)));
+          resetForm();
+          notify('تم حفظ تعديلات الإداري وتحديث التطبيق');
+        }
+        return;
+      }
+
+      const out = await apiMutate<{ item: ClubStaffItem }>('/api/admin/club-extras', 'POST', {
+        kind: 'staff',
+        club_id: selectedClub.id,
         name: staffName.trim(),
         role: staffRole.trim(),
         avatar_url: staffAvatarUrl
       });
       if (out?.item) {
-        setStaffList((prev) => prev.map((x) => (x.id === editingId ? out.item : x)));
+        setStaffList((prev) =>
+          prev.some((x) => x.id === out.item.id)
+            ? prev.map((x) => (x.id === out.item.id ? out.item : x))
+            : [...prev, out.item]
+        );
         resetForm();
-        notify('تم حفظ تعديلات الإداري وتحديث التطبيق');
+        notify(`تمت إضافة "${out.item.name}" إلى إدارة ${selectedClub.name_ar}`);
       }
-      return;
-    }
-
-    const out = await apiMutate<{ item: ClubStaffItem }>('/api/admin/club-extras', 'POST', {
-      kind: 'staff',
-      club_id: selectedClub.id,
-      name: staffName.trim(),
-      role: staffRole.trim(),
-      avatar_url: staffAvatarUrl
-    });
-    if (out?.item) {
-      setStaffList((prev) => [...prev, out.item]);
-      resetForm();
-      notify(`تمت إضافة "${out.item.name}" إلى إدارة ${selectedClub.name_ar}`);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -354,11 +367,17 @@ export function ClubStaffTab({ clubs, busy, apiMutate, notify }: ClubStaffTabPro
         <div className="flex justify-end pt-1">
           <button
             type="submit"
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-[#94CB25] text-black font-black hover:brightness-110 transition cursor-pointer"
+            disabled={busy || submitting}
+            className="inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-[#94CB25] text-black font-black hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{editingId ? 'حفظ التعديلات' : 'إضافة الإداري'}</span>
+            {submitting || busy ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Plus className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {submitting || busy ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إضافة الإداري'}
+            </span>
           </button>
         </div>
       </form>
