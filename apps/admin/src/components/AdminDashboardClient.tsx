@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Database,
   Goal,
+  Info,
   LogOut,
   Menu,
   Newspaper,
@@ -20,8 +21,10 @@ import {
   Users,
   X
 } from 'lucide-react';
+import { DEFAULT_APP_ABOUT_SETTINGS } from '@/lib/about-shared';
 import { canAccessAdminSection, type AdminRole } from '@/lib/roles';
 import type {
+  AppAboutSettings,
   Club,
   FanProfile,
   LeagueStats,
@@ -30,6 +33,7 @@ import type {
   Player
 } from '@/lib/types';
 import { AdminSkeleton } from './admin/AdminSkeleton';
+import { AboutSettingsTab } from './admin/AboutSettingsTab';
 import type { ClubEditorSection } from './admin/ClubEditorView';
 import { ClubPlayersTab } from './admin/ClubPlayersTab';
 import { ClubStaffTab } from './admin/ClubStaffTab';
@@ -50,7 +54,8 @@ export type AdminMainTab =
   | 'standings'
   | 'top_scorers'
   | 'top_assists'
-  | 'fans';
+  | 'fans'
+  | 'about';
 
 interface AdminSessionProp {
   userId: string;
@@ -67,6 +72,7 @@ interface AdminDashboardProps {
   initialNews: NewsArticle[];
   initialStats?: LeagueStats;
   initialFans?: FanProfile[];
+  initialAbout?: AppAboutSettings;
   supabaseReady: boolean;
   redisReady: boolean;
   adminSession: AdminSessionProp | null;
@@ -77,6 +83,7 @@ export default function AdminDashboardClient({
   initialPlayers,
   initialNews,
   initialFans = [],
+  initialAbout = DEFAULT_APP_ABOUT_SETTINGS,
   supabaseReady,
   redisReady,
   adminSession
@@ -89,6 +96,7 @@ export default function AdminDashboardClient({
   const [players, setPlayers] = useState<Player[]>(initialPlayers);
   const [news, setNews] = useState<NewsArticle[]>(initialNews);
   const [fans, setFans] = useState<FanProfile[]>(initialFans);
+  const [about, setAbout] = useState<AppAboutSettings>(initialAbout);
 
   const [toast, setToast] = useState<string>('');
   const [busy, setBusy] = useState(false);
@@ -106,6 +114,7 @@ export default function AdminDashboardClient({
   useEffect(() => setPlayers(initialPlayers), [initialPlayers]);
   useEffect(() => setNews(initialNews), [initialNews]);
   useEffect(() => setFans(initialFans), [initialFans]);
+  useEffect(() => setAbout(initialAbout), [initialAbout]);
 
   useEffect(() => {
     return () => {
@@ -294,6 +303,7 @@ export default function AdminDashboardClient({
   const clubPlayersCount = players.filter((p) => !p.is_free_agent && Boolean(p.club_id)).length;
   const freeAgentsCount = players.filter((p) => p.is_free_agent === true || !p.club_id).length;
   const canManageFans = !adminSession?.role || canAccessAdminSection(adminSession.role, 'fans');
+  const canManageAbout = !adminSession?.role || canAccessAdminSection(adminSession.role, 'about');
 
   const tabs: {
     key: AdminMainTab;
@@ -362,6 +372,16 @@ export default function AdminDashboardClient({
             subtitle: 'حسابات المشجعين المسجلين وإدارتها',
             badge: fans.length,
             icon: <UserCog className="w-4 h-4" />
+          }
+        ]
+      : []),
+    ...(canManageAbout
+      ? [
+          {
+            key: 'about' as const,
+            label: 'عن التطبيق والتواصل',
+            subtitle: 'من نحن وماذا نفعل وواتساب الإدارة',
+            icon: <Info className="w-4 h-4" />
           }
         ]
       : [])
@@ -766,6 +786,17 @@ export default function AdminDashboardClient({
               setFans={setFans}
               clubs={clubs}
               clubNameById={clubNameById}
+              busy={busy}
+              apiMutate={apiMutate}
+              notify={notify}
+            />
+          ) : null}
+
+          {/* 10. عن التطبيق والتواصل */}
+          {activeTab === 'about' && canManageAbout ? (
+            <AboutSettingsTab
+              about={about}
+              setAbout={setAbout}
               busy={busy}
               apiMutate={apiMutate}
               notify={notify}

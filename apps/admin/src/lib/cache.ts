@@ -227,6 +227,7 @@ export async function invalidateAllLeagueCaches(
 ) {
   const keySet = new Set<string>([
     'snap:home',
+    'snap:about',
     'snap:league:default',
     'snap:league:group1',
     'snap:league:group2',

@@ -200,3 +200,13 @@ export interface StaffMember {
   created_at: string;
   last_sign_in_at: string | null;
 }
+
+export interface AppAboutSettings {
+  about_title: string;
+  about_body: string;
+  what_we_do_title: string;
+  what_we_do_body: string;
+  whatsapp_phone: string;
+  whatsapp_label: string;
+  updated_at: string;
+}

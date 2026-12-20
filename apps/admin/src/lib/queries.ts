@@ -8,6 +8,7 @@ import {
   DEMO_STATS
 } from './demo-fallback';
 import type { Club, LeagueGroup, MatchRecord, NewsArticle, Player } from './types';
+import { getAppAboutSettings } from './about-settings';
 import { FREE_AGENT_CLUB_SLUG, formatPlayerRow } from './player-helpers';
 import { computeClubMatchRecord, normalizeStandingsList } from './standings';
 
@@ -138,6 +139,14 @@ export async function fetchHomeSnapshot() {
     source: sourceMode(),
     matches: [],
     news: (data ?? []).map((r) => stripNewsClubJoin(r as Record<string, unknown>))
+  };
+}
+
+export async function fetchAboutSnapshot() {
+  const about = await getAppAboutSettings();
+  return {
+    source: sourceMode(),
+    about
   };
 }
 

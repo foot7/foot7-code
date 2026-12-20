@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import AdminDashboardClient from '@/components/AdminDashboardClient';
+import { getAppAboutSettings } from '@/lib/about-settings';
 import { getAdminSession } from '@/lib/auth';
 import { getRedis } from '@/lib/cache';
 import {
@@ -57,28 +58,30 @@ export default async function AdminHomePage() {
   const service = createServiceSupabaseClient();
   const canManageFans = canAccessAdminSection(adminSession.role, 'fans');
 
-  const [clubsRes, playersRes, matchesRes, newsRes, statsRes, initialFans] = await Promise.all([
-    service.from('clubs').select('*').order('rank_order', { ascending: true }),
-    service
-      .from('players')
-      .select(PLAYER_SELECT)
-      .order('match_rating', { ascending: false })
-      .order('goals', { ascending: false }),
-    service
-      .from('matches')
-      .select(
-        '*, home_club:clubs!home_club_id(id,slug,name_ar,crest_key,crest_url), away_club:clubs!away_club_id(id,slug,name_ar,crest_key,crest_url)'
-      )
-      .order('created_at', { ascending: false })
-      .limit(300),
-    service
-      .from('news')
-      .select('*, club:clubs(name_ar,crest_key)')
-      .order('published_at', { ascending: false })
-      .limit(50),
-    service.from('league_stats').select('*').eq('id', 'default').maybeSingle(),
-    canManageFans ? listMergedFans(service) : Promise.resolve([] as FanProfile[])
-  ]);
+  const [clubsRes, playersRes, matchesRes, newsRes, statsRes, initialFans, initialAbout] =
+    await Promise.all([
+      service.from('clubs').select('*').order('rank_order', { ascending: true }),
+      service
+        .from('players')
+        .select(PLAYER_SELECT)
+        .order('match_rating', { ascending: false })
+        .order('goals', { ascending: false }),
+      service
+        .from('matches')
+        .select(
+          '*, home_club:clubs!home_club_id(id,slug,name_ar,crest_key,crest_url), away_club:clubs!away_club_id(id,slug,name_ar,crest_key,crest_url)'
+        )
+        .order('created_at', { ascending: false })
+        .limit(300),
+      service
+        .from('news')
+        .select('*, club:clubs(name_ar,crest_key)')
+        .order('published_at', { ascending: false })
+        .limit(50),
+      service.from('league_stats').select('*').eq('id', 'default').maybeSingle(),
+      canManageFans ? listMergedFans(service) : Promise.resolve([] as FanProfile[]),
+      getAppAboutSettings()
+    ]);
 
   const initialClubs: Club[] = normalizeStandingsList((clubsRes.data ?? []) as Club[], {
     includeInactive: true
@@ -106,6 +109,7 @@ export default async function AdminHomePage() {
       initialNews={initialNews}
       initialStats={(statsRes.data as LeagueStats | null) ?? DEMO_STATS}
       initialFans={initialFans}
+      initialAbout={initialAbout}
       supabaseReady={supabaseReady}
       redisReady={redisReady}
       adminSession={{

@@ -1,4 +1,5 @@
 import type {
+  AppAboutSettings,
   Club,
   FanUser,
   LeagueStats,
@@ -118,6 +119,9 @@ async function fetchEdgeJson<T>(path: string, externalSignal?: AbortSignal): Pro
 export const foot7Api = {
   getHome: (signal?: AbortSignal) =>
     fetchEdgeJson<{ matches: MatchRecord[]; news: NewsArticle[] }>('/api/v1/home', signal),
+
+  getAbout: (signal?: AbortSignal) =>
+    fetchEdgeJson<{ about: AppAboutSettings }>('/api/v1/about', signal),
 
   getLeagueOverview: (group = 'group1', signal?: AbortSignal) =>
     fetchEdgeJson<{

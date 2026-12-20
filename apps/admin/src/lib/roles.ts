@@ -6,6 +6,7 @@ export type AdminSectionKey =
   | 'players'
   | 'clubs'
   | 'matches'
+  | 'about'
   | 'fans'
   | 'account'
   | 'staff';
@@ -87,7 +88,9 @@ export function canAccessAdminSection(role: AdminRole, section: AdminSectionKey)
   if (section === 'overview' || section === 'account') return true;
   if (section === 'staff') return role === 'super_admin';
   if (section === 'fans') return role === 'super_admin' || role === 'admin';
-  if (section === 'news') return role === 'super_admin' || role === 'admin' || role === 'editor';
+  if (section === 'news' || section === 'about') {
+    return role === 'super_admin' || role === 'admin' || role === 'editor';
+  }
   if (section === 'players' || section === 'clubs') {
     return role === 'super_admin' || role === 'admin' || role === 'editor';
   }

@@ -11,6 +11,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AboutModal } from './src/components/AboutModal';
 import { BottomTabs, type MainTabKey } from './src/components/BottomTabs';
 import { TopHeader } from './src/components/TopHeader';
 import { ApiRequestError, foot7Api, setRealtimeSyncVersion } from './src/lib/api';
@@ -107,6 +108,7 @@ export default function App() {
   const [visitedTabs, setVisitedTabs] = useState<MainTabKey[]>(['home']);
   const [session, setSession] = useState<FanSession | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
+  const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const bootEpochRef = useRef(0);
 
   const sessionUserId = session?.fan.id ?? null;
@@ -220,17 +222,19 @@ export default function App() {
     if (!sessionUserId) return;
     let cancelled = false;
     (async () => {
-      const [cHome, cLeague, cClubs, cPlayers] = await Promise.all([
+      const [cHome, cLeague, cClubs, cPlayers, cAbout] = await Promise.all([
         readCachedQuery('home'),
         readCachedQuery('league:group1'),
         readCachedQuery('clubs:all'),
-        readCachedQuery('players:all')
+        readCachedQuery('players:all'),
+        readCachedQuery('about')
       ]);
       if (cancelled) return;
       if (cHome) queryClient.setQueryData(['home'], cHome, { updatedAt: 0 });
       if (cLeague) queryClient.setQueryData(['league', 'group1'], cLeague, { updatedAt: 0 });
       if (cClubs) queryClient.setQueryData(['clubs', 'all'], cClubs, { updatedAt: 0 });
       if (cPlayers) queryClient.setQueryData(['players', 'all'], cPlayers, { updatedAt: 0 });
+      if (cAbout) queryClient.setQueryData(['about'], cAbout, { updatedAt: 0 });
 
       void Promise.all([
         queryClient.prefetchQuery({
@@ -238,6 +242,14 @@ export default function App() {
           queryFn: async ({ signal }) => {
             const d = await foot7Api.getHome(signal);
             void writeCachedQuery('home', d);
+            return d;
+          }
+        }),
+        queryClient.prefetchQuery({
+          queryKey: ['about'],
+          queryFn: async ({ signal }) => {
+            const d = await foot7Api.getAbout(signal);
+            void writeCachedQuery('about', d);
             return d;
           }
         }),
@@ -278,6 +290,7 @@ export default function App() {
   const invalidateAllLeagueData = useCallback(() => {
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ['home'] }),
+      queryClient.invalidateQueries({ queryKey: ['about'] }),
       queryClient.invalidateQueries({ queryKey: ['league'] }),
       queryClient.invalidateQueries({ queryKey: ['clubs'] }),
       queryClient.invalidateQueries({ queryKey: ['club'] }),
@@ -382,7 +395,11 @@ export default function App() {
             <FanAuthScreen onAuthenticated={handleAuthenticated} />
           ) : (
             <View style={styles.root}>
-              <TopHeader showBack={!isTabRoute} onBack={goBack} />
+              <TopHeader
+                showBack={!isTabRoute}
+                onBack={goBack}
+                onOpenAbout={() => setAboutModalOpen(true)}
+              />
 
               <View style={styles.content}>
                 {visitedTabs.includes('home') ? (
@@ -454,6 +471,10 @@ export default function App() {
               </View>
 
               <BottomTabs activeTab={activeBottomTab} onSelect={switchTab} />
+              <AboutModal
+                visible={aboutModalOpen}
+                onClose={() => setAboutModalOpen(false)}
+              />
             </View>
           )}
         </SafeAreaView>
