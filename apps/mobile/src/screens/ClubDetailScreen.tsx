@@ -253,6 +253,18 @@ export function ClubDetailScreen({
             <EmptyState message="لا توجد صور مضافة لهذا النادي بعد" />
           ) : (
             <>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => setLightboxOpen(true)}
+                style={styles.albumPreviewWrap}
+              >
+                <Image
+                  source={albumImgs[safeAlbumIdx]}
+                  style={[styles.albumPreview, { height: scale(165) }]}
+                  resizeMode="cover"
+                  fadeDuration={120}
+                />
+              </TouchableOpacity>
               {albumImgs.length > 1 ? (
                 <ScrollView
                   horizontal
@@ -271,18 +283,6 @@ export function ClubDetailScreen({
                   ))}
                 </ScrollView>
               ) : null}
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={() => setLightboxOpen(true)}
-                style={styles.albumPreviewWrap}
-              >
-                <Image
-                  source={albumImgs[safeAlbumIdx]}
-                  style={[styles.albumPreview, { height: scale(165) }]}
-                  resizeMode="cover"
-                  fadeDuration={120}
-                />
-              </TouchableOpacity>
             </>
           )}
 

@@ -1,15 +1,21 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
+  Animated,
+  Easing,
+  I18nManager,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
   useWindowDimensions
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { foot7Api, isSafeExternalHttpUrl } from '../lib/api';
@@ -32,6 +38,7 @@ const FALLBACK_ABOUT: AppAboutSettings = {
   updated_at: ''
 };
 
+/** Slide-over side bar drawer displaying configurable About & What We Do sections + Management WhatsApp. */
 export function AboutModal({
   visible,
   onClose
@@ -39,7 +46,14 @@ export function AboutModal({
   visible: boolean;
   onClose: () => void;
 }) {
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const drawerWidth = Math.min(Math.round(width * 0.84), 340);
+  const closedOffset = I18nManager.isRTL ? -drawerWidth : drawerWidth;
+
+  const slideX = useRef(new Animated.Value(closedOffset)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const closingRef = useRef(false);
 
   const { data } = useQuery({
     queryKey: ['about'],
@@ -52,6 +66,49 @@ export function AboutModal({
     staleTime: 30_000
   });
 
+  useEffect(() => {
+    if (!visible) return;
+    closingRef.current = false;
+    slideX.setValue(closedOffset);
+    backdropOpacity.setValue(0);
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 1,
+        duration: 210,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true
+      }),
+      Animated.timing(slideX, {
+        toValue: 0,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      })
+    ]).start();
+  }, [visible, closedOffset, slideX, backdropOpacity]);
+
+  const handleClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 160,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true
+      }),
+      Animated.timing(slideX, {
+        toValue: closedOffset,
+        duration: 190,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true
+      })
+    ]).start(() => {
+      closingRef.current = false;
+      onClose();
+    });
+  }, [backdropOpacity, slideX, closedOffset, onClose]);
+
   if (!visible) return null;
 
   const about = data?.about ?? FALLBACK_ABOUT;
@@ -59,27 +116,42 @@ export function AboutModal({
     about.whatsapp_phone,
     'مرحباً إدارة دوري FOOT7، أرغب في التواصل والاستفسار من خلال التطبيق.'
   );
-  const cardWidth = Math.min(width - 28, 520);
-  const maxBodyHeight = Math.round(height * 0.62);
+
+  const topSafePad = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 8 : 18
+  );
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType="none"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View style={styles.overlayRoot}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.backdropTint, { opacity: backdropOpacity }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
+        </Animated.View>
 
-        <View style={[styles.card, { width: cardWidth }]}>
+        <Animated.View
+          style={[
+            styles.drawerPanel,
+            {
+              width: drawerWidth,
+              paddingTop: topSafePad,
+              paddingBottom: Math.max(insets.bottom, 16),
+              transform: [{ translateX: slideX }]
+            }
+          ]}
+        >
           <HeroSpotlightBackdrop />
 
-          {/* Modal Header */}
+          {/* Drawer Brand Header */}
           <View style={styles.headerRow}>
             <View style={styles.brandGroup}>
-              <Foot7LogoBadge size={34} />
+              <Foot7LogoBadge size={36} />
               <View>
                 <Text style={styles.brandTitle}>FOOT7</Text>
                 <Text style={styles.brandSub}>عن المنصة والإدارة</Text>
@@ -88,9 +160,9 @@ export function AboutModal({
 
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={onClose}
+              onPress={handleClose}
               hitSlop={10}
-              accessibilityLabel="إغلاق"
+              accessibilityLabel="إغلاق القائمة الجانبية"
               style={styles.closeBtn}
             >
               <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
@@ -104,12 +176,14 @@ export function AboutModal({
             </TouchableOpacity>
           </View>
 
+          {/* Scrollable About & What We Do Content */}
           <ScrollView
-            style={{ maxHeight: maxBodyHeight }}
+            style={styles.scrollArea}
             contentContainerStyle={styles.scrollBody}
             showsVerticalScrollIndicator={false}
           >
-            {/* Who We Are */}
+            <Text style={styles.groupTag}>ABOUT • عن التطبيق</Text>
+
             <View style={styles.sectionCard}>
               <View style={styles.sectionHead}>
                 <View style={styles.accentBar} />
@@ -122,7 +196,6 @@ export function AboutModal({
               </Text>
             </View>
 
-            {/* What We Do */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionHead}>
                 <View style={styles.accentBar} />
@@ -134,8 +207,11 @@ export function AboutModal({
                 {about.what_we_do_body || FALLBACK_ABOUT.what_we_do_body}
               </Text>
             </View>
+          </ScrollView>
 
-            {/* Management WhatsApp */}
+          {/* Pinned Bottom Contact Section */}
+          <View style={styles.footerWrap}>
+            <Text style={styles.groupTag}>التواصل المباشر</Text>
             {waUrl && isSafeExternalHttpUrl(waUrl) ? (
               <TouchableOpacity
                 activeOpacity={0.82}
@@ -144,8 +220,8 @@ export function AboutModal({
                   void Linking.openURL(waUrl).catch(() => {});
                 }}
               >
-                <WhatsAppSvg size={18} color="#4ade80" />
-                <Text style={styles.whatsappText}>
+                <WhatsAppSvg size={19} color="#4ade80" />
+                <Text style={styles.whatsappText} numberOfLines={1}>
                   {about.whatsapp_label || FALLBACK_ABOUT.whatsapp_label}
                 </Text>
               </TouchableOpacity>
@@ -156,43 +232,45 @@ export function AboutModal({
                 </Text>
               </View>
             )}
-          </ScrollView>
-        </View>
+            <Text style={styles.versionNote}>FOOT7 League Official</Text>
+          </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  overlayRoot: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.82)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14
+    alignItems: 'flex-end'
   },
-  card: {
+  backdropTint: {
+    backgroundColor: 'rgba(0, 0, 0, 0.76)'
+  },
+  drawerPanel: {
+    flex: 1,
+    height: '100%',
     position: 'relative',
     overflow: 'hidden',
-    backgroundColor: '#090c09',
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    padding: 16,
+    backgroundColor: '#070907',
+    borderStartWidth: 1,
+    borderStartColor: 'rgba(255, 255, 255, 0.12)',
+    paddingHorizontal: 16,
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.65,
-    shadowRadius: 26,
-    elevation: 16
+    shadowOffset: { width: 4, height: 0 },
+    shadowOpacity: 0.7,
+    shadowRadius: 24,
+    elevation: 20
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: 12,
+    paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderSubtle,
-    marginBottom: 12
+    marginBottom: 14
   },
   brandGroup: {
     flexDirection: 'row',
@@ -200,7 +278,7 @@ const styles = StyleSheet.create({
     gap: 10
   },
   brandTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '900',
     color: COLORS.textMain
   },
@@ -220,9 +298,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
+  scrollArea: {
+    flex: 1
+  },
   scrollBody: {
     gap: 10,
-    paddingBottom: 2
+    paddingBottom: 14
+  },
+  groupTag: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: COLORS.textMuted,
+    letterSpacing: 0.5,
+    marginBottom: 2
   },
   sectionCard: {
     backgroundColor: COLORS.bgSurface2,
@@ -254,23 +342,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#d1d5db'
   },
+  footerWrap: {
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
+    gap: 8
+  },
   whatsappBtn: {
     height: 48,
-    marginTop: 2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
-    backgroundColor: 'rgba(37, 211, 102, 0.1)',
+    backgroundColor: 'rgba(37, 211, 102, 0.11)',
     borderWidth: 1,
-    borderColor: 'rgba(74, 222, 128, 0.34)',
+    borderColor: 'rgba(74, 222, 128, 0.36)',
     borderRadius: 14,
-    paddingHorizontal: 16
+    paddingHorizontal: 14
   },
   whatsappText: {
     fontSize: 13.5,
     fontWeight: '800',
-    color: '#e5e7eb'
+    color: '#e5e7eb',
+    flexShrink: 1
   },
   whatsappDisabledBox: {
     backgroundColor: COLORS.bgSurface2,
@@ -285,5 +379,12 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '700',
     color: COLORS.textSecondary
+  },
+  versionNote: {
+    textAlign: 'center',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+    marginTop: 2
   }
 });
