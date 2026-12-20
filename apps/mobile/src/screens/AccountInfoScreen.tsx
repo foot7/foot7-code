@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   Linking,
   ScrollView,
@@ -8,7 +8,7 @@ import {
   View
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { InfoCircleIcon, LayersIcon, WhatsAppSvg } from '../components/SvgIcons';
+import { LayersIcon, WhatsAppSvg } from '../components/SvgIcons';
 import { buildRefreshControl, Foot7LogoBadge } from '../components/UiPrimitives';
 import { foot7Api, isSafeExternalHttpUrl } from '../lib/api';
 import { writeCachedQuery } from '../lib/cacheSnapshot';
@@ -31,17 +31,13 @@ const FALLBACK_ABOUT: AppAboutSettings = {
   updated_at: ''
 };
 
+/** Standalone sub-page inside Personal Account rendering only the selected section. */
 export function AccountInfoScreen({
   initialSection = 'about'
 }: {
   initialSection?: AccountInfoSectionKey;
 }) {
   const { gutter, contentWidth, isTablet } = useResponsive();
-  const [activeTab, setActiveTab] = useState<AccountInfoSectionKey>(initialSection);
-
-  useEffect(() => {
-    setActiveTab(initialSection);
-  }, [initialSection]);
 
   const { data, isFetching, refetch } = useQuery({
     queryKey: ['about'],
@@ -75,12 +71,6 @@ export function AccountInfoScreen({
   );
   const formattedPhone = normalizeWhatsAppDigits(about.whatsapp_phone);
 
-  const tabs: { key: AccountInfoSectionKey; label: string }[] = [
-    { key: 'about', label: aboutTitle },
-    { key: 'what_we_do', label: whatTitle },
-    { key: 'contact', label: 'تواصل واتساب' }
-  ];
-
   return (
     <ScrollView
       style={styles.screen}
@@ -93,55 +83,27 @@ export function AccountInfoScreen({
         void refetch();
       })}
     >
-      {/* Sleek Segmented Switcher */}
-      <View style={styles.segmentWrap}>
-        {tabs.map((t) => {
-          const active = activeTab === t.key;
-          return (
-            <TouchableOpacity
-              key={t.key}
-              activeOpacity={0.8}
-              style={[styles.segmentBtn, active && styles.segmentBtnActive]}
-              onPress={() => setActiveTab(t.key)}
-            >
-              <Text
-                style={[styles.segmentText, active && styles.segmentTextActive]}
-                numberOfLines={1}
-              >
-                {t.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Clean Single-Card Page Content */}
-      {activeTab === 'about' ? (
+      {initialSection === 'about' ? (
         <View style={styles.card}>
-          <View style={styles.cardTopRow}>
-            <Foot7LogoBadge size={38} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.cardTitle}>{aboutTitle}</Text>
-              <Text style={styles.cardSub}>FOOT7 League • مصر</Text>
-            </View>
-            <View style={styles.softIconBox}>
-              <InfoCircleIcon size={18} color={COLORS.lime} />
-            </View>
+          <View style={styles.heroCenter}>
+            <Foot7LogoBadge size={54} />
+            <Text style={styles.pageTitle}>{aboutTitle}</Text>
+            <Text style={styles.pageSubtitle}>منصة FOOT7 • مصر</Text>
           </View>
           <View style={styles.divider} />
           <Text style={styles.bodyText}>{aboutBody}</Text>
         </View>
       ) : null}
 
-      {activeTab === 'what_we_do' ? (
+      {initialSection === 'what_we_do' ? (
         <View style={styles.card}>
-          <View style={styles.cardTopRow}>
-            <View style={styles.softIconBox}>
-              <LayersIcon size={18} color={COLORS.lime} />
+          <View style={styles.rowHeader}>
+            <View style={styles.softIconCircle}>
+              <LayersIcon size={20} color={COLORS.lime} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.cardTitle}>{whatTitle}</Text>
-              <Text style={styles.cardSub}>خدمات منصة FOOT7</Text>
+              <Text style={styles.rowTitle}>{whatTitle}</Text>
+              <Text style={styles.pageSubtitle}>ما تقدمه منصة FOOT7</Text>
             </View>
           </View>
           <View style={styles.divider} />
@@ -165,25 +127,21 @@ export function AccountInfoScreen({
         </View>
       ) : null}
 
-      {activeTab === 'contact' ? (
+      {initialSection === 'contact' ? (
         <View style={styles.card}>
-          <View style={styles.cardTopRow}>
-            <View style={[styles.softIconBox, styles.waIconBox]}>
-              <WhatsAppSvg size={18} color="#4ade80" />
+          <View style={styles.heroCenter}>
+            <View style={styles.waHeroCircle}>
+              <WhatsAppSvg size={26} color="#4ade80" />
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.cardTitle}>تواصل مع الإدارة</Text>
-              <Text style={styles.cardSub}>الرد المباشر عبر واتساب</Text>
-            </View>
+            <Text style={styles.pageTitle}>تواصل مع الإدارة</Text>
+            <Text style={styles.contactLead}>
+              للاستفسار عن المشاركة في الدوري أو الأندية أو سوق الانتقالات
+            </Text>
           </View>
-          <View style={styles.divider} />
-          <Text style={styles.bodyText}>
-            للاستفسار عن المشاركة في الدوري أو الأندية أو سوق الانتقالات، تواصل مع فريق الإدارة مباشرة.
-          </Text>
 
           {formattedPhone ? (
             <View style={styles.phoneRow}>
-              <Text style={styles.phoneLabel}>الرقم الرسمي</Text>
+              <Text style={styles.phoneLabel}>رقم واتساب الإدارة</Text>
               <Text style={styles.phoneNumber}>+{formattedPhone}</Text>
             </View>
           ) : null}
@@ -196,7 +154,7 @@ export function AccountInfoScreen({
                 void Linking.openURL(waUrl).catch(() => {});
               }}
             >
-              <WhatsAppSvg size={18} color="#4ade80" />
+              <WhatsAppSvg size={19} color="#4ade80" />
               <Text style={styles.whatsappText}>{waLabel}</Text>
             </TouchableOpacity>
           ) : (
@@ -214,111 +172,106 @@ export function AccountInfoScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bgApp },
-  scrollContent: { paddingVertical: 16, gap: 14 },
-  segmentWrap: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.bgSurface,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-    borderRadius: 14,
-    padding: 4,
-    gap: 4
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  segmentBtnActive: {
-    backgroundColor: '#141a13',
-    borderWidth: 1,
-    borderColor: 'rgba(148, 203, 37, 0.35)'
-  },
-  segmentText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.textSecondary
-  },
-  segmentTextActive: {
-    color: COLORS.lime,
-    fontWeight: '800'
-  },
+  scrollContent: { paddingVertical: 20, gap: 14 },
   card: {
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-    borderRadius: 18,
-    padding: 16,
-    gap: 14
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    borderRadius: 20,
+    padding: 20,
+    gap: 16
   },
-  cardTopRow: {
+  heroCenter: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4
+  },
+  pageTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.textMain,
+    textAlign: 'center'
+  },
+  pageSubtitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textMuted
+  },
+  rowHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12
   },
-  softIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
+  softIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     backgroundColor: 'rgba(148, 203, 37, 0.1)',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  waIconBox: {
-    backgroundColor: 'rgba(37, 211, 102, 0.1)'
-  },
-  cardTitle: {
-    fontSize: 15.5,
+  rowTitle: {
+    fontSize: 16.5,
     fontWeight: '800',
     color: COLORS.textMain
   },
-  cardSub: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: COLORS.textSecondary
+  waHeroCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(37, 211, 102, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(74, 222, 128, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2
+  },
+  contactLead: {
+    fontSize: 13,
+    lineHeight: 20,
+    fontWeight: '500',
+    color: COLORS.textSecondary,
+    textAlign: 'center'
   },
   divider: {
     height: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.06)'
   },
   bodyText: {
-    fontSize: 13.5,
-    lineHeight: 23,
+    fontSize: 14,
+    lineHeight: 25,
     fontWeight: '500',
-    color: '#d1d5db'
+    color: '#e5e7eb'
   },
   bulletList: { gap: 0 },
   bulletRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    paddingVertical: 10
+    gap: 12,
+    paddingVertical: 12
   },
   bulletDivider: {
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.05)'
   },
   bulletNum: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    backgroundColor: 'rgba(148, 203, 37, 0.12)',
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    backgroundColor: 'rgba(148, 203, 37, 0.11)',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2
   },
   bulletNumText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '800',
     color: COLORS.lime
   },
   bulletText: {
     flex: 1,
     fontSize: 13.5,
-    lineHeight: 22,
+    lineHeight: 23,
     fontWeight: '500',
     color: '#e5e7eb'
   },
@@ -327,50 +280,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: COLORS.bgSurface2,
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 11
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12
   },
   phoneLabel: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
     color: COLORS.textSecondary
   },
   phoneNumber: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
     color: COLORS.lime,
     writingDirection: 'ltr'
   },
   whatsappBtn: {
-    height: 48,
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
-    backgroundColor: 'rgba(37, 211, 102, 0.11)',
+    backgroundColor: 'rgba(37, 211, 102, 0.12)',
     borderWidth: 1,
     borderColor: 'rgba(74, 222, 128, 0.34)',
     borderRadius: 14,
     paddingHorizontal: 16
   },
   whatsappText: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#e5e7eb'
+    color: '#f3f4f6'
   },
   whatsappDisabledBox: {
     backgroundColor: COLORS.bgSurface2,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
     borderRadius: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
     paddingHorizontal: 14,
     alignItems: 'center'
   },
   whatsappDisabledText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
-    color: COLORS.textSecondary
+    color: COLORS.textSecondary,
+    textAlign: 'center'
   }
 });

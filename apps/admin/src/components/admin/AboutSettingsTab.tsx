@@ -259,43 +259,16 @@ export function AboutSettingsTab({
         </button>
       </form>
 
-      {/* Live Account Tabs Preview */}
+      {/* Live Account Standalone Pages Preview */}
       <div className="xl:col-span-5 rounded-2xl bg-[#0b0d0b] border border-white/[0.08] p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-black text-white">معاينة حية داخل التطبيق</span>
+          <span className="text-xs font-black text-white">معاينة الصفحات داخل التطبيق</span>
           <span className="px-2 py-0.5 rounded-full bg-[#94CB25]/15 border border-[#94CB25]/30 text-[10px] font-bold text-[#94CB25]">
             الحساب الشخصي
           </span>
         </div>
 
-        {/* Simulated Account Sub-Tabs Bar */}
-        <div className="rounded-xl bg-[#060806] border border-white/[0.1] grid grid-cols-3 text-center text-[11px] font-black overflow-hidden">
-          <span className="py-2.5 text-[#94CB25] border-b-2 border-[#94CB25] truncate px-1">
-            {aboutTitle.trim() || DEFAULT_APP_ABOUT_SETTINGS.about_title}
-          </span>
-          <span className="py-2.5 text-[#a1a8b0] truncate px-1">
-            {whatWeDoTitle.trim() || DEFAULT_APP_ABOUT_SETTINGS.what_we_do_title}
-          </span>
-          <span className="py-2.5 text-[#a1a8b0] truncate px-1">تواصل واتساب</span>
-        </div>
-
-        {/* Simulated Floating Modal Card */}
         <div className="rounded-2xl bg-[#090c09] border border-white/[0.1] p-4 space-y-3 shadow-2xl">
-          <div className="flex items-center justify-between border-b border-white/[0.07] pb-3">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-black border border-[#94CB25]/40 flex items-center justify-center overflow-hidden">
-                <img src="/logo-dark-mark.png" alt="" className="w-6 h-3 object-contain" />
-              </div>
-              <div>
-                <div className="text-xs font-black text-white">FOOT7</div>
-                <div className="text-[10px] text-[#94CB25] font-bold">عن المنصة والإدارة</div>
-              </div>
-            </div>
-            <span className="w-7 h-7 rounded-full bg-white/[0.05] text-[#a1a8b0] text-xs font-bold flex items-center justify-center">
-              ✕
-            </span>
-          </div>
-
           <div className="rounded-xl bg-[#121512] border border-white/[0.07] p-3 space-y-1.5">
             <div className="flex items-center gap-2">
               <span className="w-1 h-3.5 rounded-full bg-[#94CB25]" />
