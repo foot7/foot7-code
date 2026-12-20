@@ -105,9 +105,9 @@ export function AboutSettingsTab({
               !
             </span>
             <div>
-              <h2 className="text-sm font-black text-white">إعدادات نافذة «من نحن» والتواصل</h2>
+              <h2 className="text-sm font-black text-white">إعدادات «من نحن» والتواصل</h2>
               <p className="text-[11px] text-[#a1a8b0]">
-                تظهر مباشرة عند الضغط على علامة التعجب (!) بجانب الشعار في أعلى التطبيق
+                تظهر في تابات وصفحات الحساب الشخصي داخل التطبيق (من نحن • ماذا نقدم • تواصل واتساب)
               </p>
             </div>
           </div>
@@ -259,29 +259,24 @@ export function AboutSettingsTab({
         </button>
       </form>
 
-      {/* Live App Modal Preview */}
+      {/* Live Account Tabs Preview */}
       <div className="xl:col-span-5 rounded-2xl bg-[#0b0d0b] border border-white/[0.08] p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-black text-white">معاينة حية داخل التطبيق</span>
           <span className="px-2 py-0.5 rounded-full bg-[#94CB25]/15 border border-[#94CB25]/30 text-[10px] font-bold text-[#94CB25]">
-            نافذة الهيدر (!)
+            الحساب الشخصي
           </span>
         </div>
 
-        {/* Simulated Top Header Bar */}
-        <div className="rounded-xl bg-black border border-white/[0.1] px-3 py-2.5 flex items-center justify-between">
-          <span className="w-8 h-8" />
-          <img
-            src="/logo-dark-mark.png"
-            alt="FOOT7"
-            className="h-5 w-auto object-contain"
-          />
-          <span
-            aria-hidden="true"
-            className="w-8 h-8 rounded-full bg-[#121512] border border-[#94CB25]/45 text-[#94CB25] font-black text-sm flex items-center justify-center"
-          >
-            !
+        {/* Simulated Account Sub-Tabs Bar */}
+        <div className="rounded-xl bg-[#060806] border border-white/[0.1] grid grid-cols-3 text-center text-[11px] font-black overflow-hidden">
+          <span className="py-2.5 text-[#94CB25] border-b-2 border-[#94CB25] truncate px-1">
+            {aboutTitle.trim() || DEFAULT_APP_ABOUT_SETTINGS.about_title}
           </span>
+          <span className="py-2.5 text-[#a1a8b0] truncate px-1">
+            {whatWeDoTitle.trim() || DEFAULT_APP_ABOUT_SETTINGS.what_we_do_title}
+          </span>
+          <span className="py-2.5 text-[#a1a8b0] truncate px-1">تواصل واتساب</span>
         </div>
 
         {/* Simulated Floating Modal Card */}

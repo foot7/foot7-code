@@ -3,18 +3,16 @@ import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { BUNDLED_ASSETS } from '../lib/media';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../theme/responsive';
-import { ChevronBackIcon, ExclamationIcon } from './SvgIcons';
+import { ChevronBackIcon } from './SvgIcons';
 
 interface TopHeaderProps {
   showBack?: boolean;
   onBack?: () => void;
-  onOpenAbout?: () => void;
 }
 
 export const TopHeader = React.memo(function TopHeader({
   showBack,
-  onBack,
-  onOpenAbout
+  onBack
 }: TopHeaderProps) {
   const { gutter, scale, contentWidth, isTablet } = useResponsive();
 
@@ -49,19 +47,7 @@ export const TopHeader = React.memo(function TopHeader({
           />
         </View>
 
-        <View style={styles.slot}>
-          {onOpenAbout ? (
-            <TouchableOpacity
-              activeOpacity={0.75}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={[styles.iconBtn, styles.aboutBtn]}
-              onPress={onOpenAbout}
-              accessibilityLabel="من نحن والتواصل مع الإدارة"
-            >
-              <ExclamationIcon size={17} color={COLORS.lime} />
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        <View style={styles.slot} />
       </View>
     </View>
   );
@@ -98,9 +84,5 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center'
-  },
-  aboutBtn: {
-    borderColor: 'rgba(148, 203, 37, 0.36)',
-    backgroundColor: 'rgba(148, 203, 37, 0.08)'
   }
 });

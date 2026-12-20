@@ -11,7 +11,6 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { AboutModal } from './src/components/AboutModal';
 import { BottomTabs, type MainTabKey } from './src/components/BottomTabs';
 import { TopHeader } from './src/components/TopHeader';
 import { ApiRequestError, foot7Api, setRealtimeSyncVersion } from './src/lib/api';
@@ -22,6 +21,7 @@ import {
   writeFanSession
 } from './src/lib/fanSession';
 import { mobileRealtimeClient } from './src/lib/supabase';
+import { AccountInfoScreen, type AccountInfoSectionKey } from './src/screens/AccountInfoScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
 import { ClubDetailScreen } from './src/screens/ClubDetailScreen';
 import { ClubsScreen } from './src/screens/ClubsScreen';
@@ -57,7 +57,8 @@ type Route =
   | { name: 'tab'; tab: MainTabKey }
   | { name: 'news'; article: NewsArticle }
   | { name: 'club'; clubId: string }
-  | { name: 'player'; playerId: string };
+  | { name: 'player'; playerId: string }
+  | { name: 'account_info'; section: AccountInfoSectionKey };
 
 /** Keeps tab state mounted while playing a crisp 60fps native fade + rise on focus. */
 function AnimatedTabPane({
@@ -108,7 +109,6 @@ export default function App() {
   const [visitedTabs, setVisitedTabs] = useState<MainTabKey[]>(['home']);
   const [session, setSession] = useState<FanSession | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
-  const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const bootEpochRef = useRef(0);
 
   const sessionUserId = session?.fan.id ?? null;
@@ -375,6 +375,8 @@ export default function App() {
       ? 'clubs'
       : current.name === 'player'
       ? 'players'
+      : current.name === 'account_info'
+      ? 'account'
       : 'home';
 
   const isTabRoute = current.name === 'tab';
@@ -395,11 +397,7 @@ export default function App() {
             <FanAuthScreen onAuthenticated={handleAuthenticated} />
           ) : (
             <View style={styles.root}>
-              <TopHeader
-                showBack={!isTabRoute}
-                onBack={goBack}
-                onOpenAbout={() => setAboutModalOpen(true)}
-              />
+              <TopHeader showBack={!isTabRoute} onBack={goBack} />
 
               <View style={styles.content}>
                 {visitedTabs.includes('home') ? (
@@ -438,6 +436,7 @@ export default function App() {
                     <AccountScreen
                       fan={session.fan}
                       onOpenClub={(clubId) => pushRoute({ name: 'club', clubId })}
+                      onOpenInfoSection={(section) => pushRoute({ name: 'account_info', section })}
                       onLogout={() => {
                         void handleLogout();
                       }}
@@ -468,13 +467,15 @@ export default function App() {
                     <PlayerDetailScreen playerId={current.playerId} />
                   </View>
                 ) : null}
+
+                {current.name === 'account_info' ? (
+                  <View style={styles.tabPane}>
+                    <AccountInfoScreen initialSection={current.section} />
+                  </View>
+                ) : null}
               </View>
 
               <BottomTabs activeTab={activeBottomTab} onSelect={switchTab} />
-              <AboutModal
-                visible={aboutModalOpen}
-                onClose={() => setAboutModalOpen(false)}
-              />
             </View>
           )}
         </SafeAreaView>
