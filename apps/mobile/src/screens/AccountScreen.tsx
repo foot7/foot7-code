@@ -12,12 +12,11 @@ import { AccountFavClubSkeleton } from '../components/SkeletonLoaders';
 import {
   ChevronLeftIcon,
   CrestEmblemSvg,
-  ExclamationIcon,
-  StarIcon,
-  VerifiedCheckSvg,
+  InfoCircleIcon,
+  LayersIcon,
+  LogOutIcon,
   WhatsAppSvg
 } from '../components/SvgIcons';
-import { InlineSectionHead } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
 import { BUNDLED_ASSETS } from '../lib/media';
 import { COLORS } from '../theme/colors';
@@ -58,26 +57,22 @@ export function AccountScreen({
   const infoTabs: {
     key: AccountInfoSectionKey;
     title: string;
-    subtitle: string;
     isWhatsApp?: boolean;
     icon: React.ReactNode;
   }[] = [
     {
       key: 'about',
       title: about?.about_title || 'من نحن',
-      subtitle: 'تعرف على منصة FOOT7 الرسمية',
-      icon: <ExclamationIcon size={17} color={COLORS.lime} />
+      icon: <InfoCircleIcon size={18} color={COLORS.lime} />
     },
     {
       key: 'what_we_do',
       title: about?.what_we_do_title || 'ماذا نقدم',
-      subtitle: 'أخبار الدوري، الترتيب، والانتقالات',
-      icon: <StarIcon size={16} color={COLORS.lime} />
+      icon: <LayersIcon size={18} color={COLORS.lime} />
     },
     {
       key: 'contact',
       title: 'تواصل واتساب مع الإدارة',
-      subtitle: 'الدعم المباشر واستفسارات الدوري',
       isWhatsApp: true,
       icon: <WhatsAppSvg size={17} color="#4ade80" />
     }
@@ -92,69 +87,74 @@ export function AccountScreen({
         isTablet && { width: contentWidth, alignSelf: 'center' }
       ]}
     >
-      <View style={styles.cardCenter}>
+      {/* Clean Minimalist User Header */}
+      <View style={styles.profileCard}>
         <Image source={BUNDLED_ASSETS.userAvatar} style={styles.avatar} />
-        <View style={styles.inlineRow}>
-          <Text style={styles.title}>{fan.full_name}</Text>
-          <VerifiedCheckSvg size={15} />
+        <View style={styles.profileText}>
+          <Text style={styles.userName} numberOfLines={1}>
+            {fan.full_name}
+          </Text>
+          <Text style={styles.userEmail} numberOfLines={1}>
+            {fan.email}
+          </Text>
         </View>
-        <Text style={styles.rolePill}>مشجع • Fan</Text>
-        <Text style={styles.sub}>{fan.email}</Text>
       </View>
 
+      {/* Favorite Club */}
       {fan.fav_club_id && isFavLoading && !clubsData ? <AccountFavClubSkeleton /> : null}
       {favClub ? (
         <TouchableOpacity
-          activeOpacity={0.85}
+          activeOpacity={0.82}
           style={styles.favClubCard}
           onPress={() => onOpenClub(favClub.id)}
         >
-          <View style={[styles.inlineRow, { flex: 1 }]}>
+          <View style={styles.favClubLeft}>
             {favClub.crest_url ? (
               <Image
                 source={{ uri: favClub.crest_url }}
-                style={{ width: 38, height: 38, borderRadius: 10 }}
+                style={styles.clubCrest}
                 resizeMode="cover"
               />
             ) : (
-              <CrestEmblemSvg size={38} />
+              <CrestEmblemSvg size={36} />
             )}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title} numberOfLines={1}>{favClub.name_ar}</Text>
-              <Text style={styles.sub} numberOfLines={1}>{favClub.city}</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.favLabel}>النادي المفضل</Text>
+              <Text style={styles.favName} numberOfLines={1}>
+                {favClub.name_ar}
+              </Text>
             </View>
           </View>
-          <Text style={styles.rolePill}>{favClub.points} ن</Text>
+          <ChevronLeftIcon size={15} color={COLORS.textMuted} />
         </TouchableOpacity>
       ) : null}
 
-      <InlineSectionHead title="عن المنصة والتواصل" />
-
-      <View style={styles.menuCard}>
-        {infoTabs.map((item, idx) => (
-          <TouchableOpacity
-            key={item.key}
-            activeOpacity={0.8}
-            style={[styles.menuRow, idx > 0 && styles.menuDivider]}
-            onPress={() => onOpenInfoSection(item.key)}
-          >
-            <View style={[styles.menuIconBox, item.isWhatsApp && styles.menuIconWa]}>
-              {item.icon}
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
+      {/* Simple Grouped Tabs & Info Pages */}
+      <View style={styles.sectionBlock}>
+        <Text style={styles.sectionLabel}>عن التطبيق والتواصل</Text>
+        <View style={styles.menuCard}>
+          {infoTabs.map((item, idx) => (
+            <TouchableOpacity
+              key={item.key}
+              activeOpacity={0.78}
+              style={[styles.menuRow, idx > 0 && styles.menuDivider]}
+              onPress={() => onOpenInfoSection(item.key)}
+            >
+              <View style={[styles.menuIconPill, item.isWhatsApp && styles.menuIconWa]}>
+                {item.icon}
+              </View>
               <Text style={styles.menuTitle} numberOfLines={1}>
                 {item.title}
               </Text>
-              <Text style={styles.menuSub} numberOfLines={1}>
-                {item.subtitle}
-              </Text>
-            </View>
-            <ChevronLeftIcon size={15} color={item.isWhatsApp ? '#4ade80' : COLORS.lime} />
-          </TouchableOpacity>
-        ))}
+              <ChevronLeftIcon size={15} color={COLORS.textMuted} />
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
 
+      {/* Understated Logout Button */}
       <TouchableOpacity activeOpacity={0.8} style={styles.logoutBtn} onPress={onLogout}>
+        <LogOutIcon size={17} color="#f87171" />
         <Text style={styles.logoutText}>تسجيل الخروج</Text>
       </TouchableOpacity>
     </ScrollView>
@@ -163,45 +163,79 @@ export function AccountScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bgApp },
-  wrap: { paddingVertical: 16, gap: 12 },
-  cardCenter: {
+  wrap: { paddingVertical: 16, gap: 14 },
+  profileCard: {
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
     borderRadius: 18,
-    padding: 20,
+    padding: 16,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 7
+    gap: 14
   },
   avatar: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 2,
-    borderColor: COLORS.lime
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 1.5,
+    borderColor: 'rgba(148, 203, 37, 0.55)'
   },
-  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 16, fontWeight: '900', color: COLORS.textMain },
-  sub: { fontSize: 12.5, color: COLORS.textSecondary, fontWeight: '600' },
-  rolePill: {
-    backgroundColor: COLORS.limeSoft,
-    color: COLORS.lime,
-    fontSize: 11,
+  profileText: {
+    flex: 1,
+    gap: 3
+  },
+  userName: {
+    fontSize: 16.5,
     fontWeight: '800',
-    paddingHorizontal: 12,
-    paddingVertical: 3,
-    borderRadius: 99,
-    overflow: 'hidden'
+    color: COLORS.textMain
+  },
+  userEmail: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: COLORS.textSecondary
   },
   favClubCard: {
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
     borderRadius: 16,
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: 10
+  },
+  favClubLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12
+  },
+  clubCrest: {
+    width: 36,
+    height: 36,
+    borderRadius: 10
+  },
+  favLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: COLORS.textMuted
+  },
+  favName: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.textMain
+  },
+  sectionBlock: {
+    gap: 8
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+    paddingHorizontal: 4
   },
   menuCard: {
     backgroundColor: COLORS.bgSurface,
@@ -215,37 +249,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 14,
-    paddingVertical: 13
+    paddingVertical: 14
   },
   menuDivider: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)'
+    borderTopColor: 'rgba(255, 255, 255, 0.05)'
   },
-  menuIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    backgroundColor: COLORS.limeSoft,
-    borderWidth: 1,
-    borderColor: COLORS.limeBorder,
+  menuIconPill: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: 'rgba(148, 203, 37, 0.1)',
     alignItems: 'center',
     justifyContent: 'center'
   },
   menuIconWa: {
-    backgroundColor: 'rgba(37, 211, 102, 0.12)',
-    borderColor: 'rgba(74, 222, 128, 0.34)'
+    backgroundColor: 'rgba(37, 211, 102, 0.1)'
   },
-  menuTitle: { fontSize: 13.5, fontWeight: '900', color: COLORS.textMain },
-  menuSub: { fontSize: 11, fontWeight: '600', color: COLORS.textSecondary },
+  menuTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textMain
+  },
   logoutBtn: {
-    height: 46,
+    height: 48,
     marginTop: 4,
-    borderRadius: 13,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.35)',
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+    borderColor: 'rgba(239, 68, 68, 0.2)',
+    backgroundColor: 'rgba(239, 68, 68, 0.07)',
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    gap: 8
   },
-  logoutText: { fontSize: 13.5, fontWeight: '800', color: '#f87171' }
+  logoutText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#f87171'
+  }
 });

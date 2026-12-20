@@ -299,6 +299,36 @@ export function ExclamationIcon({ color = '#94CB25', size = 18 }: { color?: stri
   );
 }
 
+export function InfoCircleIcon({ color = '#94CB25', size = 18 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx="12" cy="12" r="9.5" />
+      <Line x1="12" y1="11.5" x2="12" y2="16.2" />
+      <Circle cx="12" cy="8" r="0.7" fill={color} stroke="none" />
+    </Svg>
+  );
+}
+
+export function LayersIcon({ color = '#94CB25', size = 18 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round">
+      <Polygon points="12 3 21 8 12 13 3 8 12 3" />
+      <Polyline points="3 12.5 12 17.5 21 12.5" />
+      <Polyline points="3 17 12 22 21 17" />
+    </Svg>
+  );
+}
+
+export function LogOutIcon({ color = '#f87171', size = 17 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <Polyline points="16 17 21 12 16 7" />
+      <Line x1="21" y1="12" x2="9" y2="12" />
+    </Svg>
+  );
+}
+
 export function WhatsAppSvg({ size = 18, color = '#4ade80' }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
