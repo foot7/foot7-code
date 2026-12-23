@@ -7,16 +7,19 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { AccountFavClubSkeleton } from '../components/SkeletonLoaders';
 import {
   ChevronLeftIcon,
   CrestEmblemSvg,
+  DefaultFanAvatarSvg,
   InfoCircleIcon,
   LayersIcon,
   LogOutIcon,
   WhatsAppSvg
 } from '../components/SvgIcons';
+import { Foot7LogoBadge } from '../components/UiPrimitives';
 import { foot7Api } from '../lib/api';
 import { BUNDLED_ASSETS } from '../lib/media';
 import { COLORS } from '../theme/colors';
@@ -87,10 +90,33 @@ export function AccountScreen({
         isTablet && { width: contentWidth, alignSelf: 'center' }
       ]}
     >
-      {/* Clean Minimalist User Header */}
+      {/* Cover Banner + Default Silhouette Avatar Header */}
       <View style={styles.profileCard}>
-        <Image source={BUNDLED_ASSETS.userAvatar} style={styles.avatar} />
-        <View style={styles.profileText}>
+        <View style={styles.coverBox}>
+          <Image
+            source={BUNDLED_ASSETS.heroPitch}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} preserveAspectRatio="none">
+            <Defs>
+              <LinearGradient id="fanCoverGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0%" stopColor="#000000" stopOpacity="0.28" />
+                <Stop offset="55%" stopColor="#070907" stopOpacity="0.62" />
+                <Stop offset="100%" stopColor="#0b0d0b" stopOpacity="1" />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#fanCoverGrad)" />
+          </Svg>
+          <View style={styles.coverBrandBadge}>
+            <Foot7LogoBadge size={26} />
+          </View>
+        </View>
+
+        <View style={styles.profileBody}>
+          <View style={styles.defaultAvatarCircle}>
+            <DefaultFanAvatarSvg size={32} color={COLORS.lime} />
+          </View>
           <Text style={styles.userName} numberOfLines={1}>
             {fan.full_name}
           </Text>
@@ -168,32 +194,49 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bgSurface,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    borderRadius: 18,
-    padding: 16,
-    flexDirection: 'row',
+    borderRadius: 20,
+    overflow: 'hidden'
+  },
+  coverBox: {
+    height: 92,
+    width: '100%',
+    position: 'relative',
+    backgroundColor: '#0c110b'
+  },
+  coverBrandBadge: {
+    position: 'absolute',
+    top: 10,
+    end: 12
+  },
+  profileBody: {
+    paddingHorizontal: 16,
+    paddingBottom: 18,
     alignItems: 'center',
-    gap: 14
+    gap: 4
   },
-  avatar: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 1.5,
-    borderColor: 'rgba(148, 203, 37, 0.55)'
-  },
-  profileText: {
-    flex: 1,
-    gap: 3
+  defaultAvatarCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    marginTop: -34,
+    marginBottom: 4,
+    backgroundColor: '#121612',
+    borderWidth: 2,
+    borderColor: 'rgba(148, 203, 37, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   userName: {
-    fontSize: 16.5,
+    fontSize: 17,
     fontWeight: '800',
-    color: COLORS.textMain
+    color: COLORS.textMain,
+    textAlign: 'center'
   },
   userEmail: {
     fontSize: 12.5,
     fontWeight: '500',
-    color: COLORS.textSecondary
+    color: COLORS.textSecondary,
+    textAlign: 'center'
   },
   favClubCard: {
     backgroundColor: COLORS.bgSurface,

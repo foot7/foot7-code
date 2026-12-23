@@ -290,6 +290,22 @@ export function AccountNavIcon({ color, size = 20, filled }: NavIconProps) {
   );
 }
 
+export function DefaultFanAvatarSvg({ size = 30, color = '#94CB25' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="8.2" r="4" fill={color} fillOpacity={0.22} stroke={color} strokeWidth={1.8} />
+      <Path
+        d="M4.5 20.2c0-3.4 3.4-5.7 7.5-5.7s7.5 2.3 7.5 5.7"
+        fill={color}
+        fillOpacity={0.14}
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
 export function ExclamationIcon({ color = '#94CB25', size = 18 }: { color?: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
