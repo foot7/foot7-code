@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { parseJsonBody, requireAdminOrResponse } from '@/lib/admin-guard';
+import { dbErrorResponse, parseJsonBody, requireAdminOrResponse } from '@/lib/admin-guard';
 import {
   addMinutesToTime,
   isLegacyMatchSchemaError,
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       .eq('match_day', targetMatchDay)
       .select(MATCH_SELECT);
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return dbErrorResponse(error, 'تعذر تحديث عرض المباريات على الرئيسية');
 
     await purgeMatchCaches([targetMatchDay]);
     const refreshed = await db
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
   }
 
   const { data: targets, error: loadErr } = await query;
-  if (loadErr) return NextResponse.json({ error: loadErr.message }, { status: 500 });
+  if (loadErr) return dbErrorResponse(loadErr, 'تعذر تحميل المباريات المستهدفة');
 
   if (!targets || targets.length === 0) {
     return NextResponse.json(
@@ -136,7 +136,7 @@ export async function POST(request: Request) {
   );
 
   const firstErr = results.find((r) => r.error)?.error;
-  if (firstErr) return NextResponse.json({ error: firstErr.message }, { status: 500 });
+  if (firstErr) return dbErrorResponse(firstErr, 'تعذر حفظ تحديثات المباريات');
 
   const updatedRows = results.map((r) => r.data).filter(Boolean);
 

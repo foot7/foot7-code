@@ -5,6 +5,7 @@ const {
   withAndroidColors,
   withAndroidManifest,
   withAndroidStyles,
+  withAppBuildGradle,
   withDangerousMod
 } = require('expo/config-plugins');
 
@@ -40,15 +41,86 @@ function resolveApiBaseUrl(projectRoot) {
  * Configures Android for FOOT7 League:
  * 1) Disables cleartext HTTP in HTTPS production builds (`android:usesCleartextTraffic="false"`),
  *    enabling it only when `EXPO_PUBLIC_API_BASE_URL` explicitly targets `http://`.
- * 2) Enforces pure dark native splash background + crisp FOOT7 dark logo.
+ * 2) Enforces `android:allowBackup="false"` and strips `SYSTEM_ALERT_WINDOW` from release manifests.
+ * 3) Enforces fail-closed release signing configuration (`FOOT7_UPLOAD_*` or `keystore.properties`).
+ * 4) Enforces pure dark native splash background + crisp FOOT7 dark logo.
  */
 module.exports = function withCleartextHttp(config) {
   config = withAndroidManifest(config, (mod) => {
-    const app = mod.modResults?.manifest?.application?.[0];
+    const manifest = mod.modResults?.manifest;
+    if (Array.isArray(manifest?.['uses-permission'])) {
+      manifest['uses-permission'] = manifest['uses-permission'].filter(
+        (perm) => perm?.$?.['android:name'] !== 'android.permission.SYSTEM_ALERT_WINDOW'
+      );
+    }
+    const app = manifest?.application?.[0];
     if (app && app.$) {
       const apiBaseUrl = resolveApiBaseUrl(mod.modRequest.projectRoot);
       const allowCleartext = /^http:\/\//i.test(apiBaseUrl);
       app.$['android:usesCleartextTraffic'] = allowCleartext ? 'true' : 'false';
+      app.$['android:allowBackup'] = 'false';
+    }
+    return mod;
+  });
+
+  config = withAppBuildGradle(config, (mod) => {
+    let contents = mod.modResults.contents;
+    if (!contents.includes('FOOT7_UPLOAD_STORE_FILE')) {
+      const signingVars = `def releaseKeystoreProps = new Properties()
+def releaseKeystoreFile = rootProject.file("keystore.properties")
+if (releaseKeystoreFile.exists()) {
+    releaseKeystoreFile.withInputStream { releaseKeystoreProps.load(it) }
+}
+
+def releaseStoreFilePath = System.getenv("FOOT7_UPLOAD_STORE_FILE") ?: findProperty("FOOT7_UPLOAD_STORE_FILE") ?: releaseKeystoreProps.getProperty("storeFile")
+def releaseStorePassword = System.getenv("FOOT7_UPLOAD_STORE_PASSWORD") ?: findProperty("FOOT7_UPLOAD_STORE_PASSWORD") ?: releaseKeystoreProps.getProperty("storePassword")
+def releaseKeyAlias = System.getenv("FOOT7_UPLOAD_KEY_ALIAS") ?: findProperty("FOOT7_UPLOAD_KEY_ALIAS") ?: releaseKeystoreProps.getProperty("keyAlias")
+def releaseKeyPassword = System.getenv("FOOT7_UPLOAD_KEY_PASSWORD") ?: findProperty("FOOT7_UPLOAD_KEY_PASSWORD") ?: releaseKeystoreProps.getProperty("keyPassword")
+def hasReleaseKeystore = Boolean.valueOf(
+    releaseStoreFilePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+)
+def allowDebugReleaseSigning = (findProperty("foot7.allowDebugReleaseSigning") ?: System.getenv("FOOT7_ALLOW_DEBUG_RELEASE_SIGNING") ?: "false").toBoolean()
+
+android {`;
+
+      contents = contents.replace('android {', signingVars);
+      contents = contents.replace(
+        /signingConfigs\s*\{\s*debug\s*\{[\s\S]*?\}\s*\}/,
+        `signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        release {
+            if (hasReleaseKeystore) {
+                def resolvedStoreFile = file(releaseStoreFilePath)
+                storeFile resolvedStoreFile.exists() ? resolvedStoreFile : rootProject.file(releaseStoreFilePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }`
+      );
+      contents = contents.replace(
+        /(release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug/,
+        `$1if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            } else if (allowDebugReleaseSigning) {
+                signingConfig signingConfigs.debug
+            } else {
+                gradle.taskGraph.whenReady { taskGraph ->
+                    if (taskGraph.allTasks.any { it.name.toLowerCase().contains("release") }) {
+                        throw new GradleException(
+                            "Release signing keystore is not configured. Create android/keystore.properties or set FOOT7_UPLOAD_* env vars (or pass -Pfoot7.allowDebugReleaseSigning=true for local QA only)."
+                        )
+                    }
+                }
+            }`
+      );
+      mod.modResults.contents = contents;
     }
     return mod;
   });

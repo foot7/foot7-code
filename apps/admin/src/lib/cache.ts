@@ -1,25 +1,16 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { Redis } from '@upstash/redis';
+import { getClientIp, rateLimitOrResponse } from './ratelimit';
 import { broadcastLeagueSync } from './realtime';
+import { getRedis } from './redis';
 import { createServiceSupabaseClient, hasServiceSupabaseEnv } from './supabase';
+
+export { getRedis };
 
 // Process-local singleflight & bounded warm memory fallback when Upstash env vars are absent
 const inflightRequests = new Map<string, Promise<unknown>>();
 const localFallbackCache = new Map<string, { value: unknown; expiresAt: number }>();
 const MAX_LOCAL_CACHE_KEYS = 250;
-
-let cachedRedis: Redis | null | undefined;
-
-export function getRedis(): Redis | null {
-  if (cachedRedis !== undefined) return cachedRedis;
-  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
-    cachedRedis = Redis.fromEnv();
-  } else {
-    cachedRedis = null;
-  }
-  return cachedRedis;
-}
 
 function setBoundedLocalCache(key: string, value: unknown, ttlSeconds: number) {
   const now = Date.now();
@@ -181,6 +172,14 @@ export async function serveEdgeSnapshot<T extends { source: 'supabase' | 'demo-f
   }
 ) {
   try {
+    const limited = await rateLimitOrResponse(
+      `v1-read:${getClientIp(request)}`,
+      180,
+      60,
+      'Too many requests'
+    );
+    if (limited) return limited;
+
     const { data, cacheHit } = await cachedSnapshot<T | null>({
       key: options.key,
       ttlSeconds: options.ttlSeconds,

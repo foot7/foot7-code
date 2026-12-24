@@ -17,7 +17,8 @@ const RecalcBodySchema = z.object({
  */
 export async function POST(request: Request) {
   const auth = await requireAdminOrResponse({
-    allowedRoles: ['super_admin', 'admin', 'match_operator']
+    allowedRoles: ['super_admin', 'admin', 'match_operator'],
+    rateLimit: { scope: 'admin-heavy', max: 20, windowSec: 60 }
   });
   if (auth.errorResponse) return auth.errorResponse;
 

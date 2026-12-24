@@ -1,8 +1,18 @@
+import { NextResponse } from 'next/server';
 import { Ratelimit } from '@upstash/ratelimit';
-import { getRedis } from './cache';
+import { getRedis } from './redis';
 
 const localBucket = new Map<string, { count: number; resetAt: number }>();
 const limiterCache = new Map<string, Ratelimit | null>();
+let warnedMissingRedis = false;
+
+function warnIfRedisMissingInProd() {
+  if (warnedMissingRedis || process.env.NODE_ENV !== 'production') return;
+  warnedMissingRedis = true;
+  console.warn(
+    '[ratelimit] UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are not configured; using per-instance memory rate limiting.'
+  );
+}
 
 /** Extracts a sanitized client IP prioritizing platform-verified headers over spoofable proxy headers. */
 export function getClientIp(request: Request): string {
@@ -19,6 +29,9 @@ function getRateLimiter(maxRequests: number, windowSec: number): Ratelimit | nul
     return limiterCache.get(bucketKey) ?? null;
   }
   const redis = getRedis();
+  if (!redis) {
+    warnIfRedisMissingInProd();
+  }
   const instance = redis
     ? new Ratelimit({
         redis,
@@ -66,4 +79,19 @@ export async function checkRateLimit(
 
 export async function checkWriteRateLimit(ipKey: string): Promise<{ allowed: boolean }> {
   return checkRateLimit(ipKey, 8, 60);
+}
+
+/** Shared helper returning a uniform HTTP 429 response when a rate limit is exceeded. */
+export async function rateLimitOrResponse(
+  key: string,
+  maxRequests: number,
+  windowSec: number,
+  message = 'تم تجاوز الحد المسموح للطلبات، انتظر قليلاً ثم أعد المحاولة'
+): Promise<NextResponse | null> {
+  const { allowed } = await checkRateLimit(key, maxRequests, windowSec);
+  if (allowed) return null;
+  return NextResponse.json(
+    { error: message },
+    { status: 429, headers: { 'Retry-After': String(windowSec) } }
+  );
 }

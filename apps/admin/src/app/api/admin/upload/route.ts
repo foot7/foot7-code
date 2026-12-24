@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { requireAdminOrResponse } from '@/lib/admin-guard';
-import { checkRateLimit } from '@/lib/ratelimit';
+import { requireAdminOrResponse, safeErrorResponse } from '@/lib/admin-guard';
 import { createServiceSupabaseClient } from '@/lib/supabase';
 
 type UploadBucket = 'club-crests' | 'player-portraits' | 'club-media' | 'news-images';
@@ -75,6 +74,20 @@ function verifyUploadBuffer(buffer: Buffer, mime: string): string | null {
     const isMp4 = buffer.length >= 12 && buffer.subarray(4, 8).toString('ascii') === 'ftyp';
     return isMp4 ? null : 'محتوى الملف لا يطابق صيغة MP4 الصالحة';
   }
+  if (mime === 'video/quicktime') {
+    const boxType = buffer.length >= 12 ? buffer.subarray(4, 8).toString('ascii') : '';
+    const isMov = new Set(['ftyp', 'moov', 'mdat', 'wide', 'free', 'pnot']).has(boxType);
+    return isMov ? null : 'محتوى الملف لا يطابق صيغة MOV الصالحة';
+  }
+  if (mime === 'video/webm') {
+    const isWebm =
+      buffer.length >= 4 &&
+      buffer[0] === 0x1a &&
+      buffer[1] === 0x45 &&
+      buffer[2] === 0xdf &&
+      buffer[3] === 0xa3;
+    return isWebm ? null : 'محتوى الملف لا يطابق صيغة WEBM الصالحة';
+  }
   if (mime === 'image/svg+xml') {
     const svgText = buffer.toString('utf8');
     if (!/<svg[\s>]/i.test(svgText)) {
@@ -88,30 +101,108 @@ function verifyUploadBuffer(buffer: Buffer, mime: string): string | null {
   return 'نوع الملف غير مدعوم';
 }
 
+const SIGNED_VIDEO_BUCKETS = new Set(['player-videos', 'club-media']);
+const SIGNED_VIDEO_PATH_RE = /^videos\/\d{10,}-[a-f0-9-]{8,}\.(mp4|webm|mov)$/i;
+
 /**
- * Handles both direct image uploads via FormData and signed direct-to-Storage
- * upload URLs for larger player highlight videos (bypassing Vercel 4.5MB limit).
+ * Handles both direct image uploads via FormData, signed direct-to-Storage
+ * upload URLs for larger player highlight videos, and server-side header byte verification.
  */
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse({ allowedRoles: [...UPLOAD_ROLES] });
+  const auth = await requireAdminOrResponse({
+    allowedRoles: [...UPLOAD_ROLES],
+    rateLimit: { scope: 'admin-upload', max: 30, windowSec: 60 }
+  });
   if (auth.errorResponse) return auth.errorResponse;
-
-  const { allowed } = await checkRateLimit(`admin-upload:${auth.admin.userId}`, 30, 60);
-  if (!allowed) {
-    return NextResponse.json(
-      { error: 'عدد محاولات رفع الملفات كبير جداً، انتظر قليلاً ثم أعد المحاولة' },
-      { status: 429 }
-    );
-  }
 
   const contentTypeHeader = request.headers.get('content-type') || '';
 
   if (contentTypeHeader.includes('application/json')) {
-    let body: { mode?: string; fileName?: string; contentType?: string; size?: number };
+    let body: {
+      mode?: string;
+      fileName?: string;
+      contentType?: string;
+      size?: number;
+      bucket?: string;
+      path?: string;
+    };
     try {
       body = (await request.json()) as typeof body;
     } catch {
       return NextResponse.json({ error: 'صيغة JSON غير صالحة' }, { status: 400 });
+    }
+
+    if (body.mode === 'verify_signed_video') {
+      const bucket = String(body.bucket || '').trim();
+      const objectPath = String(body.path || '').trim();
+      const rawMime = String(body.contentType || 'video/mp4').trim().toLowerCase();
+
+      if (!SIGNED_VIDEO_BUCKETS.has(bucket) || !SIGNED_VIDEO_PATH_RE.test(objectPath)) {
+        return NextResponse.json({ error: 'مسار أو مخزن الفيديو غير صالح' }, { status: 400 });
+      }
+      if (!ALLOWED_VIDEO_MIMES.has(rawMime)) {
+        return NextResponse.json({ error: 'صيغة الفيديو غير مدعومة' }, { status: 400 });
+      }
+
+      const db = createServiceSupabaseClient();
+      const signedRead = await db.storage.from(bucket).createSignedUrl(objectPath, 60);
+      if (signedRead.error || !signedRead.data?.signedUrl) {
+        return safeErrorResponse(
+          'upload/verifySignedUrl',
+          signedRead.error,
+          'تعذر التحقق من ملف الفيديو المرفوع',
+          400
+        );
+      }
+
+      let probeRes: Response;
+      try {
+        probeRes = await fetch(signedRead.data.signedUrl, {
+          headers: { Range: 'bytes=0-63' },
+          cache: 'no-store'
+        });
+      } catch {
+        await db.storage.from(bucket).remove([objectPath]).catch(() => {});
+        return NextResponse.json({ error: 'تعذر قراءة ترويسة الفيديو المرفوع' }, { status: 400 });
+      }
+
+      if (!probeRes.ok) {
+        await db.storage.from(bucket).remove([objectPath]).catch(() => {});
+        return NextResponse.json({ error: 'تعذر العثور على ملف الفيديو بعد الرفع' }, { status: 400 });
+      }
+
+      const maxBucketBytes = bucket === 'club-media' ? 10 * 1024 * 1024 : MAX_VIDEO_BYTES;
+      const contentRange = probeRes.headers.get('content-range') || '';
+      const rangeMatch = contentRange.match(/\/(\d+)$/);
+      const contentLength = probeRes.headers.get('content-length');
+      const totalBytes = rangeMatch
+        ? Number.parseInt(rangeMatch[1], 10)
+        : contentLength
+          ? Number.parseInt(contentLength, 10)
+          : 0;
+
+      if (!Number.isFinite(totalBytes) || totalBytes <= 0 || totalBytes > maxBucketBytes) {
+        await db.storage.from(bucket).remove([objectPath]).catch(() => {});
+        return NextResponse.json(
+          { error: 'حجم الفيديو المرفوع يتجاوز الحد المسموح أو الملف فارغ' },
+          { status: 400 }
+        );
+      }
+
+      const headerBuf = Buffer.from(await probeRes.arrayBuffer());
+      const magicErr = verifyUploadBuffer(headerBuf, rawMime);
+      if (magicErr) {
+        await db.storage.from(bucket).remove([objectPath]).catch(() => {});
+        return NextResponse.json({ error: magicErr }, { status: 400 });
+      }
+
+      const { data: urlData } = db.storage.from(bucket).getPublicUrl(objectPath);
+      return NextResponse.json({
+        verified: true,
+        bucket,
+        path: objectPath,
+        publicUrl: urlData.publicUrl
+      });
     }
 
     if (body.mode !== 'signed_video') {
@@ -166,20 +257,20 @@ export async function POST(request: Request) {
     }
 
     if (signedRes.error || !signedRes.data) {
-      return NextResponse.json(
-        { error: signedRes.error?.message || 'تعذر إنشاء رابط رفع الفيديو' },
-        { status: 500 }
+      return safeErrorResponse(
+        'upload/createSignedUploadUrl',
+        signedRes.error,
+        'تعذر إنشاء رابط رفع الفيديو',
+        500
       );
     }
 
-    const { data: urlData } = db.storage.from(targetBucket).getPublicUrl(objectPath);
     return NextResponse.json(
       {
         signedUrl: signedRes.data.signedUrl,
         token: signedRes.data.token,
         path: objectPath,
-        bucket: targetBucket,
-        publicUrl: urlData.publicUrl
+        bucket: targetBucket
       },
       { status: 201 }
     );

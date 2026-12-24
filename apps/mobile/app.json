@@ -27,6 +27,7 @@
       "supportsRTL": true
     },
     "plugins": [
+      "expo-secure-store",
       "./plugins/withCleartextHttp"
     ]
   }

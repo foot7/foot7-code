@@ -69,8 +69,13 @@ export function FanAuthScreen({
       setErrorMsg('يرجى إدخال بريد إلكتروني صحيح');
       return;
     }
-    if (password.length < 6) {
-      setErrorMsg('كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+    const minPassLen = mode === 'signup' ? 8 : 6;
+    if (password.length < minPassLen) {
+      setErrorMsg(
+        mode === 'signup'
+          ? 'كلمة المرور يجب أن تكون 8 أحرف على الأقل'
+          : 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'
+      );
       return;
     }
 

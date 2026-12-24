@@ -1,5 +1,5 @@
 import { normalizeAdminRole } from './roles';
-import type { createServiceSupabaseClient } from './supabase';
+import { listAllAuthUsers, type createServiceSupabaseClient } from './supabase';
 import type { StaffMember } from './types';
 
 type AdminDbRow = {
@@ -35,21 +35,12 @@ async function fetchAllAdminRows(
 export async function listMergedStaffMembers(
   db: ReturnType<typeof createServiceSupabaseClient>
 ): Promise<StaffMember[]> {
-  const [rows, authList] = await Promise.all([
+  const [rows, authUsers] = await Promise.all([
     fetchAllAdminRows(db),
-    db.auth.admin.listUsers({ page: 1, perPage: 200 }).catch(() => ({
-      data: {
-        users: [] as Array<{
-          id: string;
-          user_metadata?: Record<string, unknown>;
-          last_sign_in_at?: string | null;
-          banned_until?: string | null;
-        }>
-      }
-    }))
+    listAllAuthUsers(db)
   ]);
 
-  const authById = new Map((authList.data?.users ?? []).map((u) => [u.id, u]));
+  const authById = new Map(authUsers.map((u) => [u.id, u]));
 
   return rows.map((r) => {
     const authUser = authById.get(r.user_id);

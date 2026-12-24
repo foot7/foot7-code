@@ -150,8 +150,8 @@ export function FansManagementTab({
       notify('يرجى إدخال بريد إلكتروني صحيح');
       return;
     }
-    if (newPassword.length < 6) {
-      notify('كلمة المرور يجب أن تكون 6 أحرف على الأقل');
+    if (newPassword.length < 8) {
+      notify('كلمة المرور يجب أن تكون 8 أحرف على الأقل');
       return;
     }
 
@@ -207,8 +207,8 @@ export function FansManagementTab({
       notify('الاسم يجب أن يكون حرفين على الأقل');
       return;
     }
-    if (editPassword.trim() && editPassword.trim().length < 6) {
-      notify('كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل');
+    if (editPassword.trim() && editPassword.trim().length < 8) {
+      notify('كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل');
       return;
     }
 
@@ -446,8 +446,8 @@ export function FansManagementTab({
                 dir="ltr"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="6 أحرف على الأقل"
-                minLength={6}
+                placeholder="8 أحرف على الأقل"
+                minLength={8}
                 required
                 className="w-full h-9 rounded-lg bg-[#050706] border border-white/[0.1] px-3 text-xs text-white outline-none focus:border-[#94CB25]"
               />

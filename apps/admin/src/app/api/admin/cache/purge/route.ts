@@ -6,7 +6,10 @@ import { invalidateAllLeagueCaches } from '@/lib/cache';
  * Full Edge + Redis cache purge tool for Admin emergency refreshes.
  */
 export async function POST() {
-  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin'] });
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin'],
+    rateLimit: { scope: 'admin-purge', max: 10, windowSec: 60 }
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   await invalidateAllLeagueCaches(

@@ -1,20 +1,28 @@
 import { NextResponse } from 'next/server';
 import { z, type ZodError, type ZodTypeAny } from 'zod';
 import { getAdminSession, type AdminSession } from './auth';
+import { rateLimitOrResponse } from './ratelimit';
 import type { AdminRole } from './roles';
 import { hasServiceSupabaseEnv, hasSupabaseEnv } from './supabase';
 
 const UuidSchema = z.string().uuid();
 
+export interface AdminRateLimitConfig {
+  scope?: string;
+  max?: number;
+  windowSec?: number;
+}
+
 export async function requireAdminOrResponse(options?: {
   allowedRoles?: readonly AdminRole[];
+  rateLimit?: AdminRateLimitConfig | false;
 }): Promise<
   { admin: AdminSession; errorResponse?: never } | { admin?: never; errorResponse: NextResponse }
 > {
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
     return {
       errorResponse: NextResponse.json(
-        { error: 'يرجى ضبط متغيرات Supabase ومفتاح SERVICE_ROLE في .env.local أولاً' },
+        { error: 'يرجى ضبط متغيرات Supabase ومفتاح SERVICE_ROLE أولاً' },
         { status: 503 }
       )
     };
@@ -33,11 +41,34 @@ export async function requireAdminOrResponse(options?: {
       )
     };
   }
+  if (options?.rateLimit !== false) {
+    const scope = options?.rateLimit?.scope || 'admin-api';
+    const max = options?.rateLimit?.max ?? 90;
+    const windowSec = options?.rateLimit?.windowSec ?? 60;
+    const limited = await rateLimitOrResponse(`${scope}:${admin.userId}`, max, windowSec);
+    if (limited) {
+      return { errorResponse: limited };
+    }
+  }
   return { admin };
 }
 
-export function requireSuperAdminOrResponse() {
-  return requireAdminOrResponse({ allowedRoles: ['super_admin'] });
+export function requireSuperAdminOrResponse(rateLimit?: AdminRateLimitConfig | false) {
+  return requireAdminOrResponse({ allowedRoles: ['super_admin'], rateLimit });
+}
+
+/** Logs raw provider/auth errors server-side while returning a sanitized client message. */
+export function safeErrorResponse(
+  logLabel: string,
+  err: { message?: string; code?: string } | string | null | undefined,
+  fallbackMessage: string,
+  status = 400
+) {
+  const detail = typeof err === 'string' ? err : err?.message;
+  if (detail) {
+    console.error(`[${logLabel}]`, typeof err === 'object' && err?.code ? err.code : '', detail);
+  }
+  return NextResponse.json({ error: fallbackMessage }, { status });
 }
 
 export function zodErrorResponse(

@@ -8,7 +8,8 @@ import {
   createAdminSsrClient,
   createServiceSupabaseClient,
   hasServiceSupabaseEnv,
-  hasSupabaseEnv
+  hasSupabaseEnv,
+  isDemoFallbackAllowed
 } from '@/lib/supabase';
 
 const AdminLoginSchema = z.object({
@@ -19,6 +20,12 @@ const AdminLoginSchema = z.object({
 /** Verifies whether the current Supabase browser cookie belongs to an active Admin. */
 export async function GET() {
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
+    if (!isDemoFallbackAllowed()) {
+      return NextResponse.json(
+        { ok: false, error: 'الخدمة غير مهيأة بالكامل في بيئة الإنتاج' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({
       ok: true,
       mode: 'demo',
@@ -60,6 +67,12 @@ export async function POST(request: Request) {
   if (parsed.errorResponse) return parsed.errorResponse;
 
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
+    if (!isDemoFallbackAllowed()) {
+      return NextResponse.json(
+        { ok: false, error: 'الخدمة غير مهيأة بالكامل في بيئة الإنتاج' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ ok: true, mode: 'demo', role: 'super_admin' });
   }
 

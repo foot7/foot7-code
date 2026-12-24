@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { parseJsonBody, requireAdminOrResponse } from '@/lib/admin-guard';
+import { dbErrorResponse, parseJsonBody, requireAdminOrResponse } from '@/lib/admin-guard';
 import {
   addMinutesToTime,
   isLegacyMatchSchemaError,
@@ -75,7 +75,8 @@ function buildRoundRobinPairs(clubs: ClubLite[], doubleRound: boolean) {
 
 export async function POST(request: Request) {
   const auth = await requireAdminOrResponse({
-    allowedRoles: ['super_admin', 'admin', 'match_operator']
+    allowedRoles: ['super_admin', 'admin', 'match_operator'],
+    rateLimit: { scope: 'admin-heavy', max: 20, windowSec: 60 }
   });
   if (auth.errorResponse) return auth.errorResponse;
 
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
       .from('matches')
       .select('id')
       .in('status', ['upcoming', 'postponed']);
-    if (oldRes.error) return NextResponse.json({ error: oldRes.error.message }, { status: 500 });
+    if (oldRes.error) return dbErrorResponse(oldRes.error, 'تعذر تحميل المباريات الحالية');
     oldUpcomingIds = (oldRes.data ?? []).map((r) => String(r.id));
   }
 

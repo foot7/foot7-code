@@ -18,7 +18,12 @@ import {
 } from '@/lib/player-helpers';
 import { canAccessAdminSection } from '@/lib/roles';
 import { normalizeStandingsList } from '@/lib/standings';
-import { createServiceSupabaseClient, hasServiceSupabaseEnv, hasSupabaseEnv } from '@/lib/supabase';
+import {
+  createServiceSupabaseClient,
+  hasServiceSupabaseEnv,
+  hasSupabaseEnv,
+  isDemoFallbackAllowed
+} from '@/lib/supabase';
 import type {
   Club,
   FanProfile,
@@ -40,6 +45,20 @@ export default async function AdminHomePage() {
   }
 
   if (!supabaseReady || !adminSession) {
+    if (!isDemoFallbackAllowed()) {
+      return (
+        <main className="min-h-screen bg-black text-white flex items-center justify-center px-6">
+          <div className="max-w-md rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center space-y-2">
+            <h1 className="text-base font-extrabold text-red-400">
+              إعدادات الخادم غير مكتملة
+            </h1>
+            <p className="text-xs text-white/70">
+              يرجى ضبط متغيرات Supabase ومفتاح SERVICE_ROLE في بيئة الإنتاج للوصول إلى لوحة التحكم.
+            </p>
+          </div>
+        </main>
+      );
+    }
     return (
       <AdminDashboardClient
         initialClubs={DEMO_CLUBS.filter((c) => c.slug !== FREE_AGENT_CLUB_SLUG)}

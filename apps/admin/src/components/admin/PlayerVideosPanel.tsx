@@ -116,7 +116,7 @@ export function PlayerVideosPanel({
       }
 
       const signJson = await signRes.json().catch(() => ({}));
-      if (!signRes.ok || !signJson.signedUrl || !signJson.publicUrl) {
+      if (!signRes.ok || !signJson.signedUrl || !signJson.path || !signJson.bucket) {
         notify(typeof signJson.error === 'string' ? signJson.error : 'تعذر تجهيز رفع الفيديو');
         return;
       }
@@ -135,12 +135,32 @@ export function PlayerVideosPanel({
         return;
       }
 
+      const verifyRes = await fetch('/api/admin/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'verify_signed_video',
+          bucket: signJson.bucket,
+          path: signJson.path,
+          contentType: mime
+        })
+      });
+      const verifyJson = await verifyRes.json().catch(() => ({}));
+      if (!verifyRes.ok || !verifyJson.verified || !verifyJson.publicUrl) {
+        notify(
+          typeof verifyJson.error === 'string'
+            ? verifyJson.error
+            : 'فشل التحقق الأمني من صيغة الفيديو المرفوع'
+        );
+        return;
+      }
+
       const derivedTitle =
         videoTitle.trim() || file.name.replace(/\.[^.]+$/, '') || `${defaultItemPrefix} #${videos.length + 1}`;
       const newItem: PlayerVideoItem = {
         id: `v-${Date.now()}`,
         title: derivedTitle,
-        url: String(signJson.publicUrl)
+        url: String(verifyJson.publicUrl)
       };
 
       setVideoTitle('');

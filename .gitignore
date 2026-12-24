@@ -12,6 +12,7 @@ node_modules/
 *.aab
 *.keystore
 *.jks
+keystore.properties
 apps/mobile/android/
 apps/mobile/ios/
 Thumbs.db

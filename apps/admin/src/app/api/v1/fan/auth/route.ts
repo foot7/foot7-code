@@ -2,24 +2,25 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isFanUserSuspended } from '@/lib/fan-helpers';
 import { resolveFanProfileFromUser, upsertFanProfile } from '@/lib/fan-profile';
-import { checkWriteRateLimit, getClientIp } from '@/lib/ratelimit';
+import { checkWriteRateLimit, getClientIp, rateLimitOrResponse } from '@/lib/ratelimit';
 import {
   createPublicSupabaseClient,
   createServiceSupabaseClient,
   hasServiceSupabaseEnv,
-  hasSupabaseEnv
+  hasSupabaseEnv,
+  isDemoFallbackAllowed
 } from '@/lib/supabase';
 
 const FanAuthSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('signin'),
     email: z.string().trim().toLowerCase().email('صيغة البريد الإلكتروني غير صحيحة'),
-    password: z.string().min(6, 'كلمة المرور يجب أن تكون 6 أحرف على الأقل').max(72)
+    password: z.string().min(6, 'كلمة المرور غير صحيحة').max(72)
   }),
   z.object({
     mode: z.literal('signup'),
     email: z.string().trim().toLowerCase().email('صيغة البريد الإلكتروني غير صحيحة'),
-    password: z.string().min(6, 'كلمة المرور يجب أن تكون 6 أحرف على الأقل').max(72),
+    password: z.string().min(8, 'كلمة المرور يجب أن تكون 8 أحرف على الأقل').max(72),
     fullName: z.string().trim().min(2, 'يرجى إدخال اسم المشجع (حرفين على الأقل)').max(80),
     favClubId: z.string().uuid().optional().nullable()
   }),
@@ -53,6 +54,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: firstErr }, { status: 400 });
     }
 
+    if (parsed.data.mode === 'signup') {
+      const ipSignupLimited = await rateLimitOrResponse(
+        `fan-signup:${ip}`,
+        5,
+        60,
+        'عدد محاولات التسجيل كبير جداً، حاول مرة أخرى بعد دقيقة'
+      );
+      if (ipSignupLimited) return ipSignupLimited;
+    }
+
     const rateKey =
       parsed.data.mode === 'refresh'
         ? `fan-refresh:${ip}`
@@ -66,6 +77,12 @@ export async function POST(request: Request) {
     }
 
     if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
+      if (!isDemoFallbackAllowed()) {
+        return NextResponse.json(
+          { error: 'الخدمة غير مهيأة بالكامل في بيئة الإنتاج' },
+          { status: 503 }
+        );
+      }
       if (parsed.data.mode === 'refresh') {
         return NextResponse.json({
           source: 'demo-fallback',
@@ -136,15 +153,11 @@ export async function POST(request: Request) {
       });
 
       if (createErr || !created.user) {
-        const msg = createErr?.message?.toLowerCase() ?? '';
-        if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
-          return NextResponse.json(
-            { error: 'هذا البريد الإلكتروني مسجل بالفعل — سجل الدخول مباشرة' },
-            { status: 409 }
-          );
+        if (createErr?.message) {
+          console.error('[api/v1/fan/auth signup]', createErr.message);
         }
         return NextResponse.json(
-          { error: createErr?.message || 'تعذر إنشاء الحساب' },
+          { error: 'تعذر إتمام التسجيل — تأكد من البيانات أو جرّب تسجيل الدخول إذا كان لديك حساب مسجل بالفعل' },
           { status: 400 }
         );
       }

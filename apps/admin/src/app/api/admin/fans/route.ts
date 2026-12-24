@@ -4,6 +4,7 @@ import {
   dbErrorResponse,
   parseJsonBody,
   requireAdminOrResponse,
+  safeErrorResponse,
   validateUuidParam
 } from '@/lib/admin-guard';
 import { listMergedFans } from '@/lib/fan-helpers';
@@ -13,7 +14,7 @@ import { createServiceSupabaseClient } from '@/lib/supabase';
 const FanCreateSchema = z.object({
   full_name: z.string().trim().min(2, 'اسم المشجع مطلوب (حرفين على الأقل)').max(80),
   email: z.string().trim().toLowerCase().email('صيغة البريد الإلكتروني غير صحيحة'),
-  password: z.string().min(6, 'كلمة المرور يجب أن تكون 6 أحرف على الأقل').max(72),
+  password: z.string().min(8, 'كلمة المرور يجب أن تكون 8 أحرف على الأقل').max(72),
   fav_club_id: z.string().uuid().nullable().optional()
 });
 
@@ -23,11 +24,14 @@ const FanPatchSchema = z.object({
   full_name: z.string().trim().min(2, 'الاسم مطلوب').max(80).optional(),
   fav_club_id: z.string().uuid().nullable().optional(),
   is_active: z.boolean().optional(),
-  new_password: z.string().min(6, 'كلمة المرور الجديدة 6 أحرف على الأقل').max(72).optional()
+  new_password: z.string().min(8, 'كلمة المرور الجديدة 8 أحرف على الأقل').max(72).optional()
 });
 
 export async function GET() {
-  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin'] });
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin'],
+    rateLimit: { scope: 'admin-fans', max: 40, windowSec: 60 }
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const db = createServiceSupabaseClient();
@@ -36,7 +40,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin'] });
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin'],
+    rateLimit: { scope: 'admin-fans', max: 40, windowSec: 60 }
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, FanCreateSchema);
@@ -65,10 +72,7 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
-    return NextResponse.json(
-      { error: createErr?.message || 'تعذر إنشاء حساب المشجع' },
-      { status: 400 }
-    );
+    return safeErrorResponse('fans/createUser', createErr, 'تعذر إنشاء حساب المشجع', 400);
   }
 
   const profile = await upsertFanProfile(
@@ -84,7 +88,10 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin'] });
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin'],
+    rateLimit: { scope: 'admin-fans', max: 40, windowSec: 60 }
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, FanPatchSchema);
@@ -153,7 +160,12 @@ export async function PATCH(request: Request) {
 
       const authRes = await db.auth.admin.updateUserById(authUser.id, authPayload);
       if (authRes.error) {
-        return NextResponse.json({ error: authRes.error.message }, { status: 400 });
+        return safeErrorResponse(
+          'fans/updateUserById',
+          authRes.error,
+          'تعذر تحديث بيانات دخول المشجع',
+          400
+        );
       }
     }
   }
@@ -198,7 +210,10 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireAdminOrResponse({ allowedRoles: ['super_admin', 'admin'] });
+  const auth = await requireAdminOrResponse({
+    allowedRoles: ['super_admin', 'admin'],
+    rateLimit: { scope: 'admin-fans', max: 40, windowSec: 60 }
+  });
   if (auth.errorResponse) return auth.errorResponse;
 
   const url = new URL(request.url);

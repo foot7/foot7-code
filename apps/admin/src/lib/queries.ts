@@ -1,4 +1,4 @@
-import { createPublicSupabaseClient, hasSupabaseEnv } from './supabase';
+import { createSnapshotReadClient, hasSupabaseEnv } from './supabase';
 import {
   DEMO_CLUBS,
   DEMO_GROUPS,
@@ -85,8 +85,9 @@ function sortMatchDays(days: Iterable<string>): string[] {
   return ['الكل', ...unique];
 }
 
-function stripPlayerClubJoin(row: Record<string, unknown>): Player {
-  return formatPlayerRow(row);
+function stripPlayerClubJoin(row: Record<string, unknown>, includeContactPhone = false): Player {
+  const player = formatPlayerRow(row);
+  return includeContactPhone ? player : { ...player, contact_phone: null };
 }
 
 function formatPublishedDateLabel(publishedAt?: string | null, fallbackLabel?: string | null): string {
@@ -126,7 +127,7 @@ export async function fetchHomeSnapshot() {
     };
   }
 
-  const db = createPublicSupabaseClient();
+  const db = createSnapshotReadClient();
   const { data, error } = await db
     .from('news')
     .select('*, club:clubs(name_ar,crest_key)')
@@ -170,7 +171,7 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
     };
   }
 
-  const db = createPublicSupabaseClient();
+  const db = createSnapshotReadClient();
   const [groupsRes, clubsRes, statsRes, scorersRes, assistsRes] = await Promise.all([
     db.from('league_groups').select('*').order('sort_order', { ascending: true }),
     db.from('clubs').select('*').order('rank_order', { ascending: true }),
@@ -239,7 +240,7 @@ export async function fetchMatchesByDay(day = 'الكل') {
     };
   }
 
-  const db = createPublicSupabaseClient();
+  const db = createSnapshotReadClient();
   let query = db
     .from('matches')
     .select(
@@ -282,7 +283,7 @@ export async function fetchClubsDirectory(groupFilter = 'all') {
     return { source: sourceMode(), groups, clubs };
   }
 
-  const db = createPublicSupabaseClient();
+  const db = createSnapshotReadClient();
   const [groupsRes, clubsRes] = await Promise.all([
     db.from('league_groups').select('*').order('sort_order', { ascending: true }),
     db.from('clubs').select('*').order('created_at', { ascending: false })
@@ -327,7 +328,7 @@ export async function fetchClubDetail(idOrSlug: string) {
     };
   }
 
-  const db = createPublicSupabaseClient();
+  const db = createSnapshotReadClient();
   const isUuid = STRICT_UUID_RE.test(cleanKey);
   const clubRes = await db
     .from('clubs')
@@ -358,12 +359,13 @@ export async function fetchClubDetail(idOrSlug: string) {
   if (mediaRes.error) throw mediaRes.error;
 
   const clubPlayers = (playersRes.data ?? [])
-    .map((r) =>
-      formatPlayerRow({
+    .map((r) => ({
+      ...formatPlayerRow({
         ...(r as Record<string, unknown>),
         club: { name_ar: cleanClub.name_ar, slug: cleanClub.slug }
-      })
-    )
+      }),
+      contact_phone: null
+    }))
     .filter((p) => !p.is_free_agent);
 
   return {
@@ -384,7 +386,7 @@ export async function fetchPlayersDirectory() {
     };
   }
 
-  const db = createPublicSupabaseClient();
+  const db = createSnapshotReadClient();
   const { data, error } = await db
     .from('players')
     .select('*, club:clubs(name_ar,slug)')
@@ -409,7 +411,7 @@ export async function fetchPlayerDetail(idOrSlug: string) {
     return player ? { source: sourceMode(), player } : null;
   }
 
-  const db = createPublicSupabaseClient();
+  const db = createSnapshotReadClient();
   const isUuid = STRICT_UUID_RE.test(cleanKey);
   const { data, error } = await db
     .from('players')
@@ -422,6 +424,6 @@ export async function fetchPlayerDetail(idOrSlug: string) {
 
   return {
     source: sourceMode(),
-    player: stripPlayerClubJoin(data as Record<string, unknown>)
+    player: stripPlayerClubJoin(data as Record<string, unknown>, true)
   };
 }

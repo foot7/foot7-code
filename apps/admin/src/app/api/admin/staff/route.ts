@@ -4,11 +4,12 @@ import {
   dbErrorResponse,
   parseJsonBody,
   requireSuperAdminOrResponse,
+  safeErrorResponse,
   validateUuidParam
 } from '@/lib/admin-guard';
 import type { AdminRole } from '@/lib/roles';
 import { listMergedStaffMembers } from '@/lib/staff-helpers';
-import { createServiceSupabaseClient } from '@/lib/supabase';
+import { createServiceSupabaseClient, listAllAuthUsers } from '@/lib/supabase';
 
 const ROLE_ENUM = z.enum(['super_admin', 'admin', 'editor', 'match_operator']);
 
@@ -72,7 +73,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireSuperAdminOrResponse();
+  const auth = await requireSuperAdminOrResponse({ scope: 'admin-staff', max: 25, windowSec: 60 });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, StaffCreateSchema);
@@ -110,14 +111,16 @@ export async function POST(request: Request) {
     targetUserId = createdAuth.data.user.id;
   } else {
     // If email already existed in auth.users (e.g. an existing account being promoted), resolve its ID
-    const usersPage = await db.auth.admin.listUsers({ page: 1, perPage: 500 });
-    const match = (usersPage.data?.users ?? []).find(
+    const allUsers = await listAllAuthUsers(db);
+    const match = allUsers.find(
       (u) => (u.email ?? '').toLowerCase() === email
     );
     if (!match) {
-      return NextResponse.json(
-        { error: createdAuth.error?.message ?? 'تعذر إنشاء حساب الموظف في Supabase Auth' },
-        { status: 400 }
+      return safeErrorResponse(
+        'staff/createUser',
+        createdAuth.error,
+        'تعذر إنشاء حساب الموظف في نظام المصادقة',
+        400
       );
     }
     targetUserId = match.id;
@@ -161,7 +164,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireSuperAdminOrResponse();
+  const auth = await requireSuperAdminOrResponse({ scope: 'admin-staff', max: 25, windowSec: 60 });
   if (auth.errorResponse) return auth.errorResponse;
 
   const parsed = await parseJsonBody(request, StaffPatchSchema);
@@ -222,7 +225,12 @@ export async function PATCH(request: Request) {
 
   const authRes = await db.auth.admin.updateUserById(user_id, authUpdate);
   if (authRes.error) {
-    return NextResponse.json({ error: authRes.error.message }, { status: 400 });
+    return safeErrorResponse(
+      'staff/updateUserById',
+      authRes.error,
+      'تعذر تحديث بيانات دخول الموظف',
+      400
+    );
   }
 
   const fullDbPatch = await db
@@ -252,7 +260,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireSuperAdminOrResponse();
+  const auth = await requireSuperAdminOrResponse({ scope: 'admin-staff', max: 25, windowSec: 60 });
   if (auth.errorResponse) return auth.errorResponse;
 
   const valid = validateUuidParam(

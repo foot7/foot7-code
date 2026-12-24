@@ -1,5 +1,5 @@
 import type { User } from '@supabase/supabase-js';
-import type { createServiceSupabaseClient } from './supabase';
+import { listAllAuthUsers, type createServiceSupabaseClient } from './supabase';
 import type { FanProfile } from './types';
 
 type FanDbRow = {
@@ -51,19 +51,6 @@ async function fetchFanProfileRows(
   return (baseRes.data ?? []) as FanDbRow[];
 }
 
-async function listAllAuthUsers(
-  db: ReturnType<typeof createServiceSupabaseClient>
-): Promise<User[]> {
-  const users: User[] = [];
-  for (let page = 1; page <= 5; page++) {
-    const res = await db.auth.admin.listUsers({ page, perPage: 1000 }).catch(() => null);
-    const batch = res?.data?.users ?? [];
-    users.push(...batch);
-    if (batch.length < 1000) break;
-  }
-  return users;
-}
-
 /**
  * Merges `fan_profiles` rows with Supabase Auth metadata (status, last login)
  * and any fan auth accounts whose profile row hasn't been materialized yet.
@@ -73,7 +60,7 @@ export async function listMergedFans(
 ): Promise<FanProfile[]> {
   const [profileRows, authUsers, adminRows] = await Promise.all([
     fetchFanProfileRows(db),
-    listAllAuthUsers(db),
+    listAllAuthUsers(db, 5),
     db
       .from('admin_users')
       .select('user_id')

@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { parseJsonBody, requireAdminOrResponse } from '@/lib/admin-guard';
-import { checkRateLimit } from '@/lib/ratelimit';
+import { parseJsonBody, requireAdminOrResponse, safeErrorResponse } from '@/lib/admin-guard';
 import {
   createPublicSupabaseClient,
   createServiceSupabaseClient
@@ -20,16 +19,10 @@ const AccountUpdateSchema = z
   );
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminOrResponse();
+  const auth = await requireAdminOrResponse({
+    rateLimit: { scope: 'admin-account', max: 10, windowSec: 60 }
+  });
   if (auth.errorResponse) return auth.errorResponse;
-
-  const { allowed } = await checkRateLimit(`admin-account:${auth.admin.userId}`, 10, 60);
-  if (!allowed) {
-    return NextResponse.json(
-      { error: 'تم تجاوز حد محاولات تحديث الحساب، انتظر دقيقة وأعد المحاولة' },
-      { status: 429 }
-    );
-  }
 
   const parsed = await parseJsonBody(request, AccountUpdateSchema);
   if (parsed.errorResponse) return parsed.errorResponse;
@@ -68,19 +61,26 @@ export async function PATCH(request: Request) {
 
   const res = await service.auth.admin.updateUserById(auth.admin.userId, updatePayload);
   if (res.error) {
-    return NextResponse.json({ error: res.error.message }, { status: 400 });
+    return safeErrorResponse(
+      'admin/account/updateUser',
+      res.error,
+      'تعذر تحديث بيانات الحساب، تأكد من صحة كلمة المرور الجديدة',
+      400
+    );
   }
 
   // Also sync optional columns in admin_users when migration 006 is applied
-  await service
+  const { error: syncErr } = await service
     .from('admin_users')
     .update({
       full_name,
       job_title,
       updated_at: new Date().toISOString()
     })
-    .eq('user_id', auth.admin.userId)
-    .then(() => {});
+    .eq('user_id', auth.admin.userId);
+  if (syncErr) {
+    console.warn('[admin/account/syncAdminUsers]', syncErr.code ?? '', syncErr.message);
+  }
 
   return NextResponse.json({
     ok: true,
