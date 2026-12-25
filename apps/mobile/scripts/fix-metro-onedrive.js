@@ -68,6 +68,28 @@ function patchExpoMetroFileMap() {
     patchedCount++;
   }
 
+  const autolinkTarget = `const maybeRealpath = async (target)=>{
+    try {
+        return await _fs().default.promises.realpath(target);`;
+
+  const autolinkReplacement = `const maybeRealpath = async (target)=>{
+    try {
+        const st = await _fs().default.promises.lstat(target);
+        if (!st.isSymbolicLink()) {
+            return _path().default.resolve(target);
+        }
+        return await _fs().default.promises.realpath(target);`;
+
+  if (
+    patchFile(
+      'node_modules/expo-modules-autolinking/build/utils.js',
+      autolinkTarget,
+      autolinkReplacement
+    )
+  ) {
+    patchedCount++;
+  }
+
   const watcherTarget = `            } else if (entry.isSymbolicLink()) {
                 reported.push(symlinkCallback(entryPath));`;
 
