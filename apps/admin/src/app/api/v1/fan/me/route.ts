@@ -5,8 +5,7 @@ import { getClientIp, rateLimitOrResponse } from '@/lib/ratelimit';
 import {
   createPublicSupabaseClient,
   hasServiceSupabaseEnv,
-  hasSupabaseEnv,
-  isDemoFallbackAllowed
+  hasSupabaseEnv
 } from '@/lib/supabase';
 
 /**
@@ -30,14 +29,7 @@ export async function GET(request: Request) {
   }
 
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
-    if (isDemoFallbackAllowed() && token === 'demo-fan-token') {
-      // In local dev demo mode, accept demo token without overwriting user's saved display name
-      return NextResponse.json(
-        { ok: true, source: 'demo-fallback' },
-        { headers: { 'Cache-Control': 'no-store' } }
-      );
-    }
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: 'الخدمة غير مهيأة بالكامل' }, { status: 503 });
   }
 
   const publicClient = createPublicSupabaseClient();

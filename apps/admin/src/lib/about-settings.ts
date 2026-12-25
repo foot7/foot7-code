@@ -23,8 +23,6 @@ export {
 const ABOUT_CONFIG_BUCKET = 'app-config';
 const ABOUT_CONFIG_PATH = 'about.json';
 
-let demoAboutStore: AppAboutSettings = { ...DEFAULT_APP_ABOUT_SETTINGS };
-
 function isMissingAboutTableError(err: { code?: string; message?: string } | null | undefined): boolean {
   if (!err) return false;
   return (
@@ -82,7 +80,7 @@ async function writeToStorage(service: SupabaseClient, settings: AppAboutSetting
  */
 export async function getAppAboutSettings(): Promise<AppAboutSettings> {
   if (!hasSupabaseEnv()) {
-    return demoAboutStore;
+    return { ...DEFAULT_APP_ABOUT_SETTINGS };
   }
 
   const service = hasServiceSupabaseEnv() ? createServiceSupabaseClient() : null;
@@ -128,8 +126,7 @@ export async function saveAppAboutSettings(
   const clean = sanitizeAboutSettings({ ...nextInput, updated_at: nowIso }, nowIso);
 
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
-    demoAboutStore = clean;
-    return clean;
+    throw new Error('Supabase service environment is not configured');
   }
 
   const service = createServiceSupabaseClient();

@@ -507,7 +507,7 @@ export default function AdminDashboardClient({
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 font-bold text-[#d1d5db]">
               <Database className="w-3.5 h-3.5 text-[#94CB25]" />
-              <span>{supabaseReady ? 'Supabase متصل' : 'وضع المعاينة'}</span>
+              <span>{supabaseReady ? 'Supabase متصل' : 'غير متصل'}</span>
             </span>
             <span
               className={`w-2 h-2 rounded-full ${

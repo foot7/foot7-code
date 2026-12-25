@@ -7,8 +7,7 @@ import {
   createPublicSupabaseClient,
   createServiceSupabaseClient,
   hasServiceSupabaseEnv,
-  hasSupabaseEnv,
-  isDemoFallbackAllowed
+  hasSupabaseEnv
 } from '@/lib/supabase';
 
 const FanAuthSchema = z.discriminatedUnion('mode', [
@@ -77,39 +76,10 @@ export async function POST(request: Request) {
     }
 
     if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
-      if (!isDemoFallbackAllowed()) {
-        return NextResponse.json(
-          { error: 'الخدمة غير مهيأة بالكامل في بيئة الإنتاج' },
-          { status: 503 }
-        );
-      }
-      if (parsed.data.mode === 'refresh') {
-        return NextResponse.json({
-          source: 'demo-fallback',
-          accessToken: 'demo-fan-token',
-          refreshToken: 'demo-refresh-token',
-          fan: {
-            id: 'demo-fan-1',
-            email: 'fan@foot7.eg',
-            full_name: 'مشجع FOOT7',
-            fav_club_id: null
-          }
-        });
-      }
-      return NextResponse.json({
-        source: 'demo-fallback',
-        accessToken: 'demo-fan-token',
-        refreshToken: 'demo-refresh-token',
-        fan: {
-          id: 'demo-fan-1',
-          email: parsed.data.email,
-          full_name:
-            parsed.data.mode === 'signup'
-              ? parsed.data.fullName
-              : parsed.data.email.split('@')[0],
-          fav_club_id: parsed.data.mode === 'signup' ? (parsed.data.favClubId ?? null) : null
-        }
-      });
+      return NextResponse.json(
+        { error: 'إعدادات Supabase غير مكتملة على الخادم' },
+        { status: 503 }
+      );
     }
 
     const service = createServiceSupabaseClient();

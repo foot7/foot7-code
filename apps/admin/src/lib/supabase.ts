@@ -16,14 +16,6 @@ export function hasServiceSupabaseEnv(): boolean {
   );
 }
 
-/**
- * Allows demo fallback strictly outside production so missing env vars
- * fail closed in production instead of granting unauthenticated access.
- */
-export function isDemoFallbackAllowed(): boolean {
-  return process.env.NODE_ENV !== 'production';
-}
-
 /** Public read client backed by Supabase anon key (zero cookies so responses remain CDN-cacheable). */
 export function createPublicSupabaseClient(): SupabaseClient {
   return createClient(

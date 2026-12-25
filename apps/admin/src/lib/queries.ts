@@ -1,12 +1,4 @@
 import { createSnapshotReadClient, hasSupabaseEnv } from './supabase';
-import {
-  DEMO_CLUBS,
-  DEMO_GROUPS,
-  DEMO_MATCHES,
-  DEMO_NEWS,
-  DEMO_PLAYERS,
-  DEMO_STATS
-} from './demo-fallback';
 import type { Club, LeagueGroup, MatchRecord, NewsArticle, Player } from './types';
 import { getAppAboutSettings } from './about-settings';
 import { FREE_AGENT_CLUB_SLUG, formatPlayerRow } from './player-helpers';
@@ -20,8 +12,10 @@ function sanitizeLookupIdOrSlug(raw: string): string {
   return trimmed;
 }
 
-function sourceMode(): 'supabase' | 'demo-fallback' {
-  return hasSupabaseEnv() ? 'supabase' : 'demo-fallback';
+function requireSupabaseConfigured() {
+  if (!hasSupabaseEnv()) {
+    throw new Error('Supabase environment variables are not configured');
+  }
 }
 
 function formatArabicTeamsCount(count: number): string {
@@ -119,13 +113,7 @@ function stripNewsClubJoin(row: Record<string, unknown>): NewsArticle {
 }
 
 export async function fetchHomeSnapshot() {
-  if (!hasSupabaseEnv()) {
-    return {
-      source: sourceMode(),
-      matches: [],
-      news: DEMO_NEWS
-    };
-  }
+  requireSupabaseConfigured();
 
   const db = createSnapshotReadClient();
   const { data, error } = await db
@@ -137,39 +125,23 @@ export async function fetchHomeSnapshot() {
   if (error) throw error;
 
   return {
-    source: sourceMode(),
+    source: 'supabase' as const,
     matches: [],
     news: (data ?? []).map((r) => stripNewsClubJoin(r as Record<string, unknown>))
   };
 }
 
 export async function fetchAboutSnapshot() {
+  requireSupabaseConfigured();
   const about = await getAppAboutSettings();
   return {
-    source: sourceMode(),
+    source: 'supabase' as const,
     about
   };
 }
 
 export async function fetchLeagueOverview(groupSlug = 'group1') {
-  if (!hasSupabaseEnv()) {
-    const activeDemoClubs = normalizeStandingsList(DEMO_CLUBS);
-    const groups = enrichGroupsWithCounts(DEMO_GROUPS, activeDemoClubs);
-    const selectedGroup = groups.find((g) => g.slug === groupSlug) || groups[0];
-    const standings = enrichStandingsClubs(activeDemoClubs, []);
-    const topScorers = [...DEMO_PLAYERS].sort((a, b) => b.goals - a.goals).slice(0, 12);
-    const topAssists = [...DEMO_PLAYERS].sort((a, b) => b.assists - a.assists).slice(0, 8);
-    return {
-      source: sourceMode(),
-      groups,
-      activeGroupSlug: selectedGroup?.slug ?? 'group1',
-      standings,
-      recentMatches: [],
-      stats: DEMO_STATS,
-      topScorers,
-      topAssists
-    };
-  }
+  requireSupabaseConfigured();
 
   const db = createSnapshotReadClient();
   const [groupsRes, clubsRes, statsRes, scorersRes, assistsRes] = await Promise.all([
@@ -201,7 +173,7 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
   const standings = enrichStandingsClubs(allClubs, []);
 
   return {
-    source: sourceMode(),
+    source: 'supabase' as const,
     groups,
     activeGroupSlug: activeGroup?.slug ?? 'group1',
     standings,
@@ -226,19 +198,7 @@ export async function fetchLeagueOverview(groupSlug = 'group1') {
 }
 
 export async function fetchMatchesByDay(day = 'الكل') {
-  if (!hasSupabaseEnv()) {
-    const availableDays = sortMatchDays(DEMO_MATCHES.map((m) => m.match_day));
-    const matches =
-      day === 'الكل' || day === 'all'
-        ? DEMO_MATCHES
-        : DEMO_MATCHES.filter((m) => m.match_day === day);
-    return {
-      source: sourceMode(),
-      day,
-      availableDays,
-      matches
-    };
-  }
+  requireSupabaseConfigured();
 
   const db = createSnapshotReadClient();
   let query = db
@@ -265,7 +225,7 @@ export async function fetchMatchesByDay(day = 'الكل') {
   const availableDays = sortMatchDays((daysRes.data ?? []).map((r) => r.match_day as string));
 
   return {
-    source: sourceMode(),
+    source: 'supabase' as const,
     day,
     availableDays,
     matches: rows
@@ -273,15 +233,7 @@ export async function fetchMatchesByDay(day = 'الكل') {
 }
 
 export async function fetchClubsDirectory(groupFilter = 'all') {
-  if (!hasSupabaseEnv()) {
-    const activeDemo = DEMO_CLUBS.filter((c) => c.is_active !== false);
-    const groups = enrichGroupsWithCounts(DEMO_GROUPS, activeDemo);
-    const clubs =
-      groupFilter === 'all'
-        ? activeDemo
-        : activeDemo.filter((c) => c.group_id === groupFilter);
-    return { source: sourceMode(), groups, clubs };
-  }
+  requireSupabaseConfigured();
 
   const db = createSnapshotReadClient();
   const [groupsRes, clubsRes] = await Promise.all([
@@ -307,26 +259,14 @@ export async function fetchClubsDirectory(groupFilter = 'all') {
       : undefined;
   const clubs = matchedGroup ? allClubs.filter((c) => c.group_id === matchedGroup.id) : allClubs;
 
-  return { source: sourceMode(), groups, clubs };
+  return { source: 'supabase' as const, groups, clubs };
 }
 
 export async function fetchClubDetail(idOrSlug: string) {
   const cleanKey = sanitizeLookupIdOrSlug(idOrSlug);
   if (!cleanKey || cleanKey === FREE_AGENT_CLUB_SLUG) return null;
 
-  if (!hasSupabaseEnv()) {
-    const club = DEMO_CLUBS.find((c) => c.id === cleanKey || c.slug === cleanKey) || null;
-    if (!club) return null;
-    const players = DEMO_PLAYERS.filter((p) => p.club_id === club.id);
-    return {
-      source: sourceMode(),
-      club,
-      players,
-      staff: [{ id: 's1', name: 'محمود عزت', role: 'نائب الرئيس' }],
-      achievements: [{ id: 'a1', title: 'بطل الدوري', season_year: '2026', accent_color: 'rgba(148,203,37,0.16)', icon_color: '#94CB25' }],
-      media: [{ id: 'm1', media_type: 'photo', media_url: 'assets/hero-pitch.jpg', title: club.stadium_name }]
-    };
-  }
+  requireSupabaseConfigured();
 
   const db = createSnapshotReadClient();
   const isUuid = STRICT_UUID_RE.test(cleanKey);
@@ -369,7 +309,7 @@ export async function fetchClubDetail(idOrSlug: string) {
     .filter((p) => !p.is_free_agent);
 
   return {
-    source: sourceMode(),
+    source: 'supabase' as const,
     club: cleanClub as Club,
     players: clubPlayers,
     staff: staffRes.data ?? [],
@@ -379,12 +319,7 @@ export async function fetchClubDetail(idOrSlug: string) {
 }
 
 export async function fetchPlayersDirectory() {
-  if (!hasSupabaseEnv()) {
-    return {
-      source: sourceMode(),
-      players: DEMO_PLAYERS.filter((p) => p.is_free_agent || !p.club_id)
-    };
-  }
+  requireSupabaseConfigured();
 
   const db = createSnapshotReadClient();
   const { data, error } = await db
@@ -395,7 +330,7 @@ export async function fetchPlayersDirectory() {
 
   if (error) throw error;
   return {
-    source: sourceMode(),
+    source: 'supabase' as const,
     players: (data ?? [])
       .map((r) => stripPlayerClubJoin(r as Record<string, unknown>))
       .filter((p) => p.is_free_agent === true)
@@ -406,10 +341,7 @@ export async function fetchPlayerDetail(idOrSlug: string) {
   const cleanKey = sanitizeLookupIdOrSlug(idOrSlug);
   if (!cleanKey) return null;
 
-  if (!hasSupabaseEnv()) {
-    const player = DEMO_PLAYERS.find((p) => p.id === cleanKey || p.slug === cleanKey) || null;
-    return player ? { source: sourceMode(), player } : null;
-  }
+  requireSupabaseConfigured();
 
   const db = createSnapshotReadClient();
   const isUuid = STRICT_UUID_RE.test(cleanKey);
@@ -423,7 +355,7 @@ export async function fetchPlayerDetail(idOrSlug: string) {
   if (!data) return null;
 
   return {
-    source: sourceMode(),
+    source: 'supabase' as const,
     player: stripPlayerClubJoin(data as Record<string, unknown>, true)
   };
 }

@@ -3,16 +3,8 @@ import AdminDashboardClient from '@/components/AdminDashboardClient';
 import { getAppAboutSettings } from '@/lib/about-settings';
 import { getAdminSession } from '@/lib/auth';
 import { getRedis } from '@/lib/cache';
-import {
-  DEMO_CLUBS,
-  DEMO_MATCHES,
-  DEMO_NEWS,
-  DEMO_PLAYERS,
-  DEMO_STATS
-} from '@/lib/demo-fallback';
 import { listMergedFans } from '@/lib/fan-helpers';
 import {
-  FREE_AGENT_CLUB_SLUG,
   formatPlayerRow,
   PLAYER_SELECT
 } from '@/lib/player-helpers';
@@ -21,8 +13,7 @@ import { normalizeStandingsList } from '@/lib/standings';
 import {
   createServiceSupabaseClient,
   hasServiceSupabaseEnv,
-  hasSupabaseEnv,
-  isDemoFallbackAllowed
+  hasSupabaseEnv
 } from '@/lib/supabase';
 import type {
   Club,
@@ -35,43 +26,37 @@ import type {
 
 export const dynamic = 'force-dynamic';
 
+const EMPTY_LEAGUE_STATS: LeagueStats = {
+  id: 'default',
+  total_goals: 0,
+  avg_goals: 0,
+  clean_sheets: 0,
+  yellow_cards: 0,
+  red_cards: 0
+};
+
 export default async function AdminHomePage() {
   const supabaseReady = hasSupabaseEnv() && hasServiceSupabaseEnv();
   const redisReady = Boolean(getRedis());
-  const adminSession = await getAdminSession();
 
-  if (hasSupabaseEnv() && !adminSession) {
-    redirect('/login');
+  if (!supabaseReady) {
+    return (
+      <main className="min-h-screen bg-black text-white flex items-center justify-center px-6">
+        <div className="max-w-md rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center space-y-2">
+          <h1 className="text-base font-extrabold text-red-400">
+            إعدادات الخادم غير مكتملة
+          </h1>
+          <p className="text-xs text-white/70">
+            يرجى ضبط متغيرات Supabase ومفتاح SERVICE_ROLE للوصول إلى لوحة التحكم.
+          </p>
+        </div>
+      </main>
+    );
   }
 
-  if (!supabaseReady || !adminSession) {
-    if (!isDemoFallbackAllowed()) {
-      return (
-        <main className="min-h-screen bg-black text-white flex items-center justify-center px-6">
-          <div className="max-w-md rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center space-y-2">
-            <h1 className="text-base font-extrabold text-red-400">
-              إعدادات الخادم غير مكتملة
-            </h1>
-            <p className="text-xs text-white/70">
-              يرجى ضبط متغيرات Supabase ومفتاح SERVICE_ROLE في بيئة الإنتاج للوصول إلى لوحة التحكم.
-            </p>
-          </div>
-        </main>
-      );
-    }
-    return (
-      <AdminDashboardClient
-        initialClubs={DEMO_CLUBS.filter((c) => c.slug !== FREE_AGENT_CLUB_SLUG)}
-        initialPlayers={DEMO_PLAYERS}
-        initialMatches={DEMO_MATCHES}
-        initialNews={DEMO_NEWS}
-        initialStats={DEMO_STATS}
-        initialFans={[]}
-        supabaseReady={supabaseReady}
-        redisReady={redisReady}
-        adminSession={null}
-      />
-    );
+  const adminSession = await getAdminSession();
+  if (!adminSession) {
+    redirect('/login');
   }
 
   const service = createServiceSupabaseClient();
@@ -126,7 +111,7 @@ export default async function AdminHomePage() {
       initialPlayers={initialPlayers}
       initialMatches={(matchesRes.data ?? []) as MatchRecord[]}
       initialNews={initialNews}
-      initialStats={(statsRes.data as LeagueStats | null) ?? DEMO_STATS}
+      initialStats={(statsRes.data as LeagueStats | null) ?? EMPTY_LEAGUE_STATS}
       initialFans={initialFans}
       initialAbout={initialAbout}
       supabaseReady={supabaseReady}

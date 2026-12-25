@@ -115,7 +115,7 @@ interface EdgeResponseOptions {
   sMaxAge: number;
   swr: number;
   cacheHit: boolean;
-  dataSource: 'supabase' | 'demo-fallback';
+  dataSource: 'supabase';
 }
 
 export function extractSyncVersion(request: Request): string {
@@ -158,7 +158,7 @@ export function edgeJsonResponse(
  * Template Method helper for public Edge snapshot endpoints:
  * combines singleflight + Redis/memory caching, 404 handling, ETag/304 negotiation, and error containment.
  */
-export async function serveEdgeSnapshot<T extends { source: 'supabase' | 'demo-fallback' }>(
+export async function serveEdgeSnapshot<T extends { source: 'supabase' }>(
   request: Request,
   options: {
     key: string;

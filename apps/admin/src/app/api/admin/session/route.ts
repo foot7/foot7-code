@@ -8,8 +8,7 @@ import {
   createAdminSsrClient,
   createServiceSupabaseClient,
   hasServiceSupabaseEnv,
-  hasSupabaseEnv,
-  isDemoFallbackAllowed
+  hasSupabaseEnv
 } from '@/lib/supabase';
 
 const AdminLoginSchema = z.object({
@@ -20,19 +19,10 @@ const AdminLoginSchema = z.object({
 /** Verifies whether the current Supabase browser cookie belongs to an active Admin. */
 export async function GET() {
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
-    if (!isDemoFallbackAllowed()) {
-      return NextResponse.json(
-        { ok: false, error: 'الخدمة غير مهيأة بالكامل في بيئة الإنتاج' },
-        { status: 503 }
-      );
-    }
-    return NextResponse.json({
-      ok: true,
-      mode: 'demo',
-      role: 'super_admin',
-      fullName: 'وضع العرض',
-      jobTitle: 'مدير عام'
-    });
+    return NextResponse.json(
+      { ok: false, error: 'إعدادات Supabase غير مكتملة على الخادم' },
+      { status: 503 }
+    );
   }
   const admin = await getAdminSession();
   if (!admin) {
@@ -67,13 +57,10 @@ export async function POST(request: Request) {
   if (parsed.errorResponse) return parsed.errorResponse;
 
   if (!hasSupabaseEnv() || !hasServiceSupabaseEnv()) {
-    if (!isDemoFallbackAllowed()) {
-      return NextResponse.json(
-        { ok: false, error: 'الخدمة غير مهيأة بالكامل في بيئة الإنتاج' },
-        { status: 503 }
-      );
-    }
-    return NextResponse.json({ ok: true, mode: 'demo', role: 'super_admin' });
+    return NextResponse.json(
+      { ok: false, error: 'إعدادات Supabase غير مكتملة على الخادم' },
+      { status: 503 }
+    );
   }
 
   const ssr = await createAdminSsrClient();

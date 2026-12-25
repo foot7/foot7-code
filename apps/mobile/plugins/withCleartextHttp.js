@@ -79,7 +79,6 @@ def releaseKeyPassword = System.getenv("FOOT7_UPLOAD_KEY_PASSWORD") ?: findPrope
 def hasReleaseKeystore = Boolean.valueOf(
     releaseStoreFilePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
 )
-def allowDebugReleaseSigning = (findProperty("foot7.allowDebugReleaseSigning") ?: System.getenv("FOOT7_ALLOW_DEBUG_RELEASE_SIGNING") ?: "false").toBoolean()
 
 android {`;
 
@@ -108,13 +107,11 @@ android {`;
         /(release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug/,
         `$1if (hasReleaseKeystore) {
                 signingConfig signingConfigs.release
-            } else if (allowDebugReleaseSigning) {
-                signingConfig signingConfigs.debug
             } else {
                 gradle.taskGraph.whenReady { taskGraph ->
                     if (taskGraph.allTasks.any { it.name.toLowerCase().contains("release") }) {
                         throw new GradleException(
-                            "Release signing keystore is not configured. Create android/keystore.properties or set FOOT7_UPLOAD_* env vars (or pass -Pfoot7.allowDebugReleaseSigning=true for local QA only)."
+                            "Release signing keystore is not configured. Create android/keystore.properties or set FOOT7_UPLOAD_* env vars."
                         )
                     }
                 }
